@@ -368,6 +368,12 @@ body:has(.kkt-stage) #kkt-bg{display:block}
 /* the engine's "Quitter" pill is semi-transparent white: on paper it needs ink.
    (Game CSS touching an engine element: cosmetic only, and only on Kietkoutsa screens.) */
 body:has(.kkt-stage) .leave-btn{background:var(--z-ink);color:var(--z-paper);border-color:var(--z-ink)}
+/* playlist mode: 6 excerpt slots, the playing one lights up */
+.kkt-plrow{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:10px 0}
+.kkt-plslot{display:flex;flex-direction:column;align-items:center;gap:3px;opacity:.45}
+.kkt-plslot.on{opacity:1}
+.kkt-plpts{font-family:var(--z-title,sans-serif);font-size:1.1rem;background:var(--z-hl,#ffe14d);padding:0 6px}
+.kkt-plreveal{text-align:left;margin-top:12px}
 /* high contrast: plain black background, white text */
 body.kkt-contrast #kkt-bg{display:none}
 body.kkt-contrast{background:#000 !important;color:#fff}

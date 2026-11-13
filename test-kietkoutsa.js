@@ -596,6 +596,56 @@ function ownerOfRound(t, part) { return t.s().round.parts[part || 0].owner; }
     clearTimers(t);
   });
 
+  await test("playlist mode: load, rounds per playlist, points by clue stage, bonuses", async () => {
+    const t = setup(["A", "B", "C"]);
+    // fake Deezer: each "link" gives 6 songs, years 1995..2000 (decade 1990s)
+    t.api.music.playlist = async (url, max) => {
+      if (/spotify/.test(url)) throw new Error("Ce lien n'est pas Deezer");
+      return { id: "1", title: "PL " + url, owner: "", total: 40, link: "https://www.deezer.com/playlist/1",
+        tracks: Array.from({ length: max }, (_, i) => Object.assign(mkTrack("Titre " + url + " " + i), { year: 1995 + i })) };
+    };
+    t.act(t.H, "setSetting", { key: "mode", value: "playlist" });
+    t.act(t.H, "setSetting", { key: "earlyEnd", value: false });
+    t.act(t.H, "setSetting", { key: "hints", value: false });
+    t.act(t.H, "setSetting", { key: "bets", value: false });
+    t.act(t.H, "beginSubmit");
+    t.act(t.P(0), "loadPlaylist", { url: "spotify.com/x" });
+    await wait(5);
+    assert.ok(!t.s().subs.p0 || !t.s().subs.p0.length, "a Spotify link is refused");
+    ["a", "b", "c"].forEach((u, i) => t.act(t.P(i), "loadPlaylist", { url: u }));
+    await wait(5);
+    assert.strictEqual(t.s().subs.p0.length, 6);
+    assert.strictEqual(t.s().plMeta.p1.title, "PL b");
+    t.act(t.H, "startRounds");
+    assert.strictEqual(t.s().queue.length, 3, "one round per playlist");
+    const r = t.s().round;
+    assert.strictEqual(r.extra.length, 5);
+    assert.strictEqual(t.s().roundMs, t.s().settings.roundSec * 2000);
+    const pub = t.last("kkt:state") || {};
+    if (pub.parts) assert.ok(pub.parts[0].hidden && pub.extras.length === 5, "titles hidden while playing");
+    const o = ownerOfRound(t);
+    const [v1, v2] = ["p0", "p1", "p2"].filter((x) => x !== o);
+    // v1 votes right at once (stage 1 = 3 pts), v2 votes right "late" (stage 3 = 1 pt)
+    t.act({ seatId: v1 }, "vote", { target: o });
+    t.act({ seatId: v2 }, "vote", { target: o });
+    t.s().round.votes[v2].at = t.s().startsAt + t.s().roundMs * 0.9;
+    if (t.s().round.votes[v2].pickedAt) t.s().round.votes[v2].pickedAt[0][o] = t.s().startsAt + t.s().roundMs * 0.9;
+    // bonuses: v1 names the first song (already heard) and the right decade
+    t.act({ seatId: v1 }, "plTitle", { title: t.s().round.parts[0].track.title.toLowerCase() });
+    t.act({ seatId: v1 }, "plTitle", { title: t.s().round.extra[4].title }); // not heard yet: refused
+    t.act({ seatId: v1 }, "plDecade", { decade: 1990 });
+    t.act({ seatId: o }, "plDecade", { decade: 1990 }); // the owner gets no bonus
+    const b1 = t.s().scores[v1] || 0, b2 = t.s().scores[v2] || 0;
+    K.onCheat(t.api, t.room, "skip-track");
+    assert.strictEqual(t.s().scores[v1] - b1, 3 + 1 + 1, "3 (early) + 1 title + 1 decade");
+    assert.strictEqual(t.s().scores[v2] - b2, 1, "found late = 1");
+    const pl = t.s().result.playlist;
+    assert.strictEqual(pl.tracks.length, 6); assert.strictEqual(pl.decade, 1990);
+    assert.ok(pl.finds.some((f) => f.titles === 1 && f.decadeOk));
+    assert.ok(!pl.finds.some((f) => f.name === t.s().names[o]));
+    clearTimers(t);
+  });
+
   console.log(`\n${passed} test(s) OK` + (process.exitCode ? " — DES ECHECS" : ""));
   setTimeout(() => process.exit(process.exitCode || 0), 50);
 })();

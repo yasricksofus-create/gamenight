@@ -71,6 +71,7 @@
   socket.on("kkt:toast", ({ msg }) => kktToast(msg));
   socket.on("kkt:spy", ({ name, vote, live }) => { kktBuzz(40); kktToast("🕵️ " + (live ? "Nouveau : " : "") + name + (vote ? " a voté pour " + vote : " n'a pas encore voté")); });
   socket.on("kkt:guessResult", (g) => kktShowGuess(g));
+  socket.on("kkt:plResult", (r) => kktShowPlaylistResult(r));
 
   // one delegated click handler (buttons are re-drawn often)
   root.addEventListener("click", (e) => {
@@ -157,7 +158,7 @@
       (s.theme ? `<div class="kkt-banner gold">🎲 Thème : <b>${kktEsc(s.theme)}</b></div>` : "") +
       (you.target ? `<div class="kkt-banner">🎭 Tu imites <b>${kktEsc(you.target.name)}</b> : mets un son qu'il/elle aurait mis ! (+1 par vote qui tombe sur lui/elle)</div>` : "") +
       (s.settings.mode === "truebluff" ? `<div class="kkt-banner">🃏 Mets 2 sons : un vrai coup de cœur 💖 et un bluff 🃏 (indique lequel est lequel).</div>` : "") +
-      (s.settings.blind ? `<p class="kkt-small">🙈 Mode Blind : pendant la manche, on n'entendra que l'audio.</p>` : ""));
+      (s.settings.blind && s.settings.mode !== "playlist" ? `<p class="kkt-small">🙈 Mode Blind : pendant la manche, on n'entendra que l'audio.</p>` : ""));
     if (search) search.update(you, s);
     kktPatch("kkt-ready", s.players.map((p) => {
       const ok = p.owner && p.done >= s.perPlayer;
@@ -172,10 +173,10 @@
     const key = "playing|" + s.round + "|" + s.parts.map((p) => p.hidden + p.title).join("|");
     if (skeleton(key, `<div class="kkt-stage"><div class="kkt-wrap" style="text-align:center">
       <p class="kkt-eyebrow">Manche ${s.round}/${s.total}${s.final ? " · 🔥 FINALE x2" : ""}</p>
-      <div class="kkt-row kkt-center" data-seg-start="${s.startsAt}" data-seg-len="${Math.floor(s.roundMs / n)}">
+      ${s.playlist ? `<h1 class="kkt-title" style="font-size:2rem">💿 À qui est cette playlist ?</h1>` + kktPlaylistRow(s, true) : `<div class="kkt-row kkt-center" data-seg-start="${s.startsAt}" data-seg-len="${Math.floor(s.roundMs / n)}">
       ${s.parts.map((p, i) => `<div class="kkt-now ${n > 1 ? "kkt-seg" : ""}" data-seg="${i}">${n > 1 ? `<p class="kkt-eyebrow">Extrait ${i + 1}</p>` : ""}
         ${p.hidden || !p.cover ? `<div class="kkt-vinyl" style="${n > 1 ? "width:34vw;height:34vw" : ""}"></div>` : `<img class="kkt-cover" style="${n > 1 ? "width:34vw;height:34vw" : ""}" src="${kktEsc(p.cover)}" alt="" onerror="this.style.visibility='hidden'"/>`}
-        <div class="kkt-tname" style="${n > 1 ? "font-size:1.2rem" : ""}">${kktEsc(p.title)}</div><div class="kkt-tart">${kktEsc(p.artist)}</div></div>`).join("")}</div>
+        <div class="kkt-tname" style="${n > 1 ? "font-size:1.2rem" : ""}">${kktEsc(p.title)}</div><div class="kkt-tart">${kktEsc(p.artist)}</div></div>`).join("")}</div>`}
       <p class="kkt-sub" data-prestart="${s.startsAt}"></p>
       <div class="kkt-count" data-countdown="${s.endsAt}"></div>
       <div class="kkt-bar" data-bar-start="${s.startsAt}" data-bar-end="${s.endsAt}"><i></i></div>
@@ -187,11 +188,18 @@
       <div id="kkt-vp"></div><div id="kkt-guess-wrap"></div></div></div>`)) {
       if (s.settings.blind && you.ownedParts.length < s.parts.length) { document.getElementById("kkt-guess-wrap").innerHTML = kktGuessBox(s.parts.length > 1, you.ownedParts); kktWireGuess(send); }
     }
+    // playlist bonus box: checked on EVERY update (the "it's your playlist" info
+    // can arrive just after the screen is built: the owner never gets the box)
+    if (s.playlist) {
+      const gw = document.getElementById("kkt-guess-wrap"), has = !!document.getElementById("kkt-plb");
+      if (!you.ownedParts.length && !has) { gw.innerHTML = kktPlaylistBonus(you); kktWirePlaylistBonus(send); }
+      else if (you.ownedParts.length && has) gw.innerHTML = `<p class="kkt-sub">💿 C'est TA playlist : vote pour quelqu'un d'autre pour brouiller les pistes !</p>`;
+    }
     // (the pause screen on phones is the engine's now)
     root.querySelectorAll("[data-countdown]").forEach((el) => el.setAttribute("data-countdown", s.endsAt));
     root.querySelectorAll("[data-bar-end]").forEach((el) => el.setAttribute("data-bar-end", s.endsAt));
     if (s.settings.playback === "all" && !phoneMuted() && !s.paused) {
-      const ak = s.round + "|" + s.parts.map((p) => p.preview).join("|") + "|" + s.startsAt;
+      const ak = s.round + "|" + s.parts.concat(s.extras || []).map((p) => p.preview).join("|") + "|" + s.startsAt;
       if (audioKey !== ak) {
         audioKey = ak;
         kktAudio.schedule(kktSegments(s), () => { const b = document.getElementById("kkt-listen"); if (b) b.hidden = false; });
@@ -231,7 +239,7 @@
       ${p.targetName ? `<p class="kkt-sub">🎭 imitait ${kktEsc(p.targetName)}</p>` : ""}
       ${p.nature ? `<p class="kkt-sub">${p.nature === "sincere" ? "💖 Vrai coup de cœur" : "🃏 Bluff"}</p>` : ""}
       ${p.note ? `<p class="kkt-note">💬 « ${kktEsc(p.note)} »</p>` : ""}
-      <p class="kkt-small">${p.found} l'ont trouvé.</p></div>`).join(""));
+      <p class="kkt-small">${p.found} l'ont trouvé.</p></div>`).join("") + kktPlaylistReveal(r.playlist));
     const g = r.gains[me()];
     const why = (r.why || {})[me()] || [];
     if (g > 0 && !buzzed["gain" + key]) { buzzed["gain" + key] = 1; kktBuzz([40, 40, 90]); }

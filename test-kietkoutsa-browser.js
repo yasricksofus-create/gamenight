@@ -38,7 +38,12 @@ global.fetch = async (url, opts) => {
     return new Response(JSON.stringify({ data: [fakeTrack(q), fakeTrack(q), fakeTrack(q), fakeTrack(q)] }));
   }
   if (url.includes("api.deezer.com/chart")) return new Response(JSON.stringify({ data: [fakeTrack("Top"), fakeTrack("Top")] }));
-  if (url.includes("api.deezer.com/track/")) return new Response(JSON.stringify({ error: {} }));
+  if (url.includes("api.deezer.com/playlist/")) { // a public playlist of 8 songs
+    const id = (url.match(/playlist\/(\d+)/) || [])[1];
+    return new Response(JSON.stringify({ title: "Playlist " + id, nb_tracks: 8, link: "https://www.deezer.com/playlist/" + id,
+      tracks: { data: Array.from({ length: 8 }, () => Object.assign(fakeTrack("PL" + id), { readable: true })) } }));
+  }
+  if (url.includes("api.deezer.com/track/")) return new Response(JSON.stringify({ release_date: "2004-03-01" }));
   if (url.includes("dzcdn.net")) {
     // behaves like a real CDN: honours "Range" (partial download -> 206)
     const m = range && /bytes=(\d+)-(\d*)/.exec(range);
@@ -233,6 +238,7 @@ async function checkContrast(label, page) {
   await host.waitForSelector(".gn-pause-host:not([hidden])", { timeout: 4000 }); // engine pause (any game)
   await host.waitForFunction(() => window.kktPausedAt > 0, null, { timeout: 4000 }); // the game froze its clock
   await phones[0].p.waitForSelector("#gn-pause", { timeout: 4000 });
+  await wait(500); // let the screen draw the frozen time once (it refreshes 4 times a second)
   const c1 = await host.textContent("[data-countdown]");
   await wait(1600);
   const c2 = await host.textContent("[data-countdown]");
@@ -358,6 +364,50 @@ async function checkContrast(label, page) {
   }
   await host.waitForSelector(".kkt-slide", { timeout: 8000 });
   console.log("scenario 2 (mashup + blind + host plays): OK");
+
+  // ===== Scenario 3: Playlist mode (new room, everyone pastes a Deezer playlist) =====
+  await host.goto(BASE + "/host.html?game=kietkoutsa");
+  await host.waitForFunction(() => /^[A-Z]{4}$/.test(document.getElementById("room-code").textContent));
+  const code3 = await host.textContent("#room-code");
+  for (const ph of phones) { await ph.p.goto(`${BASE}/player.html?room=${code3}&name=${ph.name}`); await ph.p.waitForSelector("#connected:not(.hidden)"); }
+  await host.click("#start-btn");
+  await host.waitForSelector("[data-mode=playlist]");
+  await host.click("[data-mode=playlist]");
+  await host.click("[data-set=hints]").catch(() => {});
+  await wait(300);
+  await host.click("#kkt-begin");
+  for (const [i, ph] of phones.entries()) {
+    await ph.p.waitForSelector(".kkt-pl-url");
+    await ph.p.fill(".kkt-pl-url", "https://www.deezer.com/fr/playlist/" + (500 + i));
+    await ph.p.click(".kkt-pl-load");
+  }
+  await phones[2].p.waitForFunction(() => /chargée|sons tirés/.test(document.body.innerText));
+  await phones[2].p.screenshot({ path: path.join(SHOTS, "9-pc-playlist-submit.png") });
+  await checkContrast("9-pc-playlist-submit", phones[2].p);
+  await host.waitForFunction(() => { const b = document.getElementById("kkt-start"); return b && !b.disabled; });
+  await host.click("#kkt-start");
+  await host.waitForSelector(".kkt-plrow [data-seg='5']");
+  await phones[0].p.waitForSelector(".kkt-plrow");
+  await wait(1200);
+  await host.screenshot({ path: path.join(SHOTS, "9-host-playlist.png") });
+  await checkContrast("9-host-playlist", host);
+  // a phone that does not own this playlist: title bonus box is there
+  let guesser = null;
+  for (const ph of phones) if (await ph.p.$("#kkt-plt")) { guesser = ph; break; }
+  if (!guesser) throw new Error("playlist bonus box missing on every phone");
+  await guesser.p.fill("#kkt-plt", "pas un titre");
+  await guesser.p.click("#kkt-plt-send");
+  await guesser.p.waitForFunction(() => { const e = document.getElementById("kkt-plt-res"); return e && /Pas parmi/.test(e.textContent); }, null, { timeout: 5000 })
+    .catch(async (e) => { console.log("GUESSER (" + guesser.name + ") SEES:", (await guesser.p.innerText("body")).slice(0, 600)); throw e; });
+  await guesser.p.click("[data-dec='2000']");
+  await guesser.p.screenshot({ path: path.join(SHOTS, "9-phone-playlist.png"), fullPage: true });
+  await checkContrast("9-phone-playlist", guesser.p);
+  await host.click("#kkt-drawer-btn"); await host.click("[data-cheat='skip-track']");
+  await host.waitForSelector(".kkt-plreveal");
+  await wait(600);
+  await host.screenshot({ path: path.join(SHOTS, "9-host-playlist-reveal.png"), fullPage: true });
+  await checkContrast("9-host-playlist-reveal", host);
+  console.log("scenario 3 (playlist mode): OK");
 
   console.log(contrastLog.length ? "CONTRAST:\n" + contrastLog.join("\n") : "contrast OK");
   if (contrastLog.length) errors.push("unreadable text (light on light / dark on dark), see CONTRAST above");

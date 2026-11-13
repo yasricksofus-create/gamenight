@@ -489,7 +489,22 @@
       <div class="kkt-chips"><button class="kkt-chip" data-random>🎲 Un son au hasard</button>${GENRES.map(([l, q]) => `<button class="kkt-chip" data-q="${kktEsc(q)}">${l}</button>`).join("")}</div>
       <div class="kkt-results"></div></div>
       <aside class="kkt-pick-mine"><h3 class="kkt-h2">Mes morceaux <span class="kkt-pickc"></span></h3>
-      <div class="kkt-mine"></div></aside></div>`;
+      <div class="kkt-mine"></div></aside></div>
+      <div class="kkt-plbox" hidden>
+        <div class="kkt-card"><h3 class="kkt-h2" style="margin-top:0">💿 Ta playlist Deezer</h3>
+          <p class="kkt-sub">Colle le lien d'une playlist <b>publique</b> Deezer. Le jeu y tire 6 sons au hasard ; les autres devront deviner qu'elle est à toi.</p>
+          <div class="kkt-row"><input class="kkt-input kkt-pl-url" style="flex:1;min-width:0" placeholder="https://www.deezer.com/fr/playlist/…" autocomplete="off"/>
+            <button class="kkt-btn kkt-pl-load">Charger</button></div>
+          <p class="kkt-pl-state kkt-sub"></p>
+          <details class="kkt-small"><summary>Ma playlist est sur Spotify, Apple Music ou YouTube</summary>
+            <p>Copie-la gratuitement vers Deezer avec <a href="https://www.tunemymusic.com/fr/transfer" target="_blank" rel="noopener">TuneMyMusic</a> (choisis ta plateforme → Deezer), puis colle ici le lien de la nouvelle playlist Deezer.</p></details>
+        </div></div>`;
+    // playlist mode: the search is replaced by the playlist link box
+    const plbox = el.querySelector(".kkt-plbox"), picker = el.querySelector(".kkt-picker");
+    const plUrl = el.querySelector(".kkt-pl-url"), plLoad = el.querySelector(".kkt-pl-load"), plState = el.querySelector(".kkt-pl-state");
+    const loadPl = () => { const u = plUrl.value.trim(); if (!u) return; plState.textContent = "Lecture de la playlist…"; send("loadPlaylist", { url: u }); };
+    plLoad.onclick = loadPl;
+    plUrl.onkeydown = (e) => { if (e.key === "Enter") loadPl(); };
     const q = el.querySelector(".kkt-search");
     const results = el.querySelector(".kkt-results");
     const mine = el.querySelector(".kkt-mine");
@@ -559,6 +574,13 @@
 
     function update(y, state) {
       you = y || you; st = state || st;
+      const plMode = !!(st && st.settings && st.settings.mode === "playlist");
+      picker.hidden = plMode; plbox.hidden = !plMode;
+      if (plMode) {
+        const p = you.playlist;
+        plState.innerHTML = p ? `✅ <b>${kktEsc(p.title)}</b> : ${p.n} sons tirés au hasard${p.total ? " (sur " + p.total + ")" : ""}. Tu peux en charger une autre.` : "Pas encore de playlist.";
+        return;
+      }
       const max = you.perPlayer || 1, n = you.subs.length;
       pickc.textContent = n >= max ? `(${max}/${max} ✓)` : `(${n}/${max})`;
       const tb = st && st.settings && st.settings.mode === "truebluff";
@@ -696,6 +718,52 @@
     document.body.appendChild(m);
   };
 
+  // Playlist mode, during a round: 6 excerpt slots (the playing one lights up,
+  // see data-seg in kktTick) and the points still on offer.
+  window.kktPlaylistRow = function (s, small) {
+    const all = s.parts.concat(s.extras || []), len = Math.floor(s.roundMs / all.length);
+    const pts = (i) => (i < 2 ? 3 : i < 4 ? 2 : 1);
+    return `<div class="kkt-plrow" data-seg-start="${s.startsAt}" data-seg-len="${len}">` + all.map((_, i) =>
+      `<div class="kkt-plslot kkt-seg" data-seg="${i}"><div class="kkt-vinyl" style="width:${small ? 42 : 96}px;height:${small ? 42 : 96}px"></div>
+        <span class="kkt-small">Son ${i + 1}</span><span class="kkt-plpts">${pts(i)} pt${pts(i) > 1 ? "s" : ""}</span></div>`).join("") +
+      `</div><p class="kkt-small">Trouve à qui est cette playlist : un bon vote pendant les sons 1-2 vaut 3 pts, 3-4 : 2 pts, 5-6 : 1 pt.</p>`;
+  };
+  // Phone: bonus box (song titles already heard + decade of the playlist)
+  window.kktPlaylistBonus = function (you) {
+    const decades = [1960, 1970, 1980, 1990, 2000, 2010, 2020];
+    return `<div class="kkt-block" id="kkt-plb"><h4>Bonus : un titre que tu reconnais (+1 chacun)</h4>
+      <div class="kkt-row kkt-center"><input class="kkt-input" id="kkt-plt" placeholder="Titre d'un son entendu" autocomplete="off"/>
+        <button class="kkt-btn sm" id="kkt-plt-send">Valider</button></div>
+      <p class="kkt-small" id="kkt-plt-res">${(you.plTitles || []).length ? "✅ " + you.plTitles.map(kktEsc).join(", ") : ""}</p>
+      <h4>De quelle décennie sont la plupart des sons ? (+1)</h4>
+      <div class="kkt-chips" style="justify-content:center">${decades.map((d) => `<button class="kkt-chip ${you.plDecade === d ? "on" : ""}" data-dec="${d}">${String(d).slice(2)}s</button>`).join("")}</div></div>`;
+  };
+  window.kktWirePlaylistBonus = function (send) {
+    const i = document.getElementById("kkt-plt"), b = document.getElementById("kkt-plt-send");
+    if (!i || !b) return;
+    const go = () => { if (i.value.trim()) send("plTitle", { title: i.value }); };
+    b.onclick = go; i.onkeydown = (e) => { if (e.key === "Enter") go(); };
+    document.querySelectorAll("[data-dec]").forEach((x) => (x.onclick = () => {
+      send("plDecade", { decade: +x.getAttribute("data-dec") });
+      document.querySelectorAll("[data-dec]").forEach((y) => y.classList.toggle("on", y === x));
+    }));
+  };
+  // Reveal: the playlist, its songs (with year), the decade, who found titles.
+  window.kktPlaylistReveal = function (pl) {
+    if (!pl) return "";
+    return `<div class="kkt-card kkt-plreveal"><h3 class="kkt-h2" style="margin-top:0">💿 ${kktEsc(pl.title)}${pl.decade ? ` · années ${String(pl.decade).slice(2)}` : ""}</h3>
+      <div class="kkt-trk">${pl.tracks.map((t, i) => `<div class="kkt-res"><img src="${kktEsc(t.cover)}" alt="" onerror="this.style.visibility='hidden'"/>
+        <div class="info"><div class="t">${i + 1}. ${kktEsc(t.title)}</div><div class="a">${kktEsc(t.artist)}${t.year ? " · " + t.year : ""}</div></div></div>`).join("")}</div>
+      ${pl.finds.length ? `<p class="kkt-small">Bonus : ${pl.finds.map((f) => kktEsc(f.name) + (f.titles ? " " + f.titles + " titre" + (f.titles > 1 ? "s" : "") : "") + (f.decade ? (f.decadeOk ? " ✅" : " ❌") + " " + String(f.decade).slice(2) + "s" : "")).join(" · ")}</p>` : ""}
+      ${pl.link ? `<a class="kkt-link" href="${kktEsc(pl.link)}" target="_blank" rel="noopener">Ouvrir la playlist sur Deezer ↗</a>` : ""}</div>`;
+  };
+  window.kktShowPlaylistResult = function (r) {
+    const el = document.getElementById("kkt-plt-res"), i = document.getElementById("kkt-plt");
+    if (!el || !r) return;
+    el.textContent = (r.ok ? "✅ Bien vu ! " : "❌ Pas parmi les sons entendus. ") + (r.titles.length ? "Trouvés : " + r.titles.join(", ") : "");
+    if (r.ok && i) i.value = "";
+  };
+
   // End of game, under each song: who found the owner, who was fooled (and by whom).
   window.kktVotesLine = function (t) {
     const ok = t.foundNames || [], ko = t.wrongVotes || [];
@@ -763,6 +831,10 @@
   // Builds the audio segments of a round from its public state.
   // Classic: one segment. Mashup: two halves, one after the other.
   window.kktSegments = function (s) {
+    if (s.playlist) { // playlist: the vote song + the clue songs, one after the other
+      const all = s.parts.concat(s.extras || []), len = Math.floor(s.roundMs / all.length);
+      return all.map((p, i) => ({ url: p.preview, at: s.startsAt + i * len, dur: i === all.length - 1 ? len + 15000 : len }));
+    }
     const n = s.parts.length;
     const seg = n > 1 ? Math.floor(s.roundMs / n) : s.roundMs + 15000;
     return s.parts.map((p, i) => ({ url: p.preview, at: s.startsAt + i * Math.floor(s.roundMs / n), dur: seg }));

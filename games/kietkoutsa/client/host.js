@@ -399,10 +399,10 @@
     const visKey = "playing|" + s.round + "|" + s.parts.map((p) => p.hidden + p.title).join("|");
     skeleton(visKey, `<div class="kkt-stage"><div class="kkt-wrap kkt-wide" style="text-align:center">
       <p class="kkt-eyebrow">Manche ${s.round}/${s.total}${s.final ? " · 🔥 FINALE x2" : ""}${s.theme ? " · " + kktEsc(s.theme) : ""}</p>
-      <div class="kkt-row kkt-center" style="gap:28px" data-seg-start="${s.startsAt}" data-seg-len="${Math.floor(s.roundMs / n)}">
+      ${s.playlist ? `<h1 class="kkt-title">💿 À qui est cette playlist ?</h1>` + kktPlaylistRow(s, false) : `<div class="kkt-row kkt-center" style="gap:28px" data-seg-start="${s.startsAt}" data-seg-len="${Math.floor(s.roundMs / n)}">
         ${s.parts.map((p, i) => `<div class="kkt-now ${n > 1 ? "kkt-seg" : ""}" data-seg="${i}">${n > 1 ? `<p class="kkt-eyebrow">Extrait ${i + 1}</p>` : ""}
           ${coverHtml(p, n === 1)}<div class="kkt-tname">${kktEsc(p.title)}</div><div class="kkt-tart">${kktEsc(p.artist)}</div></div>`).join("")}
-      </div>
+      </div>`}
       <p class="kkt-sub" data-prestart="${s.startsAt}"></p>
       <div class="kkt-count big" data-countdown="${s.endsAt}"></div>
       <div class="kkt-bar" data-bar-start="${s.startsAt}" data-bar-end="${s.endsAt}"><i></i></div>
@@ -416,7 +416,7 @@
     root.querySelectorAll("[data-bar-end]").forEach((el) => el.setAttribute("data-bar-end", s.endsAt));
 
     // audio: the shared screen ALWAYS plays (it is the speakers of the room)
-    const ak = s.round + "|" + s.parts.map((p) => p.preview).join("|") + "|" + s.startsAt;
+    const ak = s.round + "|" + s.parts.concat(s.extras || []).map((p) => p.preview).join("|") + "|" + s.startsAt;
     if (audioKey !== ak) {
       audioKey = ak;
       const round = s.round;
@@ -461,6 +461,7 @@
         ${p.nature ? `<p class="kkt-sub">${p.nature === "sincere" ? "💖 C'était un vrai coup de cœur" : "🃏 C'était un BLUFF"}</p>` : ""}
         ${p.note ? `<p class="kkt-note">💬 « ${kktEsc(p.note)} »</p>` : ""}
         <p class="kkt-sub">${p.found} l'ont trouvé${p.foundNames.length ? " : " + p.foundNames.map(kktEsc).join(", ") : ""}.</p>`).join("")}
+        ${kktPlaylistReveal(r.playlist)}
         ${r.combos.length ? `<div class="kkt-banner gold">🔥 Combo x3 : ${r.combos.map(kktEsc).join(", ")} (+2)</div>` : ""}
         ${r.doubles.length ? `<p class="kkt-sub">✖️2 Joker double : ${r.doubles.map(kktEsc).join(", ")}</p>` : ""}
         <div id="kkt-rate"></div>

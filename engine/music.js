@@ -12,6 +12,7 @@
 // It also exposes:
 //   - charts()        -> trending tracks (for "suggestions" in the search UI)
 //   - refresh(track)  -> a fresh preview URL for a track (or null)
+//   - playlist(link)  -> random playable songs of a public Deezer playlist
 //   - isAllowedUrl(u) -> true only for real Deezer / Apple media hosts
 //   - mount(app)      -> plugs the HTTP routes into the Express app
 //
@@ -168,6 +169,53 @@ async function refresh(track) {
     }
   } catch (e) {}
   return null;
+}
+
+// ---------- public playlists (Deezer) ----------
+// playlist(input, max) reads a PUBLIC Deezer playlist. `input` is what a player
+// pastes: a deezer.com link (.../playlist/123), a short share link
+// (link.deezer.com/...), or just the number. Returns
+//   { id, title, owner, total, link, tracks: [track + year] }
+// with up to `max` playable tracks picked at random, or throws an Error whose
+// message is written for the player (French). Spotify / Apple / YouTube links
+// cannot be read without an account: players copy them to Deezer first.
+const playlistCache = lru(40, 10 * 60 * 1000);
+async function playlist(input, max) {
+  max = Math.max(1, Math.min(10, max || 6));
+  let str = String(input || "").trim().slice(0, 300);
+  if (/spotify\.com|music\.apple\.com|youtube\.com|youtu\.be/i.test(str)) {
+    throw new Error("Ce lien n'est pas Deezer : copie d'abord ta playlist vers Deezer (gratuit avec TuneMyMusic).");
+  }
+  if (/^https?:\/\/(link\.deezer\.com|deezer\.page\.link)\//i.test(str) && typeof fetch === "function") {
+    // short share link: follow the redirection to find the real address
+    try {
+      const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 5000);
+      const r = await fetch(str, { signal: ctl.signal, redirect: "follow" }); clearTimeout(t);
+      str = r.url + " " + (await r.text()).slice(0, 20000);
+    } catch (e) { /* fall through: "not recognised" below */ }
+  }
+  const m = str.match(/playlist[\/=](\d{3,15})/i) || str.match(/^(\d{3,15})$/);
+  if (!m) throw new Error("Lien non reconnu : colle le lien d'une playlist Deezer (deezer.com/…/playlist/…).");
+  const id = m[1];
+  let pl = playlistCache.get(id);
+  if (!pl) {
+    let j;
+    try { j = await getJson("https://api.deezer.com/playlist/" + id, 6000); } catch (e) { throw new Error("Deezer ne répond pas, réessaie dans un instant."); }
+    if (!j || j.error) throw new Error("Playlist introuvable ou privée : rends-la publique dans Deezer.");
+    const all = ((j.tracks && j.tracks.data) || []).filter((t) => t && t.readable !== false && t.preview);
+    all.forEach((t) => learnHost(t.preview));
+    pl = { id, title: String(j.title || "Playlist").slice(0, 80), owner: (j.creator && j.creator.name) || "",
+      total: j.nb_tracks || all.length, link: j.link || ("https://www.deezer.com/playlist/" + id), raw: all };
+    playlistCache.set(id, pl);
+  }
+  const picks = pl.raw.slice().sort(() => Math.random() - 0.5).slice(0, max);
+  // release year of each picked song (one small request each, in parallel)
+  const years = await Promise.all(picks.map((t) => getJson("https://api.deezer.com/track/" + t.id, 4000)
+    .then((x) => { const y = parseInt(String((x && (x.release_date || (x.album && x.album.release_date))) || "").slice(0, 4), 10); return y > 1900 ? y : null; })
+    .catch(() => null)));
+  const tracks = picks.map((t, i) => Object.assign(fromDeezer(t), { year: years[i] })).filter(usable);
+  if (tracks.length < 2) throw new Error("Pas assez de sons jouables dans cette playlist (il en faut au moins 2).");
+  return { id, title: pl.title, owner: pl.owner, total: pl.total, link: pl.link, tracks };
 }
 
 // Cleans a track sent by a browser: keeps only known fields, checks the URLs.
@@ -332,4 +380,4 @@ function mount(app) {
   });
 }
 
-module.exports = { mount, search, charts, refresh, isAllowedUrl, sanitizeTrack, warm, needsRefresh };
+module.exports = { mount, search, charts, refresh, isAllowedUrl, sanitizeTrack, warm, needsRefresh, playlist };

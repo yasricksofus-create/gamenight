@@ -87,10 +87,20 @@ const { fillBots, scheduleBotVotes, botRatings } = makeBots({
 function computeFinal(s) {
   computeFinalRaw(s, ratingOf);
   // the recap is built: free what is no longer needed (big track lists)
-  s.queue = []; s.subs = {}; s.round = null; s.trackScores = []; s.conf = {};
+  s.queue = []; s.subs = {}; s.plMeta = {}; s.round = null; s.trackScores = []; s.conf = {};
 }
 
 // ---------- submissions ----------
+// Playlist mode: each player's "songs" are a few tracks drawn from their Deezer
+// playlist (loaded in one go); 2 playable tracks are enough to take part.
+const isPl = (s) => s.settings.mode === "playlist";
+const needSubs = (s) => (isPl(s) ? 2 : s.settings.perPlayer);
+const PL_SONGS = 6;      // songs heard per playlist: 2, then 4, then 6 (3 clue stages)
+// The playlist's decade = the decade of the median release year of its songs.
+function plDecadeOf(tracks) {
+  const ys = tracks.map((t) => t.year).filter((y) => y > 1900).sort((a, b) => a - b);
+  return ys.length ? Math.floor(ys[Math.floor(ys.length / 2)] / 10) * 10 : null;
+}
 function allSubs(s) {
   const out = [];
   Object.values(s.subs).forEach((l) => (l || []).forEach((t) => out.push(t)));
@@ -98,11 +108,17 @@ function allSubs(s) {
 }
 function submitReady(api, s) {
   return owners(s).every((id) =>
-    !isConnected(api, id) || (s.subs[id] || []).length >= s.settings.perPlayer);
+    !isConnected(api, id) || (s.subs[id] || []).length >= needSubs(s));
 }
 // Builds the list of rounds. Avoids the same owner twice in a row; in Mashup,
 // pairs two songs of two DIFFERENT owners in each round.
 function buildQueue(s) {
+  if (isPl(s)) { // one round per playlist: the first song carries the vote, the others are clues
+    return shuffle(owners(s).filter((id) => (s.subs[id] || []).length >= 2)).map((id) => ({
+      parts: [{ owner: id, track: s.subs[id][0] }], extra: s.subs[id].slice(1, PL_SONGS),
+      pl: s.plMeta[id] || { title: "Playlist", link: "" },
+    }));
+  }
   const items = [];
   owners(s).forEach((id) => (s.subs[id] || []).forEach((t, k) => items.push({ owner: id, track: t, k })));
   let list = shuffle(items);
@@ -175,9 +191,11 @@ function startRound(api, room) {
   s.round = {
     parts: item.parts, votes: {}, eliminated: [[], []], trend: null,
     scrambled: false, doubles: {}, guesses: {}, ratings: {},
+    extra: item.extra || [], pl: item.pl || null, plTitles: {}, plDecade: {},
   };
   s.phase = "playing";
-  s.roundMs = s.settings.roundSec * 1000;
+  // playlist: 6 excerpts of roundSec/3 each (30 s setting = 6 x 10 s = 60 s)
+  s.roundMs = s.settings.roundSec * 1000 * (isPl(s) ? 2 : 1);
   s.startsAt = Date.now() + CFG.LEAD_MS;
   s.endsAt = s.startsAt + s.roundMs;
   scheduleRoundTimers(api, room);
@@ -340,7 +358,16 @@ function endRound(api, room) {
       if (st) st.voted++;
       if (st && choice && choice === plural[i]) st.sheep++;
       let pts = 0;
-      if (choice === owner) {
+      if (choice === owner && isPl(s)) {
+        // playlist: the earlier you found it (2, 4 or 6 songs heard), the more it pays
+        const firstAt = (v.pickedAt && v.pickedAt[i] && v.pickedAt[i][owner]) || v.at;
+        const stage = Math.max(0, Math.min(2, Math.floor((firstAt - s.startsAt) / (s.roundMs / 3))));
+        found++; foundNames.push(s.names[voter]);
+        pts = 3 - stage;
+        say(voter, "+" + pts + " trouvé avec " + (stage + 1) * 2 + " sons");
+        if (st) st.correct++;
+        if (v.locked) { pts += 1; say(voter, "+1 « je suis sûr »"); }
+      } else if (choice === owner) {
         found++; foundNames.push(s.names[voter]);
         pts = duo ? 2 : 1;
         say(voter, "+" + pts + " " + tag(i) + "trouvé");
@@ -378,7 +405,8 @@ function endRound(api, room) {
     }
     const ost = s.stats[owner];
     if (ost) { ost.ownRounds++; ost.ownFound += found; ost.ownVoters += found + wrong; }
-    s.trackScores.push({ owner, track: part.track, points: ownerPts, found, voters: found + wrong, foundNames: foundNames.slice(), wrongVotes });
+    const listed = r.pl ? { title: "💿 " + r.pl.title, artist: (1 + r.extra.length) + " sons", cover: part.track.cover, link: r.pl.link || "" } : part.track;
+    s.trackScores.push({ owner, track: listed, points: ownerPts, found, voters: found + wrong, foundNames: foundNames.slice(), wrongVotes });
     return {
       track: part.track, ownerId: owner, ownerName: s.names[owner] || "?", ownerAvatar: s.avatars[owner],
       note: part.track.note || "", nature: part.track.nature || null,
@@ -404,6 +432,23 @@ function endRound(api, room) {
       say(voter, "+" + n + " blind test " + tag(i).replace(" : ", ""));
     });
   });
+
+  // playlist bonuses: +1 per song title found, +1 for the right decade
+  let plOut = null;
+  if (r.pl) {
+    const tracks = [r.parts[0].track].concat(r.extra);
+    const decade = plDecadeOf(tracks);
+    const finds = [];
+    voters(s).forEach((id) => {
+      if (id === r.parts[0].owner) return;
+      const n = (r.plTitles[id] || []).length, dOk = decade != null && r.plDecade[id] === decade;
+      if (n) { add(id, n); detGain[id] = (detGain[id] || 0) + n; say(id, "+" + n + " titre" + (n > 1 ? "s" : "") + " trouvé" + (n > 1 ? "s" : "")); }
+      if (dOk) { add(id, 1); detGain[id] = (detGain[id] || 0) + 1; say(id, "+1 bonne décennie"); }
+      if (n || r.plDecade[id] != null) finds.push({ name: s.names[id], titles: n, decade: r.plDecade[id] == null ? null : r.plDecade[id], decadeOk: dOk });
+    });
+    plOut = { title: r.pl.title, link: r.pl.link || "", decade,
+      tracks: tracks.map((t) => ({ title: t.title, artist: t.artist, cover: t.cover, year: t.year || null, link: t.link || "" })), finds };
+  }
 
   // combos (3 right rounds in a row), per voter
   const combos = [];
@@ -440,7 +485,7 @@ function endRound(api, room) {
       gained: final[id] || 0,
     };
   });
-  s.result = { parts: partsOut, votes: voteList, gains: final, mult, combos, duo, doubles: Object.keys(r.doubles).map((id) => s.names[id]), why };
+  s.result = { parts: partsOut, votes: voteList, gains: final, mult, combos, duo, doubles: Object.keys(r.doubles).map((id) => s.names[id]), why, playlist: plOut };
   // round history, shown at the end ("who put what, who voted whom")
   (s.history = s.history || []).push({
     round: s.idx + 1,
@@ -494,7 +539,7 @@ function pubPlayers(api, s, extra) {
 }
 // What a track looks like publicly during a round (hidden in blind / scramble).
 function pubTrack(s, t) {
-  const hide = s.settings.blind || s.round.scrambled;
+  const hide = s.settings.blind || s.round.scrambled || isPl(s);
   return hide
     ? { title: "???", artist: "???", cover: "", preview: t.preview, hidden: true }
     : { title: t.title, artist: t.artist, cover: t.cover, preview: t.preview, hidden: false };
@@ -565,15 +610,16 @@ function broadcast(api, room, force) {
     }));
   } else if (s.phase === "submit") {
     pub = (Object.assign(base, {
-      perPlayer: s.settings.perPlayer, submitEndsAt: s.submitEndsAt || 0,
+      perPlayer: isPl(s) ? 1 : s.settings.perPlayer, submitEndsAt: s.submitEndsAt || 0,
       ready: submitReady(api, s), totalSubs: allSubs(s).length,
-      players: pubPlayers(api, s, (id) => ({ done: (s.subs[id] || []).length, owner: !s.late[id] })),
+      players: pubPlayers(api, s, (id) => ({ done: isPl(s) ? ((s.subs[id] || []).length >= 2 ? 1 : 0) : (s.subs[id] || []).length, owner: !s.late[id] })),
     }));
   } else if (s.phase === "playing") {
     const r = s.round;
     pub = (Object.assign(base, {
       round: s.idx + 1, total: s.queue.length, final: s.idx + 1 >= s.queue.length && s.settings.finalDouble,
       parts: r.parts.map((p) => pubTrack(s, p.track)), // owners hidden!
+      extras: (r.extra || []).map((t) => pubTrack(s, t)), playlist: isPl(s), // playlist: the clue songs
       suspects: r.parts.map((p) => suspects(s, p.owner)),
       startsAt: s.startsAt, endsAt: s.endsAt, roundMs: s.roundMs,
       eliminated: r.eliminated.slice(0, r.parts.length), trend: r.trend, duo: duoOn(s),
@@ -636,6 +682,9 @@ function youOf(s, id) {
     jokers: s.settings.jokers ? JOKERS.filter((j) => !used[j]) : [],
     doubleOn: !!(playing && r.doubles[id]),
     guess: playing && r.guesses[id] ? r.guesses[id] : null,
+    playlist: s.plMeta[id] ? Object.assign({ n: (s.subs[id] || []).length }, s.plMeta[id]) : null,
+    plTitles: playing && r.plTitles ? (r.plTitles[id] || []).map((k) => [r.parts[0].track].concat(r.extra)[k].title) : [],
+    plDecade: playing && r.plDecade ? (r.plDecade[id] ?? null) : null,
     rated: s.phase === "reveal" && s.result ? s.result.parts.map((p) => ((s.ratings[trackKey(p.track)] || {})[id]) || 0) : [],
   };
 }
@@ -648,7 +697,7 @@ function newState(api, room, prev, keepScores) {
     hostName: prev ? (prev.names[HOST_SEAT] || prev.hostName) : "Hôte",
     players: [], left: {}, late: {},
     names: {}, avatars: {}, scores: {}, det: {}, cam: {}, streak: {}, jokersUsed: {}, stats: {}, history: [],
-    subs: {}, queue: [], idx: -1, round: null, roundNo: 0, result: null,
+    subs: {}, plMeta: {}, queue: [], idx: -1, round: null, roundNo: 0, result: null,
     modeVotes: {}, targets: {}, themeText: null, ratings: {}, conf: {},
     startsAt: 0, endsAt: 0, roundMs: 30000, submitEndsAt: 0, nextAt: 0,
     timers: {}, botTimers: [], trackScores: [], final: null,
@@ -795,7 +844,7 @@ module.exports = {
         }
         if (s.settings.mode === "truebluff") s.settings.perPlayer = 2;
         s.phase = "submit";
-        s.themeText = s.settings.theme ? pick(D.THEMES) : null;
+        s.themeText = s.settings.theme && !isPl(s) ? pick(D.THEMES) : null; // no imposed theme: a playlist is already chosen
         s.players.forEach((id) => (s.subs[id] = []));
         if (s.settings.mode === "usurp") assignTargets(s);
         if (s.settings.submitSec) {
@@ -812,7 +861,25 @@ module.exports = {
 
     // ----- submissions -----
     if (s.phase === "submit") {
-      if (type === "submitTrack" && amIn && !s.late[me]) {
+      if (type === "loadPlaylist" && amIn && !s.late[me] && isPl(s)) {
+        if (!api.music || !api.music.playlist) return toast(api, me, "Lecture des playlists indisponible.");
+        if (s.plLoading && s.plLoading[me]) return;
+        (s.plLoading = s.plLoading || {})[me] = true;
+        api.music.playlist(String(payload.url || ""), PL_SONGS).then((pl) => {
+          if (room.gameState !== s || s.phase !== "submit") return;
+          // a song already brought by someone else is dropped (no duplicate rounds)
+          const others = allSubs(s).filter((x) => !(s.subs[me] || []).includes(x));
+          const mine = pl.tracks.filter((t) => !(s.settings.noExplicit && t.explicit) && !others.some((x) => sameTrack(x, t)));
+          if (mine.length < 2) return toast(api, me, "Pas assez de sons utilisables dans cette playlist.");
+          s.subs[me] = mine; s.plMeta[me] = { title: pl.title, link: pl.link, total: pl.total };
+          mine.forEach((t) => warmTrack(api, t));
+          toast(api, me, "💿 « " + pl.title + " » chargée : " + mine.length + " sons tirés au hasard.");
+          broadcast(api, room);
+        }).catch((e) => { if (room.gameState === s) toast(api, me, (e && e.message) || "Impossible de lire cette playlist."); })
+          .finally(() => { if (s.plLoading) delete s.plLoading[me]; });
+        return;
+      }
+      if (type === "submitTrack" && amIn && !s.late[me] && !isPl(s)) {
         const t = api.music ? api.music.sanitizeTrack(payload.track) : null;
         const mine = s.subs[me] = s.subs[me] || [];
         if (!t) return toast(api, me, "Ce morceau n'a pas d'extrait jouable.");
@@ -912,6 +979,21 @@ module.exports = {
       if (type === "lock" && voteComplete(s, v)) { v.locked = true; return broadcast(api, room); }
       if (type === "setNature" && s.settings.mode === "truebluff" && !v.locked) {
         v.nature = payload.nature === "bluff" ? "bluff" : "sincere"; return broadcastSoon(api, room);
+      }
+      if (type === "plTitle" && r.pl && r.parts[0].owner !== me) {
+        // a title among the songs ALREADY heard (fuzzy: accents/case/small typos ok)
+        const all = [r.parts[0].track].concat(r.extra);
+        const heard = Math.min(all.length, Math.floor((Date.now() - s.startsAt) / (s.roundMs / PL_SONGS)) + 1);
+        const got = r.plTitles[me] = r.plTitles[me] || [];
+        const k = all.findIndex((t, i) => i < heard && !got.includes(i) && fuzzyEq(String(payload.title || ""), t.title));
+        if (k >= 0) got.push(k);
+        tell(api, me, "kkt:plResult", { ok: k >= 0, titles: got.map((i) => all[i].title) });
+        return;
+      }
+      if (type === "plDecade" && r.pl && r.parts[0].owner !== me) {
+        const d = Math.floor(+payload.decade / 10) * 10;
+        if (d >= 1950 && d <= 2030) r.plDecade[me] = d;
+        return broadcastSoon(api, room);
       }
       if (type === "guess" && s.settings.blind) {
         const part = payload.part === 1 && r.parts.length > 1 ? 1 : 0;
