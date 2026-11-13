@@ -24,7 +24,7 @@ const SETTINGS = {
   mode:        { def: "classic", values: Object.keys(D.MODES) },
   blind:       { def: false, type: "bool" },
   theme:       { def: false, type: "bool" },
-  roundSec:    { def: 30, values: [15, 20, 30] },
+  roundSec:    { def: 30, values: [15, 20, 30, 45] }, // previews last 30 s: at 45 s the whole excerpt plays, then 15 s more to vote
   submitSec:   { def: 0, values: [0, 60, 90, 120, 180] }, // 0 = no limit
   bets:        { def: false, type: "bool" },
   jokers:      { def: true, type: "bool" },

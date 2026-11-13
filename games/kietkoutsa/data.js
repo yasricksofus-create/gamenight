@@ -74,7 +74,7 @@ const BADGES = {
 //   kind: "stepper" (number), "choice" (buttons), "switch" (on/off)
 const SETTINGS_UI = [
   { group: "game", key: "perPlayer", kind: "stepper", label: "Morceaux par joueur", desc: "Toujours 2 en Vrai ou Bluff" },
-  { group: "game", key: "roundSec", kind: "choice", label: "Durée d'une manche", options: [[15, "15 s"], [20, "20 s"], [30, "30 s"]] },
+  { group: "game", key: "roundSec", kind: "choice", label: "Durée d'une manche", options: [[15, "15 s"], [20, "20 s"], [30, "30 s"], [45, "45 s"]], desc: "À 45 s : l'extrait (30 s) passe en entier, puis 15 s de plus pour voter" },
   { group: "game", key: "submitSec", kind: "choice", label: "Temps pour choisir", desc: "Après : on lance avec ce qui est proposé", options: [[0, "∞"], [60, "1 min"], [120, "2 min"], [180, "3 min"]] },
   { group: "game", key: "playback", kind: "choice", label: "Qui entend la musique ?", options: [["all", "Tout le monde"], ["host", "L'écran seulement"]] },
   { group: "game", key: "duo", kind: "choice", label: "Vote à 2 suspects", desc: "Auto = à partir de 8 participants", options: [["auto", "Auto"], ["on", "Oui"], ["off", "Non"]] },

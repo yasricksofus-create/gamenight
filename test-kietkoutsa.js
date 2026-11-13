@@ -80,6 +80,9 @@ function ownerOfRound(t, part) { return t.s().round.parts[part || 0].owner; }
     assert.strictEqual(t.s().settings.roundSec, 30);
     t.act(t.H, "setSetting", { key: "roundSec", value: 15 });
     assert.strictEqual(t.s().settings.roundSec, 15);
+    t.act(t.H, "setSetting", { key: "roundSec", value: 45 });           // 45 s rounds exist
+    assert.strictEqual(t.s().settings.roundSec, 45);
+    t.act(t.H, "setSetting", { key: "roundSec", value: 15 });
     t.act(t.H, "setSetting", { key: "nope", value: 1 });
     t.act(t.P(0), "setSetting", { key: "roundSec", value: 20 }); // a player cannot
     assert.strictEqual(t.s().settings.roundSec, 15);

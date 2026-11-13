@@ -354,6 +354,20 @@ body.kkt-audio-wait::after{bottom:84px;pointer-events:none;}
 @media (max-width:560px){.kkt-title{font-size:2.3rem}.kkt-count.big{font-size:3rem}.kkt-tname{font-size:1.7rem}}
 @media (prefers-reduced-motion: reduce){.kkt-vinyl{animation:none}}
 
+/* pixel emoji inside a song row keep their text size (the cover rule
+   ".kkt-res img" would otherwise blow them up to 52 px) */
+.kkt-res img.pxi{width:1.15em;height:1.15em;flex:none;background:none;border:none;box-shadow:none;transform:none}
+/* end of game: who found / who was fooled, under each song */
+.kkt-votes{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:3px;font-size:.82rem;white-space:normal}
+.kkt-votes .ok{color:var(--z-good,#0b7a32);font-weight:600} .kkt-votes .ko{color:var(--z-bad,#c4161c)}
+/* The paper background only shows while a Kietkoutsa screen is displayed.
+   Before that (the engine's waiting room, written in white for a dark
+   background) the page keeps the engine's own dark background. */
+#kkt-bg{display:none}
+body:has(.kkt-stage) #kkt-bg{display:block}
+/* the engine's "Quitter" pill is semi-transparent white: on paper it needs ink.
+   (Game CSS touching an engine element: cosmetic only, and only on Kietkoutsa screens.) */
+body:has(.kkt-stage) .leave-btn{background:var(--z-ink);color:var(--z-paper);border-color:var(--z-ink)}
 /* high contrast: plain black background, white text */
 body.kkt-contrast #kkt-bg{display:none}
 body.kkt-contrast{background:#000 !important;color:#fff}

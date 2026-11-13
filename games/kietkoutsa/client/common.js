@@ -696,6 +696,16 @@
     document.body.appendChild(m);
   };
 
+  // End of game, under each song: who found the owner, who was fooled (and by whom).
+  window.kktVotesLine = function (t) {
+    const ok = t.foundNames || [], ko = t.wrongVotes || [];
+    if (!ok.length && !ko.length) return `<div class="kkt-votes kkt-small">Personne n'a voté</div>`;
+    return `<div class="kkt-votes">` +
+      (ok.length ? `<span class="ok">✅ ${ok.map(kktEsc).join(", ")}</span>` : "") +
+      (ko.length ? `<span class="ko">❌ ${ko.map((v) => kktEsc(v.name) + " → " + kktEsc(v.picked)).join(", ")}</span>` : "") +
+      `</div>`;
+  };
+
   // Text version of the evening's playlist (to copy / share).
   window.kktPlaylistText = function (tracks) {
     return tracks.map((t, i) => `${i + 1}. ${t.title} — ${t.artist} (mis par ${t.ownerName})${t.link ? " " + t.link : ""}`).join("\n");

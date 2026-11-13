@@ -329,7 +329,7 @@ function endRound(api, room) {
   const partsOut = r.parts.map((part, i) => {
     const owner = part.owner;
     let found = 0, wrong = 0, onTarget = 0;
-    const foundNames = [];
+    const foundNames = [], wrongVotes = []; // for the end-of-game recap
     Object.keys(r.votes).forEach((voter) => {
       if (voter === owner) return; // the owner's decoy vote never scores
       const v = r.votes[voter];
@@ -355,6 +355,7 @@ function endRound(api, room) {
         pts = 1; say(voter, "+1 2e choix");
       } else {
         wrong++;
+        wrongVotes.push({ name: s.names[voter] || "?", picked: s.names[choice] || "?" });
         if (choice) {
           s.conf[owner] = s.conf[owner] || {};
           s.conf[owner][choice] = (s.conf[owner][choice] || 0) + 1;
@@ -377,7 +378,7 @@ function endRound(api, room) {
     }
     const ost = s.stats[owner];
     if (ost) { ost.ownRounds++; ost.ownFound += found; ost.ownVoters += found + wrong; }
-    s.trackScores.push({ owner, track: part.track, points: ownerPts, found, voters: found + wrong });
+    s.trackScores.push({ owner, track: part.track, points: ownerPts, found, voters: found + wrong, foundNames: foundNames.slice(), wrongVotes });
     return {
       track: part.track, ownerId: owner, ownerName: s.names[owner] || "?", ownerAvatar: s.avatars[owner],
       note: part.track.note || "", nature: part.track.nature || null,

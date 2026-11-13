@@ -552,7 +552,7 @@
       <div class="kkt-trk">${s.final.trackRanking.map((t, i) => `<div class="kkt-res"><span class="kkt-le rk" style="background:none;border:none;padding:0 6px 0 0">${i + 1}</span>
         <img src="${kktEsc(t.cover)}" alt="" onerror="this.style.visibility='hidden'"/>
         <div class="info"><div class="t">${kktEsc(t.title)} — +${t.points}${t.rating ? " · " + (t.rating > 0 ? "+" : "") + t.rating + "👍" : ""}</div>
-        <div class="a">${kktEsc(t.artist)} · mis par ${kktEsc(t.ownerName)}</div></div>
+        <div class="a">${kktEsc(t.artist)} · mis par ${kktEsc(t.ownerName)}</div>${kktVotesLine(t)}</div>
         ${kktStreamLinks(t)}</div>`).join("")}</div>
       <div class="kkt-row kkt-center" style="margin-top:16px">
         <button id="kkt-copy" class="kkt-btn ghost">📋 Copier la playlist</button>

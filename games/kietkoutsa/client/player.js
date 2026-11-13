@@ -264,7 +264,7 @@
       ${endTab === "hist" ? kktHistoryHtml(s.history) : kktLeaderboard(s.leaderboard, me(), { key: endTab })}
       <h2 class="kkt-h2">La playlist de la soirée</h2>
       <div class="kkt-trk">${s.final.tracks.map((t) => `<div class="kkt-res"><img src="${kktEsc(t.cover)}" alt="" onerror="this.style.visibility='hidden'"/>
-        <div class="info"><div class="t">${kktEsc(t.title)}</div><div class="a">${kktEsc(t.artist)} · ${kktEsc(t.ownerName)}</div></div>
+        <div class="info"><div class="t">${kktEsc(t.title)}</div><div class="a">${kktEsc(t.artist)} · ${kktEsc(t.ownerName)}</div>${kktVotesLine(t)}</div>
         ${kktStreamLinks(t)}</div>`).join("")}</div>
       <div class="kkt-row kkt-center" style="margin-top:12px"><button id="kkt-copy" class="kkt-btn ghost">📋 Copier la playlist</button></div>
       <p class="kkt-sub">Le host peut relancer une partie.</p></div></div>`);

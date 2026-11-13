@@ -59,6 +59,52 @@ K._cfg.LEAD_MS = 800;
 const { chromium } = require("playwright");
 const BASE = "http://localhost:" + process.env.PORT;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+// Readability check: light text on a light background (or dark on dark).
+// Returns a list of offending visible texts on the page.
+async function badContrast(page) {
+  return page.evaluate(() => {
+    const rgb = (c) => (c.match(/[\d.]+/g) || []).map(Number);
+    const lum = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+    const kb = document.getElementById("kkt-bg");
+    const paper = kb && getComputedStyle(kb).display !== "none";
+    // effective background: semi-transparent layers are blended over what is below
+    const baseBg = () => paper ? rgb(getComputedStyle(kb).backgroundColor) : rgb(getComputedStyle(document.body).backgroundColor);
+    const bgOf = (el) => {
+      const layers = [];
+      for (let e = el; e && !(paper && e === document.body); e = e.parentElement) {
+        if (getComputedStyle(e).backgroundImage.includes("gradient")) return null; // can't judge a gradient
+        const c = rgb(getComputedStyle(e).backgroundColor);
+        const al = c.length >= 4 ? c[3] : 1;
+        if (c.length >= 3 && al > 0) { layers.push([c[0], c[1], c[2], al]); if (al >= 0.99) break; }
+      }
+      let col = layers.length && layers[layers.length - 1][3] >= 0.99 ? layers.pop().slice(0, 3) : baseBg().slice(0, 3);
+      while (layers.length) { const [r, g, b, al] = layers.pop(); col = [r * al + col[0] * (1 - al), g * al + col[1] * (1 - al), b * al + col[2] * (1 - al)]; }
+      return col;
+    };
+    const out = [];
+    document.querySelectorAll("body *").forEach((el) => {
+      const own = [...el.childNodes].filter((n) => n.nodeType === 3 && n.textContent.trim()).map((n) => n.textContent.trim()).join(" ");
+      if (!own) return;
+      const r = el.getBoundingClientRect(), cs = getComputedStyle(el);
+      if (!r.width || !r.height || cs.visibility === "hidden" || +cs.opacity === 0 || el.closest("[hidden]")) return;
+      const bg = bgOf(el); if (!bg) return;
+      const a = lum(rgb(cs.color)), b = lum(bg);
+      const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      if (ratio < 2.2) out.push(own.slice(0, 40) + " [" + (el.className || el.tagName) + "] " + ratio.toFixed(2));
+    });
+    return out;
+  });
+}
+const contrastLog = [];
+async function checkContrast(label, page) {
+  for (const [lb, pg] of [[label, page], [label + " (Zoe, ordinateur)", global.__pc]]) {
+    if (!pg || (pg === page && lb !== label)) continue;
+    if (pg === global.__pc && process.env.PC_SHOTS) await pg.screenshot({ path: path.join(SHOTS, "pc-" + label.replace(/\.png$/, "") + ".png") }).catch(() => {});
+    const b = await badContrast(pg).catch(() => []);
+    if (b.length) contrastLog.push(lb + ":\n  " + b.join("\n  "));
+  }
+}
+
 
 (async () => {
   // ----- engine HTTP checks: compression, cache headers, Range on the proxy -----
@@ -85,11 +131,14 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const phones = [];
   global.__dump = async () => { await host.screenshot({ path: path.join(SHOTS, "err-host.png") }); for (const ph of phones) await ph.p.screenshot({ path: path.join(SHOTS, "err-" + ph.name + ".png") }); };
   for (const name of ["Lea", "Tom", "Zoe"]) {
-    const ctx = await browser.newContext({ viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true });
+    // Zoe plays from a COMPUTER (big screen, mouse): checks the desktop layout too
+    const pc = name === "Zoe";
+    const ctx = await browser.newContext(pc ? { viewport: { width: 1280, height: 800 } } : { viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true });
     const p = await ctx.newPage(); watch(p, name);
     await p.goto(`${BASE}/player.html?room=${code}&name=${name}`);
     await p.waitForSelector("#connected:not(.hidden)");
     phones.push({ name, p, ctx });
+    if (pc) { global.__pc = p; await checkContrast("0-pc-lobby", p); }
   }
   await host.click("#start-btn");
   await host.waitForSelector("#kkt-begin");
@@ -110,7 +159,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await host.click("#kkt-apply-vote");
   await wait(300);
   await host.screenshot({ path: path.join(SHOTS, "1-host-settings.png"), fullPage: true });
+  await checkContrast('1-host-settings.png', host);
   await phones[0].p.screenshot({ path: path.join(SHOTS, "1-phone-settings.png"), fullPage: true });
+  await checkContrast('1-phone-settings.png', phones[0].p);
   await host.click("#kkt-begin");
 
   // submissions
@@ -140,14 +191,18 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await phones[1].p.click("[data-q='@charts']");
   await wait(400);
   await phones[0].p.screenshot({ path: path.join(SHOTS, "2-phone-submit.png"), fullPage: true });
+  await checkContrast('2-phone-submit.png', phones[0].p);
   // the same picker on a computer: search on the left, "Mes morceaux" on the right
   { const vp = phones[1].p.viewportSize(); await phones[1].p.setViewportSize({ width: 1280, height: 800 }); await wait(250);
     const cols = await phones[1].p.evaluate(() => { const f = document.querySelector(".kkt-pick-find"), m = document.querySelector(".kkt-pick-mine"); return f && m ? [f.getBoundingClientRect().left, m.getBoundingClientRect().left, f.getBoundingClientRect().width] : null; });
     if (!cols || !(cols[1] > cols[0] + cols[2] - 1) || cols[2] < 600) throw new Error("picker should be two columns on a computer: " + JSON.stringify(cols));
     await phones[1].p.screenshot({ path: path.join(SHOTS, "2-pc-submit.png") });
+    await checkContrast("2-pc-submit", phones[1].p);
+  await checkContrast('2-pc-submit.png', phones[1].p);
     await phones[1].p.setViewportSize(vp); }
   await host.waitForFunction(() => { const b = document.getElementById("kkt-start"); return b && !b.disabled; });
   await host.screenshot({ path: path.join(SHOTS, "2-host-submit.png") });
+  await checkContrast('2-host-submit.png', host);
   await host.click("#kkt-start");
 
   // round 1
@@ -206,18 +261,23 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await phones[0].p.click(".gn-rx-bar button >> nth=0");
   await wait(400);
   await host.screenshot({ path: path.join(SHOTS, "3-host-playing.png") });
+  await checkContrast('3-host-playing.png', host);
   await phones[0].p.screenshot({ path: path.join(SHOTS, "3-phone-playing.png"), fullPage: true });
+  await checkContrast('3-phone-playing.png', phones[0].p);
 
   // reveal (early end ~5s after the last vote)
   await host.waitForSelector("#kkt-arrows", { timeout: 15000 });
   await wait(600);
   await phones[1].p.screenshot({ path: path.join(SHOTS, "4-phone-reveal-wait.png") });
+  await checkContrast('4-phone-reveal-wait.png', phones[1].p);
   await wait(4200);
   await host.screenshot({ path: path.join(SHOTS, "4-host-reveal.png"), fullPage: true });
+  await checkContrast('4-host-reveal.png', host);
   await phones[1].p.waitForSelector("#kkt-lb .kkt-le", { timeout: 6000 });
   if (await phones[1].p.$("[data-rate='1']")) await phones[1].p.click("[data-rate='1']");
   await wait(300);
   await phones[1].p.screenshot({ path: path.join(SHOTS, "4-phone-reveal.png"), fullPage: true });
+  await checkContrast('4-phone-reveal.png', phones[1].p);
 
   // remaining rounds: skip quickly with the cheat, then next
   for (let i = 0; i < 6; i++) {
@@ -233,6 +293,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   }
   await host.waitForSelector(".kkt-slide", { timeout: 8000 });
   await host.screenshot({ path: path.join(SHOTS, "5-host-wrapped.png") });
+  await checkContrast('5-host-wrapped.png', host);
   await host.click("#kkt-w-skip");
   await wait(300);
   if (!(await host.$("#kkt-podium"))) throw new Error("no podium button");
@@ -241,7 +302,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await host.click("[data-tab='score']");
   console.log("end screen: podium + round history OK");
   await host.screenshot({ path: path.join(SHOTS, "6-host-ended.png"), fullPage: true });
+  await checkContrast('6-host-ended.png', host);
   await phones[0].p.screenshot({ path: path.join(SHOTS, "6-phone-ended.png"), fullPage: true });
+  await checkContrast('6-phone-ended.png', phones[0].p);
   await host.click("#kkt-tourney");
   await host.waitForSelector("#kkt-begin");
   console.log("tournament replay: OK");
@@ -260,6 +323,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await host.click("#kkt-secret [data-pick='0']");
   await wait(300);
   await host.screenshot({ path: path.join(SHOTS, "7-host-secret-submit.png") });
+  await checkContrast('7-host-secret-submit.png', host);
   await host.click("#kkt-secret-close");
   for (const ph of all) {
     await ph.p.waitForSelector(".kkt-search");
@@ -272,17 +336,20 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await host.waitForSelector("[data-seg='1']");
   await wait(1200);
   await host.screenshot({ path: path.join(SHOTS, "8-host-mashup-blind.png") });
+  await checkContrast('8-host-mashup-blind.png', host);
   await host.click("#kkt-secret-btn");
   await host.waitForSelector("#kkt-secret [data-vote][data-part='1']");
   await host.click("#kkt-secret [data-vote][data-part='0'] >> nth=0");
   await wait(200);
   await host.screenshot({ path: path.join(SHOTS, "8-host-secret-vote.png") });
+  await checkContrast('8-host-secret-vote.png', host);
   await wait(1200);
   const secretOpen = await host.evaluate(() => document.getElementById("kkt-secret").classList.contains("open"));
   console.log("secret panel auto-closed after vote:", !secretOpen);
   const guessBox = await phones[0].p.$("#kkt-g-title");
   if (guessBox) { await phones[0].p.fill("#kkt-g-title", "abc"); await phones[0].p.click("#kkt-g-send"); }
   await phones[0].p.screenshot({ path: path.join(SHOTS, "8-phone-mashup.png"), fullPage: true });
+  await checkContrast('8-phone-mashup.png', phones[0].p);
   for (let i = 0; i < 8; i++) {
     const ph = await host.evaluate(() => document.querySelector("#kkt-next") ? "reveal" : document.querySelector("#kkt-p-players") ? "playing" : "other");
     if (ph === "reveal") { await host.click("#kkt-next"); await wait(500); continue; }
@@ -292,6 +359,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await host.waitForSelector(".kkt-slide", { timeout: 8000 });
   console.log("scenario 2 (mashup + blind + host plays): OK");
 
+  console.log(contrastLog.length ? "CONTRAST:\n" + contrastLog.join("\n") : "contrast OK");
+  if (contrastLog.length) errors.push("unreadable text (light on light / dark on dark), see CONTRAST above");
   console.log(errors.length ? "ERRORS:\n" + errors.join("\n") : "no page errors");
   await browser.close();
   process.exit(errors.length ? 1 : 0);

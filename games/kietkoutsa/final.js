@@ -33,6 +33,7 @@ function computeFinal(s, ratingOf) {
     title: x.track.title, artist: x.track.artist, cover: x.track.cover, link: x.track.link || "",
     ownerName: s.names[x.owner] || "?", points: x.points, found: x.found, voters: x.voters,
     rating: ratingOf(s, x.track), note: x.track.note || "",
+    foundNames: x.foundNames || [], wrongVotes: x.wrongVotes || [],   // who guessed right / wrong
   }));
   const artists = {};
   ts.forEach((t) => { if (t.artist) artists[t.artist] = (artists[t.artist] || 0) + 1; });
