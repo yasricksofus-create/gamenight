@@ -121,6 +121,9 @@ app.use(express.static(path.join(__dirname, "public"), { setHeaders: cacheHeader
 // Each game's browser code lives in its own folder (games/<id>/client/*.js) and
 // is loaded on demand by the active game only (see public/js/game-loader.js).
 app.use("/games", express.static(path.join(__dirname, "games"), { setHeaders: cacheHeaders }));
+// MAX Studio (logiciel de musique, site statique dans public/studio/) + sa petite API
+// (recherche Freesound avec la clé FREESOUND_CLE, proxy pour les liens audio bloqués).
+app.use("/studio", require("./studio-api"));
 
 // playable = the game has rules (a module); the others are "coming soon" cards.
 app.get("/api/games", (req, res) => res.json(games.map((g) => Object.assign({ playable: !!gameModules[g.id] }, g))));

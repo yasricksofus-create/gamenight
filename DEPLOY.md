@@ -98,3 +98,12 @@ marchent normalement). Pour les activer :
 
 En local (`npm start` sur ton ordi), pas besoin de Neon : les profils sont
 gardés dans `data/dev-db.json` (fichier non envoyé sur GitHub).
+
+## MAX Studio (logiciel de musique) — adresse `/studio/`
+
+MAX Studio est servi par ce même serveur : `https://<ton-site>.onrender.com/studio/`.
+- Les fichiers du logiciel sont dans `public/studio/` (site statique).
+- Sa petite API est dans `studio-api.js` (recherche Freesound + proxy pour les liens audio bloqués).
+- Pour activer la recherche Freesound : crée une clé sur https://freesound.org/apiv2/apply, puis sur Render
+  → ton service → **Environment** → ajoute `FREESOUND_CLE` = ta clé → **Save**. Le site redémarre tout seul.
+  La clé reste sur le serveur, elle n'est jamais envoyée dans la page.

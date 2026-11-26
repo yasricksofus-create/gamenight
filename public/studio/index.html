@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MAX Studio</title>
+
+<!-- Tone.js : la bibliothèque qui s'occupe du son (synthés, horloge, effets), licence MIT.
+     On utilise la copie locale ; sinon on la télécharge depuis internet. -->
+<script src="tone.js"></script>
+<script>
+  // Copie locale de Tone.js (fichier tone.js à côté de la page). Si elle est absente,
+  // on la télécharge depuis internet.
+  if (typeof Tone === "undefined") document.write('<script src="https://unpkg.com/tone@14.8.49/build/Tone.js"><\/script>');
+</script>
+
+<!-- Police des titres (Google Fonts, licence libre OFL). Sans internet, une police de secours prend le relais. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&display=swap">
+
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- Écran de démarrage : les navigateurs interdisent le son avant un clic -->
+<div id="ecran-demarrage">
+  <div class="demarrage-grille"></div>
+  <div class="logo grand-logo" data-texte="MAX//STUDIO">MAX<span>//</span>STUDIO</div>
+  <div class="demarrage-sous-titre">STATION DE CRÉATION MUSICALE · V6.0</div>
+  <div class="demarrage-choix">
+    <button id="bouton-reprendre" class="carte-demarrage"><span class="ico" data-icone="reprendre"></span><b>REPRENDRE</b><small id="date-session">la dernière session</small></button>
+    <button id="bouton-demarrer" class="carte-demarrage"><span class="ico" data-icone="nouveau"></span><b>NOUVEAU PROJET</b><small>une page blanche</small></button>
+    <button id="bouton-demarrer-exemple" class="carte-demarrage"><span class="ico" data-icone="exemple"></span><b>PARTIR D'UN MODÈLE</b><small>trap, house, lo-fi ou un exemple simple</small></button>
+    <button id="bouton-demarrer-fichier" class="carte-demarrage"><span class="ico" data-icone="ouvrir"></span><b>OUVRIR UN FICHIER</b><small>un projet .json</small></button>
+  </div>
+  <div id="choix-modeles-depart" class="choix-modeles-depart">
+    <button class="secondaire" data-depart="exemple">EXEMPLE SIMPLE</button>
+    <button class="secondaire" data-depart="trap">TRAP · 140</button>
+    <button class="secondaire" data-depart="house">HOUSE · 124</button>
+    <button class="secondaire" data-depart="lofi">LO-FI · 82</button>
+  </div>
+  <p>LE NAVIGATEUR A BESOIN D'UN CLIC POUR ACTIVER LE SON</p>
+  <p class="note-iphone">SUR IPHONE : DÉSACTIVE LE MODE SILENCIEUX, SINON AUCUN SON</p>
+  <p id="erreur-tone">Tone.js n'a pas pu être chargé. Vérifie ta connexion internet puis recharge la page.</p>
+</div>
+
+<div id="zone-depot">LÂCHE TON SAMPLE ICI</div>
+<div id="messages"></div>
+
+<!-- Voile pendant l'export -->
+<div id="voile-export">
+  <div id="texte-export">EXPORT EN COURS…</div>
+  <div class="barre-progression"><div id="progression-export"></div></div>
+  <div style="font-size:11px;color:var(--texte-doux);letter-spacing:1px">Ne ferme pas la page pendant le calcul.</div>
+</div>
+
+<!-- Fenêtre d'aide -->
+<div id="fenetre-aide">
+  <div class="aide-contenu">
+    <div style="display:flex;align-items:center">
+      <h2 class="titre-panneau" style="margin:0">// AIDE ET RACCOURCIS</h2>
+      <button id="fermer-aide" class="coupe" style="margin-left:auto">✕ FERMER</button>
+    </div>
+    <h3>// GÉNÉRAL</h3>
+    <table>
+      <tr><td><kbd>Espace</kbd></td><td>Lecture / pause</td></tr>
+      <tr><td><kbd>Maj</kbd> + <kbd>Espace</kbd></td><td>Stop (retour au début)</td></tr>
+      <tr><td><kbd>Ctrl</kbd> + <kbd>Z</kbd></td><td>Annuler</td></tr>
+      <tr><td><kbd>Ctrl</kbd> + <kbd>Y</kbd> ou <kbd>Ctrl</kbd> + <kbd>Maj</kbd> + <kbd>Z</kbd></td><td>Rétablir</td></tr>
+      <tr><td><kbd>Ctrl</kbd> + <kbd>S</kbd></td><td>Enregistrer le projet (.json)</td></tr>
+      <tr><td><kbd>Ctrl</kbd> + <kbd>O</kbd></td><td>Ouvrir un projet</td></tr>
+      <tr><td><kbd>Ctrl</kbd> + <kbd>E</kbd></td><td>Exporter en WAV</td></tr>
+      <tr><td><kbd>Ctrl</kbd> + <kbd>Maj</kbd> + <kbd>E</kbd></td><td>Exporter une piste par fichier (stems)</td></tr>
+      <tr><td><kbd>M</kbd></td><td>Métronome</td></tr>
+      <tr><td><kbd>B</kbd></td><td>Basculer lecture PATTERN / MORCEAU</td></tr>
+      <tr><td><kbd>F1</kbd> ou <kbd>?</kbd></td><td>Ouvrir cette aide</td></tr>
+      <tr><td><kbd>F2</kbd></td><td>Tutos : visite guidée et scènes animées « Comprendre »</td></tr>
+      <tr><td><kbd>Échap</kbd></td><td>Fermer le piano roll ou l'aide</td></tr>
+      <tr><td><kbd>Alt</kbd> + <kbd>1</kbd> … <kbd>7</kbd></td><td>Ouvrir / mettre devant une fenêtre (Séquenceur, Playlist, Mixeur, Samples, Projet, Crédits, Bibliothèque)</td></tr>
+      <tr><td>Barre de titre d'une fenêtre</td><td>Glisser pour la déplacer · double-clic pour l'agrandir · coin en bas à droite pour la redimensionner</td></tr>
+    </table>
+    <h3>// PATTERNS ET PISTES</h3>
+    <table>
+      <tr><td><kbd>1</kbd> … <kbd>9</kbd> (rangée du haut)</td><td>Choisir le pattern 1 à 9</td></tr>
+      <tr><td><kbd>←</kbd> / <kbd>→</kbd></td><td>Pattern précédent / suivant</td></tr>
+      <tr><td><kbd>↑</kbd> / <kbd>↓</kbd></td><td>Piste précédente / suivante (sélection)</td></tr>
+      <tr><td><kbd>N</kbd></td><td>Nouveau pattern</td></tr>
+      <tr><td><kbd>Ctrl</kbd> + <kbd>D</kbd></td><td>Dupliquer le pattern</td></tr>
+      <tr><td><kbd>P</kbd></td><td>Ouvrir / fermer le piano roll de la piste sélectionnée</td></tr>
+      <tr><td>Double-clic sur un nom</td><td>Renommer une piste ou un pattern</td></tr>
+      <tr><td>Clic droit ou <kbd>Maj</kbd> + clic sur une case</td><td>Changer la force du coup (100 % → 70 % → 40 %)</td></tr>
+      <tr><td><kbd>Alt</kbd> + clic sur une case</td><td>Changer la probabilité (100 % → 75 % → 50 % → 25 %)</td></tr>
+      <tr><td>Bouton TRIOLETS</td><td>Passer le pattern en triolets (6 pas par temps)</td></tr>
+      <tr><td>Mixeur : HUMAIN</td><td>Petites variations de timing et de force (moins « robot »)</td></tr>
+      <tr><td>Mixeur : ARPÈGE</td><td>Joue les notes d'un accord l'une après l'autre (pistes de synthé)</td></tr>
+    </table>
+    <h3>// CLAVIER PIANO (joue la piste sélectionnée)</h3>
+    <table>
+      <tr><td>Rangée du milieu</td><td>Touches blanches : Q S D F G H J K L sur AZERTY (A S D F G H J K L sur QWERTY)</td></tr>
+      <tr><td>Rangée du haut</td><td>Touches noires : Z E T Y U O sur AZERTY (W E T Y U O sur QWERTY)</td></tr>
+      <tr><td><kbd>W</kbd> / <kbd>X</kbd> (AZERTY)</td><td>Octave plus basse / plus haute (<kbd>Z</kbd> / <kbd>X</kbd> en QWERTY)</td></tr>
+      <tr><td>Bouton MIDI</td><td>Brancher un clavier MIDI (Chrome ou Edge sur PC)</td></tr>
+    </table>
+    <h3>// PIANO ROLL</h3>
+    <table>
+      <tr><td>Clic sur une case vide</td><td>Ajouter une note (glisser pour l'allonger)</td></tr>
+      <tr><td>Glisser une note</td><td>La déplacer (le bord droit : changer sa durée)</td></tr>
+      <tr><td>Clic droit / double-clic sur une note</td><td>La supprimer (au doigt : un appui)</td></tr>
+      <tr><td><kbd>Maj</kbd> + clic sur une note</td><td>L'ajouter à la sélection</td></tr>
+      <tr><td><kbd>Ctrl</kbd> + <kbd>A</kbd></td><td>Tout sélectionner</td></tr>
+      <tr><td><kbd>Ctrl</kbd> + <kbd>C</kbd> / <kbd>X</kbd> / <kbd>V</kbd></td><td>Copier / couper / coller (collé juste après)</td></tr>
+      <tr><td><kbd>Suppr</kbd></td><td>Supprimer la sélection</td></tr>
+      <tr><td><kbd>↑</kbd> / <kbd>↓</kbd></td><td>Transposer d'un demi-ton (<kbd>Maj</kbd> : d'une octave)</td></tr>
+      <tr><td><kbd>←</kbd> / <kbd>→</kbd></td><td>Décaler d'un pas (<kbd>Maj</kbd> : d'un temps)</td></tr>
+    </table>
+    <h3>// PLAYLIST</h3>
+    <table>
+      <tr><td>Clic sur une case vide</td><td>Poser le pattern sélectionné</td></tr>
+      <tr><td>Glisser un bloc</td><td>Le déplacer (avec <kbd>Ctrl</kbd> ou <kbd>Alt</kbd> : le copier)</td></tr>
+      <tr><td>Clic / clic droit sur un bloc</td><td>Le retirer</td></tr>
+      <tr><td>Double-clic sur LIGNE 1…</td><td>Renommer une ligne de la playlist</td></tr>
+      <tr><td>Glisser sur les numéros de mesure</td><td>Choisir une zone de boucle (bouton BOUCLE pour l'allumer / l'éteindre)</td></tr>
+    </table>
+  </div>
+</div>
+
+<!-- PIANO ROLL (plein écran) -->
+<div id="piano-roll">
+  <div class="pr-entete">
+    <div class="titre" id="pr-titre">PIANO ROLL</div>
+    <div class="groupe">
+      <span class="etiquette">DURÉE</span>
+      <select id="pr-duree" title="Durée des nouvelles notes">
+        <option value="1">1 pas</option>
+        <option value="2" selected>2 pas</option>
+        <option value="4">4 pas</option>
+        <option value="8">8 pas</option>
+        <option value="16">16 pas</option>
+      </select>
+    </div>
+    <div class="groupe">
+      <span class="etiquette">GAMME</span>
+      <select id="pr-tonique" title="Tonique"></select>
+      <select id="pr-gamme" title="Gamme">
+        <option value="">aucune</option>
+        <option value="majeure">majeure</option>
+        <option value="mineure">mineure</option>
+        <option value="penta">penta mineure</option>
+      </select>
+    </div>
+    <div class="groupe">
+      <span class="etiquette">TRANSPO</span>
+      <button class="secondaire petit" data-transpo="-12">-12</button>
+      <button class="secondaire petit" data-transpo="-1">-1</button>
+      <button class="secondaire petit" data-transpo="1">+1</button>
+      <button class="secondaire petit" data-transpo="12">+12</button>
+    </div>
+    <div class="groupe zoom">
+      <span class="etiquette">ZOOM</span>
+      <button id="pr-zoom-moins" class="secondaire petit">−</button>
+      <button id="pr-zoom-plus" class="secondaire petit">+</button>
+    </div>
+    <span id="pr-hors"></span>
+    <button id="pr-lecture" class="coupe">▶</button>
+    <button id="pr-effacer" class="secondaire coupe">EFFACER</button>
+    <button id="pr-fermer" class="coupe">✕ FERMER</button>
+  </div>
+  <div class="pr-zone" id="pr-zone">
+    <div class="pr-contenu">
+      <div class="pr-clavier" id="pr-clavier"></div>
+      <div class="pr-grille" id="pr-grille"></div>
+    </div>
+  </div>
+  <div class="pr-aide">Clic = ajouter · glisser = déplacer · clic droit ou double-clic = supprimer · Maj+clic = sélectionner · Ctrl+C / Ctrl+V = copier / coller · flèches = transposer / décaler. Au doigt : un appui ajoute ou supprime.</div>
+</div>
+
+
+<!-- BARRE DU HAUT : toujours visible -->
+<header id="barre-haut">
+  <div class="logo petit-logo">MAX<span>//</span>STUDIO</div>
+  <div class="groupe-barre">
+    <button id="bouton-lecture" class="bouton-icone principal" data-icone="lecture" title="Lecture / pause (Espace)"></button>
+    <button id="bouton-stop" class="bouton-icone" data-icone="stop" title="Stop (Maj+Espace)"></button>
+    <div class="afficheur" id="afficheur">01 . 01</div>
+  </div>
+  <div class="groupe-barre">
+    <label class="champ-bpm">BPM <input id="champ-bpm" type="number" min="40" max="240" value="120"></label>
+    <button id="bouton-tap" class="secondaire petit" title="Tape en rythme pour trouver le tempo">TAP</button>
+    <label class="champ-swing">SWING <input id="champ-swing" type="range" min="0" max="60" value="0"><output id="valeur-swing">0%</output></label>
+  </div>
+  <div class="groupe-barre">
+    <button id="bouton-metronome" class="bouton-icone secondaire" data-icone="metronome" title="Métronome (M)"></button>
+    <button id="bouton-midi" class="bouton-icone secondaire" data-icone="midi" title="Brancher un clavier MIDI"></button>
+    <button id="bouton-annuler" class="bouton-icone secondaire" data-icone="annuler" title="Annuler (Ctrl+Z)" disabled></button>
+    <button id="bouton-retablir" class="bouton-icone secondaire" data-icone="retablir" title="Rétablir (Ctrl+Y)" disabled></button>
+  </div>
+  <div class="groupe-barre groupe-mesures">
+    <canvas id="oscillo" width="320" height="80" title="Oscilloscope : la forme du son qui sort"></canvas>
+    <div class="indicateurs">
+      <span id="voyant-clip" class="voyant-clip" title="S'allume si le son sature">CLIP</span>
+      <span id="voyant-marge" class="voyant-marge" title="Marge de calcul audio : si elle devient rouge, le son risque de craquer"><i></i>MARGE</span>
+    </div>
+  </div>
+  <div class="groupe-barre droite">
+    <select id="choix-theme" title="Palette de couleurs">
+      <option value="neon">NÉON</option>
+      <option value="toxique">TOXIQUE</option>
+      <option value="glace">GLACE</option>
+    </select>
+    <button id="bouton-tutos" class="secondaire petit" title="Tutos : visite guidée et scènes animées (F2)">TUTOS</button>
+    <button id="bouton-eco" class="secondaire petit" title="Mode économie : moins d'animations, pour éviter que le son craque">ÉCO</button>
+    <button id="bouton-aide" class="bouton-icone secondaire" data-icone="aide" title="Aide et raccourcis (F1)"></button>
+  </div>
+</header>
+
+<!-- LE BUREAU : les fenêtres se déplacent ici -->
+<div id="bureau">
+  
+  <section class="fenetre" id="f-sequenceur" data-titre="SÉQUENCEUR" data-icone="grille">
+    <div class="barre-patterns">
+      <span class="etiquette">PATTERN</span>
+      <span id="liste-patterns" style="display:contents"></span>
+      <button id="bouton-nouveau-pattern" class="secondaire" title="Nouveau pattern vide (N)">+</button>
+      <button id="bouton-dupliquer-pattern" class="secondaire" title="Copier le pattern actuel (Ctrl+D)">DUPLIQUER</button>
+      <button id="bouton-suppr-pattern" class="secondaire" title="Supprimer le pattern actuel">✕</button>
+      <span class="etiquette">LONGUEUR</span>
+      <select id="longueur-pattern">
+        <option value="8">8 pas</option>
+        <option value="16">16 pas</option>
+        <option value="32">32 pas</option>
+        <option value="64">64 pas</option>
+      </select>
+      <button id="bouton-triolets" class="secondaire" title="Passer le pattern en triolets (6 pas par temps)">TRIOLETS</button>
+    </div>
+    <div class="barre-patterns">
+      <span class="etiquette">CLIC SUR UNE CASE</span>
+      <button class="secondaire petit actif" data-outil="allumer" title="Allumer / éteindre">ALLUMER</button>
+      <button class="secondaire petit" data-outil="force" title="Changer la force (aussi : Maj+clic ou clic droit)">FORCE</button>
+      <button class="secondaire petit" data-outil="proba" title="Changer la probabilité (aussi : Alt+clic)">PROBABILITÉ</button>
+    </div>
+    <div class="pages" id="pages"></div>
+    <div id="sequenceur"></div>
+    <div class="ajout-piste">
+      <select id="choix-ajout"></select>
+      <button id="bouton-ajout-piste" class="coupe">+ AJOUTER LA PISTE</button>
+    </div>
+    <div class="actions-seq">
+      <button id="bouton-exemple" class="secondaire coupe">CHARGER UN EXEMPLE</button>
+      <button id="bouton-effacer" class="secondaire coupe">EFFACER LE PATTERN</button>
+    </div>
+    <p class="aide">Clic sur un nom = sélectionner la piste (le clavier et le MIDI la jouent) · double-clic = renommer · clic droit ou Maj+clic sur une case = changer la force · Alt+clic = probabilité (100 → 75 → 50 → 25 %).</p>
+
+    <!-- AUTOMATION -->
+    <div class="automation">
+      <div class="ligne-outils">
+        <span class="etiquette">// AUTOMATION DU PATTERN <span id="auto-nom-pattern">A</span></span>
+        <select id="auto-piste" title="Piste"></select>
+        <select id="auto-param" title="Réglage à faire bouger"></select>
+        <button id="bouton-ajout-auto" class="secondaire petit">+ COURBE</button>
+      </div>
+      <div id="liste-autos"></div>
+      <p class="aide">Dessine la courbe en glissant dans la zone (une barre par pas). Clic droit ou Alt = effacer une barre (le réglage ne change pas à ce pas). À l'arrêt, chaque piste retrouve les réglages du mixeur.</p>
+    </div>
+  </section>
+
+  <!-- PLAYLIST -->
+  <section class="fenetre" id="f-playlist" data-titre="PLAYLIST" data-icone="playlist">
+    <div class="barre-mode">
+      <span class="etiquette">LECTURE</span>
+      <button id="mode-pattern" class="actif">PATTERN</button>
+      <button id="mode-morceau">MORCEAU</button>
+      <button id="bouton-vider-playlist" class="secondaire">VIDER</button>
+      <button id="bouton-boucle" class="secondaire" title="Rejouer en boucle une zone du morceau">BOUCLE</button>
+      <span class="zoom"><span class="etiquette">ZOOM</span>
+        <button id="pl-zoom-moins" class="secondaire petit">−</button>
+        <button id="pl-zoom-plus" class="secondaire petit">+</button></span>
+    </div>
+    <div class="pl-zone" id="pl-zone">
+      <div class="pl-contenu">
+        <div class="pl-etiquettes" id="pl-etiquettes"></div>
+        <div class="pl-temps">
+          <div class="pl-regle" id="pl-regle"></div>
+          <div class="pl-grille" id="pl-grille"></div>
+        </div>
+      </div>
+    </div>
+    <p class="aide">Clic sur une case vide = poser le pattern sélectionné (<span id="pl-pattern-choisi">A</span>). Glisser un bloc = le déplacer (Ctrl ou Alt : le copier). Clic sur un bloc = le retirer.
+      En mode MORCEAU, la lecture et l'export suivent la playlist.<br>
+      Boucle : fais glisser sur les numéros de mesure (au doigt : touche le début puis la fin). Quand la boucle est allumée, l'export ne prend que cette zone.</p>
+  </section>
+
+  <!-- MIXEUR -->
+  <section class="fenetre" id="f-mixeur" data-titre="MIXEUR" data-icone="mixeur">
+    <div class="mixeur" id="mixeur"></div>
+    <p class="aide">Double-clic sur un curseur = valeur par défaut. La reverb et le delay sont partagés par toutes les pistes : c'est plus léger pour l'ordinateur.</p>
+  </section>
+
+  <!-- SAMPLES -->
+  <section class="fenetre" id="f-samples" data-titre="SAMPLES" data-icone="onde">
+    <div class="ligne-outils">
+      <button id="bouton-importer" class="coupe">+ IMPORTER UN FICHIER</button>
+      <button id="bouton-micro" class="secondaire coupe" title="Enregistrer ta voix ou un instrument avec le micro (60 s maximum)">● ENREGISTRER AU MICRO</button>
+      <input id="choix-fichier" type="file" accept="audio/*,.wav,.mp3,.ogg" multiple hidden>
+    </div>
+    <div class="ligne-outils">
+      <input id="champ-url" type="url" placeholder="https://exemple.com/son.wav">
+      <button id="bouton-url" class="secondaire coupe">CHARGER LE LIEN</button>
+    </div>
+    <p class="aide">
+      Sur PC, tu peux aussi glisser un fichier .wav / .mp3 / .ogg n'importe où sur la page.
+      Pour tes packs de sons, utilise plutôt la fenêtre BIBLIOTHÈQUE (Alt+7) : tu écoutes avant d'ajouter.<br>
+      Chaque sample devient une piste ; ses réglages (hauteur, début, fin, inverser, mode piano) sont dans le mixeur.<br>
+      ⚠ Un son trouvé en ligne n'est pas forcément libre : privilégie les sons libres de droits
+      (CC0) ou sous Creative Commons, et remplis l'auteur et la licence dans les crédits.
+    </p>
+  </section>
+
+  <!-- PROJET -->
+  <section class="fenetre" id="f-projet" data-titre="PROJET" data-icone="disquette">
+    <div class="ligne-outils">
+      <button id="bouton-sauver" class="coupe">ENREGISTRER (.JSON)</button>
+      <button id="bouton-ouvrir" class="coupe">OUVRIR UN PROJET</button>
+      <input id="choix-projet" type="file" accept=".json,application/json" hidden>
+    </div>
+    <div class="ligne-outils">
+      <select id="nb-boucles" title="Nombre de répétitions du pattern">
+        <option value="1">1 boucle</option>
+        <option value="2">2 boucles</option>
+        <option value="4" selected>4 boucles</option>
+        <option value="8">8 boucles</option>
+      </select>
+      <button id="bouton-wav" class="secondaire coupe">EXPORTER EN WAV</button>
+      <button id="bouton-stems" class="secondaire coupe" title="Un fichier .wav par piste, dans un .zip">EXPORTER LES PISTES (STEMS)</button>
+      <button id="bouton-mp3" class="secondaire coupe" title="Fichier plus léger que le WAV (encodeur libre lamejs, licence LGPL)">EXPORTER EN MP3</button>
+      <button id="bouton-midi-export" class="secondaire coupe" title="Les notes et les coups, pour un autre logiciel de musique">EXPORTER EN MIDI</button>
+    </div>
+    <div class="ligne-outils">
+      <span class="etiquette">MODÈLES</span>
+      <button class="secondaire petit" data-modele="trap" title="Remplace le projet actuel (2 clics)">TRAP</button>
+      <button class="secondaire petit" data-modele="house" title="Remplace le projet actuel (2 clics)">HOUSE</button>
+      <button class="secondaire petit" data-modele="lofi" title="Remplace le projet actuel (2 clics)">LO-FI</button>
+    </div>
+    <div class="etiquette" style="margin-top:12px">PARTAGER PAR CODE</div>
+    <textarea id="code-partage" class="code-partage" rows="3" placeholder="Clique sur CRÉER LE CODE pour obtenir le code de ton projet, ou colle ici un code reçu (il commence par MAXS1:)"></textarea>
+    <div class="ligne-outils">
+      <button id="bouton-creer-code" class="secondaire petit">CRÉER LE CODE (ET LE COPIER)</button>
+      <button id="bouton-ouvrir-code" class="secondaire petit">OUVRIR CE CODE</button>
+    </div>
+    <p class="aide">Le code contient tout le projet sauf les samples (trop lourds) : pour les partager aussi, envoie le fichier .json.</p>
+    <p class="aide" id="aide-export"></p>
+    <p class="aide">Le projet est aussi sauvegardé automatiquement dans ce navigateur : au prochain lancement, « REPRENDRE LA DERNIÈRE SESSION ».</p>
+  </section>
+
+  <!-- CRÉDITS -->
+  <section class="fenetre" id="f-credits" data-titre="CRÉDITS" data-icone="credits">
+    <div id="liste-credits"></div>
+    <button id="bouton-copier-credits" class="secondaire coupe">COPIER LES CRÉDITS</button>
+  </section>
+
+  <section class="fenetre" id="f-bibliotheque" data-titre="BIBLIOTHÈQUE" data-icone="biblio">
+    <div class="ligne-outils">
+      <button id="bouton-relier-dossier" class="coupe" title="Choisir le dossier de ton ordinateur où tu ranges tes packs">RELIER UN DOSSIER</button>
+      <button id="bouton-reconnecter" class="secondaire coupe" style="display:none">RECONNECTER</button>
+      <button id="bouton-actualiser" class="secondaire petit" style="display:none" title="Relire le dossier (après y avoir ajouté des packs)">ACTUALISER</button>
+      <button id="bouton-biblio-zip" class="secondaire petit" title="Ajouter un pack .zip sans décompresser">+ PACK .ZIP</button>
+      <button id="bouton-biblio-fichiers" class="secondaire petit" title="Ajouter des sons isolés à la bibliothèque">+ SONS</button>
+      <input id="choix-dossier" type="file" webkitdirectory multiple hidden>
+      <input id="choix-zip" type="file" accept=".zip,application/zip" multiple hidden>
+      <input id="choix-biblio-fichiers" type="file" accept="audio/*,.wav,.mp3,.ogg,.flac,.aif,.aiff" multiple hidden>
+    </div>
+    <div class="biblio-etat" id="biblio-etat"></div>
+    <div class="ligne-outils biblio-filtres">
+      <input id="biblio-recherche" type="search" placeholder="Rechercher (ex : kick 808)">
+      <select id="biblio-pack" title="Filtrer par pack"></select>
+      <label class="biblio-volume" title="Volume d'écoute (n'affecte pas le morceau)">ÉCOUTE <input id="volume-ecoute" type="range" min="-30" max="6" value="-6"></label>
+    </div>
+    <div id="biblio-liste"></div>
+    <div id="biblio-licence">
+      <div class="ligne-outils"><h4></h4><button id="fermer-licence" class="secondaire petit" style="margin-left:auto">✕ FERMER</button></div>
+      <pre></pre>
+    </div>
+    <details class="freesound">
+      <summary>FREESOUND · chercher des sons Creative Commons</summary>
+      <div class="ligne-outils">
+        <input id="adresse-serveur" type="url" placeholder="Adresse de ton serveur MAX Studio (ex : https://max-studio.onrender.com)">
+        <button id="bouton-serveur" class="secondaire petit">ENREGISTRER</button>
+      </div>
+      <div class="biblio-etat" id="freesound-etat"></div>
+      <div class="ligne-outils biblio-filtres">
+        <input id="freesound-recherche" type="search" placeholder="Rechercher sur Freesound (ex : vinyl crackle)">
+        <button id="bouton-freesound" class="petit">CHERCHER</button>
+      </div>
+      <div id="freesound-liste"></div>
+      <p class="aide">Les crédits (auteur, licence, lien) sont remplis tout seuls. Attention aux sons « NC » (non commercial) : interdits dans un morceau que tu vends.</p>
+    </details>
+    <p class="aide">Range tes packs dans un dossier de ton ordinateur : un sous-dossier ou un fichier .zip par pack (avec son fichier de licence s'il en a un).
+      Dans Chrome ou Edge, avec le fichier MAX Studio ouvert sur ton ordinateur, le dossier est retenu d'une visite à l'autre. Sur claude.ai ou dans les autres navigateurs, il faut le re-choisir à chaque visite.
+      Sur téléphone, utilise « + PACK .ZIP » ou « + SONS ».<br>
+      ⚠ Vérifie la licence de chaque pack : « libre de droits » n'autorise pas toujours tout (revente des sons seuls, citation de l'auteur…).</p>
+  </section>
+</div>
+
+<!-- DOCK : ouvrir / mettre devant les fenêtres -->
+<nav id="dock">
+  <div id="dock-fenetres"></div>
+  <div class="dock-droite">
+    <button id="bouton-ranger" class="secondaire petit" title="Remettre les fenêtres à leur place">RANGER</button>
+  </div>
+</nav>
+<div id="infobulle"></div>
+
+<!-- MENU DES TUTOS -->
+<div id="menu-tutos">
+  <div class="tutos-contenu">
+    <div class="ligne-outils"><h2 class="titre-panneau" style="margin:0">// TUTOS</h2><button id="fermer-tutos" class="secondaire petit" style="margin-left:auto">✕ FERMER</button></div>
+    <p id="tutos-bienvenue" class="tutos-bienvenue">Première visite ? Commence par la VISITE GUIDÉE : en une minute, tu sauras où tout se trouve. Les scènes « COMPRENDRE » expliquent ensuite chaque outil en 3D.</p>
+    <button id="tuto-visite" class="carte-tuto grande"><b>▶ VISITE GUIDÉE</b><small>on te montre chaque partie de l'écran, une par une · 1 min</small></button>
+    <div class="etiquette" style="margin:14px 0 8px">COMPRENDRE — SCÈNES ANIMÉES</div>
+    <div class="grille-tutos">
+      <button class="carte-tuto" data-scene="sequenceur"><b>LE SÉQUENCEUR</b><small>allumer des cases, faire un rythme</small></button>
+      <button class="carte-tuto" data-scene="playlist"><b>PATTERNS ET PLAYLIST</b><small>construire un morceau</small></button>
+      <button class="carte-tuto" data-scene="pianoroll"><b>LE PIANO ROLL</b><small>écrire une mélodie, des accords</small></button>
+      <button class="carte-tuto" data-scene="mixeur"><b>LE MIXEUR</b><small>volumes, master, effets</small></button>
+      <button class="carte-tuto" data-scene="bibliotheque"><b>LA BIBLIOTHÈQUE</b><small>utiliser tes packs de sons</small></button>
+    </div>
+    <p class="aide">Astuce : le bouton « ? » en haut de chaque fenêtre ouvre directement la scène qui l'explique. F1 : tous les raccourcis.</p>
+  </div>
+</div>
+
+<!-- SCÈNE « COMPRENDRE » (3D) -->
+<div id="ponder">
+  <div class="ponder-haut">
+    <span class="ponder-titre" id="ponder-titre"></span>
+    <span class="ponder-etape" id="ponder-etape"></span>
+    <span class="ponder-etape">· glisse dans la scène pour la tourner</span>
+    <button id="ponder-fermer" class="secondaire petit" style="margin-left:auto">✕ FERMER</button>
+  </div>
+  <div class="ponder-scene" id="ponder-scene">
+    <div class="ponder-camera" id="ponder-camera"><div class="ponder-plateau" id="ponder-plateau"></div></div>
+  </div>
+  <div class="ponder-texte" id="ponder-texte"></div>
+  <div class="ponder-bas">
+    <button id="ponder-precedent" class="secondaire petit" title="Étape précédente (←)">◀</button>
+    <button id="ponder-auto" class="secondaire petit actif" title="Avancer tout seul (Espace)">AUTO</button>
+    <button id="ponder-rejouer" class="secondaire petit" title="Rejouer l'étape">⟳</button>
+    <button id="ponder-suivant" class="secondaire petit" title="Étape suivante (→)">▶</button>
+    <div id="ponder-points"></div>
+    <button id="ponder-son" class="secondaire petit actif" title="Sons de la scène">SON</button>
+  </div>
+</div>
+
+<!-- VISITE GUIDÉE -->
+<div id="visite">
+  <div id="visite-anneau"></div>
+  <div id="visite-bulle">
+    <div id="visite-texte"></div>
+    <div class="visite-boutons">
+      <span id="visite-compte"></span>
+      <button id="visite-passer" class="secondaire petit">PASSER</button>
+      <button id="visite-precedent" class="secondaire petit">◀</button>
+      <button id="visite-suivant" class="petit">SUIVANT ▶</button>
+    </div>
+  </div>
+</div>
+
+<!-- Le code de l'application, rangé par thème (voir js/00-constantes.js) -->
+<script src="js/00-constantes.js"></script>
+<script src="js/01-instruments.js"></script>
+<script src="js/02-projet.js"></script>
+<script src="js/03-moteur-audio.js"></script>
+<script src="js/04-sequenceur.js"></script>
+<script src="js/05-transport.js"></script>
+<script src="js/06-patterns-pistes.js"></script>
+<script src="js/07-outils.js"></script>
+<script src="js/08-samples.js"></script>
+<script src="js/09-fichiers.js"></script>
+<script src="js/10-interface.js"></script>
+<script src="js/11-bibliotheque.js"></script>
+<script src="js/12-tutos.js"></script>
+<script src="js/13-micro.js"></script>
+<script src="js/14-modeles-exports.js"></script>
+<script src="js/15-export-audio.js"></script>
+<script src="js/16-ui-sequenceur.js"></script>
+<script src="js/17-ui-mixeur.js"></script>
+<script src="js/18-piano-roll.js"></script>
+<script src="js/19-playlist.js"></script>
+<script src="js/20-historique.js"></script>
+<script src="js/21-clavier-midi.js"></script>
+<script src="js/22-affichages.js"></script>
+<script src="js/99-demarrage.js"></script>
+</body>
+</html>
