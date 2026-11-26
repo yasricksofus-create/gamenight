@@ -26,21 +26,27 @@ async function ajouterSample(arrayBuffer, infos) {
     nom: infos.nom, source: infos.source || "", auteur: infos.auteur || "",
     licence: infos.licence || "", mime: infos.mime || "", donnees: versBase64(arrayBuffer)
   };
-  ajouterPiste({ type: "sample", sampleId: idSample });
+  const piste = ajouterPiste({ type: "sample", sampleId: idSample });
   noterChangement(false);
   afficherMessage(`Sample « ${infos.nom} » ajouté (${buffer.duration.toFixed(2)} s). Pense à compléter ses crédits.`);
+  proposerDansPlaylist(piste);
+  return piste;
 }
 
 function nomSansExtension(nom) { return nom.replace(/\.[^.\/]+$/, "") || "sample"; }
 
+// Importe des fichiers ; renvoie les pistes créées
 async function importerFichiers(listeFichiers) {
+  const pistes = [];
   for (const fichier of listeFichiers) {
     const estAudio = fichier.type.startsWith("audio/") || /\.(wav|mp3|ogg|flac|m4a|aac)$/i.test(fichier.name);
     if (!estAudio) { afficherMessage(`« ${fichier.name} » n'est pas un fichier audio.`, true); continue; }
     if (fichier.size > TAILLE_MAX_SAMPLE) { afficherMessage(`« ${fichier.name} » est trop lourd (plus de 10 Mo).`, true); continue; }
     const octets = await fichier.arrayBuffer();
-    await ajouterSample(octets, { nom: nomSansExtension(fichier.name), source: "Fichier local : " + fichier.name, mime: fichier.type });
+    const piste = await ajouterSample(octets, { nom: nomSansExtension(fichier.name), source: "Fichier local : " + fichier.name, mime: fichier.type });
+    if (piste) pistes.push(piste);
   }
+  return pistes;
 }
 
 /* Import par lien.

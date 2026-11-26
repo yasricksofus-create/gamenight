@@ -59,14 +59,33 @@ function activerGlisserDeposer() {
   const zone = document.getElementById("zone-depot");
   let compteur = 0;
   const contientFichier = e => e.dataTransfer && [...e.dataTransfer.types].includes("Files");
+  const contientSon = e => e.dataTransfer && [...e.dataTransfer.types].includes(TYPE_GLISSE);   // ligne de la bibliothèque
   document.addEventListener("dragenter", e => { if (!contientFichier(e)) return; e.preventDefault(); compteur++; zone.classList.add("visible"); });
-  document.addEventListener("dragleave", e => { if (!contientFichier(e)) return; compteur = Math.max(0, compteur - 1); if (!compteur) zone.classList.remove("visible"); });
-  document.addEventListener("dragover", e => { if (contientFichier(e)) e.preventDefault(); });
+  document.addEventListener("dragleave", e => { if (!contientFichier(e)) return; compteur = Math.max(0, compteur - 1); if (!compteur) { zone.classList.remove("visible"); montrerFantome(null); } });
+  document.addEventListener("dragover", e => {
+    if (!contientFichier(e) && !contientSon(e)) return;
+    // Au-dessus de la playlist : le son sera posé là où on le lâche
+    const place = caseSousPointeur(e.clientX, e.clientY);
+    montrerFantome(place);
+    zone.classList.toggle("sur-playlist", Boolean(place));
+    if (contientFichier(e) || place) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; }
+  });
+  document.addEventListener("dragend", () => montrerFantome(null));
   document.addEventListener("drop", e => {
+    const place = caseSousPointeur(e.clientX, e.clientY);
+    montrerFantome(null);
+    zone.classList.remove("sur-playlist");
+    if (contientSon(e)) {
+      if (!place) return;
+      e.preventDefault();
+      if (!exportEnCours) deposerSonGlisse(e.dataTransfer.getData(TYPE_GLISSE), place);
+      return;
+    }
     if (!contientFichier(e)) return;
     e.preventDefault();
     compteur = 0;
     zone.classList.remove("visible");
-    if (!exportEnCours) importerFichiers(e.dataTransfer.files);
+    if (exportEnCours) return;
+    importerFichiers(e.dataTransfer.files).then(pistes => { if (place) poserClipsALaSuite(pistes, place); });
   });
 }

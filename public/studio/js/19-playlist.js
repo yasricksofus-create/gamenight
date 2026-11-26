@@ -24,7 +24,8 @@ let clipChoisi = null;   // le clip audio sélectionné (barre d'options au-dess
 function construireChoixAPoser() {
   const choix = document.getElementById("pl-a-poser");
   if (!choix) return;
-  const samples = projet.pistes.filter(p => p.type === "sample");
+  // Seulement les samples "normaux" : un sample en mode instrument se joue au piano roll
+  const samples = projet.pistes.filter(p => p.type === "sample" && !p.melodique);
   if (aPoser && !samples.some(p => p.id === aPoser)) aPoser = "";
   choix.innerHTML = "";
   const opt = (valeur, texte) => { const o = document.createElement("option"); o.value = valeur; o.textContent = texte; choix.appendChild(o); };
@@ -384,6 +385,96 @@ function changerLongueurClip(longueur) {
   clipChoisi.longueur = longueur;
   construirePlaylist();
   noterChangement(false);
+}
+
+/* ---------- Poser un son directement dans la playlist ----------
+   Un sample "normal" (pas en mode instrument) peut être glissé sur la playlist :
+   un fichier de l'ordinateur, une ligne de la BIBLIOTHÈQUE ou un résultat Freesound.
+   Il devient une piste ET un clip audio, à l'endroit où on le lâche. */
+const SEUIL_SON_LONG = 1.5;   // secondes : au-delà, c'est sans doute une boucle, une nappe, une voix…
+
+// Après un import : un son long est proposé tout de suite dans POSER (pratique au doigt)
+function proposerDansPlaylist(piste) {
+  if (!piste || piste.melodique || dureeUtileSample(piste) < SEUIL_SON_LONG) return;
+  aPoser = piste.id;
+  construirePlaylist();
+  afficherMessage(`Son long : « ${nomPiste(piste)} » est prêt à être posé. Clique dans la PLAYLIST pour le poser (menu POSER pour revenir aux patterns).`, false, 6000);
+}
+
+// La case de la playlist sous la souris (ou null si on n'est pas au-dessus)
+function caseSousPointeur(x, y) {
+  const grille = document.getElementById("pl-grille");
+  const fenetre = document.getElementById("f-playlist");
+  if (!grille || !fenetre || fenetre.hidden || getComputedStyle(fenetre).display === "none") return null;
+  const sous = document.elementFromPoint(x, y);
+  if (!sous || !grille.contains(sous)) return null;
+  const rect = grille.getBoundingClientRect();
+  const ligne = Math.floor((y - rect.top) / HAUTEUR_LIGNE_PL);
+  if (ligne < 0 || ligne >= NB_LIGNES_PLAYLIST) return null;
+  return { ligne, mesure: Math.max(0, Math.floor((x - rect.left) / zoomPlaylist)) };
+}
+
+// Petit rectangle qui montre où le son va tomber
+function montrerFantome(place) {
+  let f = document.getElementById("pl-fantome");
+  if (!place) { if (f) f.remove(); return; }
+  if (!f) {
+    f = document.createElement("div");
+    f.id = "pl-fantome";
+    f.className = "pl-fantome";
+    document.getElementById("pl-grille").appendChild(f);
+  }
+  f.style.left = (place.mesure * zoomPlaylist) + "px";
+  f.style.top = (place.ligne * HAUTEUR_LIGNE_PL) + "px";
+  f.style.width = (zoomPlaylist * 2) + "px";
+  f.style.height = HAUTEUR_LIGNE_PL + "px";
+  f.textContent = "+ CLIP";
+}
+
+// Pose le sample d'une piste comme clip, à une place donnée ; renvoie le clip
+function poserClipA(piste, place) {
+  if (!piste || !place) return null;
+  if (piste.melodique) {
+    afficherMessage(`« ${nomPiste(piste)} » est en mode instrument (sons différents selon la note) : il se joue dans le piano roll, pas comme clip.`, true, 6000);
+    return null;
+  }
+  const clip = poserBloc(place.ligne, place.mesure, nouveauClip(piste), null);
+  clipChoisi = clip;
+  passerEnMorceauPourClip();
+  construirePlaylist();
+  noterChangement(false);
+  return clip;
+}
+
+// Pose plusieurs pistes à la suite sur la même ligne
+function poserClipsALaSuite(pistes, place) {
+  let mesure = place.mesure;
+  pistes.forEach(piste => {
+    const clip = poserClipA(piste, { ligne: place.ligne, mesure });
+    if (clip) mesure += clip.longueur;
+  });
+}
+
+// Une ligne de la bibliothèque (ou de Freesound) qu'on peut glisser sur la playlist
+const TYPE_GLISSE = "text/x-max-studio-son";
+const sonsGlisses = new Map();
+let compteurGlisse = 0;
+function rendreGlissable(ligne, ajouter) {
+  ligne.draggable = true;
+  ligne.addEventListener("dragstart", e => {
+    const cle = String(++compteurGlisse);
+    sonsGlisses.set(cle, ajouter);
+    e.dataTransfer.setData(TYPE_GLISSE, cle);
+    e.dataTransfer.effectAllowed = "copy";
+  });
+}
+
+async function deposerSonGlisse(cle, place) {
+  const ajouter = sonsGlisses.get(cle);
+  sonsGlisses.delete(cle);
+  if (!ajouter) return;
+  const piste = await ajouter();
+  if (piste && place) poserClipA(piste, place);
 }
 
 // Pour entendre un clip, il faut être en mode MORCEAU

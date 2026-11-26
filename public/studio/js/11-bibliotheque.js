@@ -247,15 +247,16 @@ async function ajouterEntreeAuProjet(entree) {
   // Déjà importé ? On réutilise le même son au lieu de le copier deux fois
   const deja = Object.entries(projet.samples).find(([, s]) => s.source === source);
   if (deja && buffers[deja[0]]) {
-    ajouterPiste({ type: "sample", sampleId: deja[0] });
+    const piste = ajouterPiste({ type: "sample", sampleId: deja[0] });
     noterChangement(false);
     afficherMessage(`« ${entree.nom} » ajouté (réutilisé).`, false, 2500);
-    return;
+    proposerDansPlaylist(piste);
+    return piste;
   }
   try {
     const octets = await entree.lire();
     const licence = bibliotheque.licences[entree.pack] ? "voir la licence du pack" : "";
-    await ajouterSample(octets, { nom: entree.nom, source, licence });
+    return await ajouterSample(octets, { nom: entree.nom, source, licence });
   } catch (e) {
     afficherMessage(`Impossible d'ajouter « ${entree.nom} » : ${e.message}`, true);
   }
@@ -333,8 +334,9 @@ function afficherListeBiblio() {
     const infos = document.createElement("span");
     infos.className = "biblio-infos";
     infos.textContent = enTaille(entree.taille);
-    const ajout = petitBouton("+ PISTE", false, "Ajouter ce son comme nouvelle piste (ou double-clic sur la ligne)", () => ajouterEntreeAuProjet(entree));
+    const ajout = petitBouton("+ PISTE", false, "Ajouter ce son comme nouvelle piste (ou double-clic sur la ligne, ou glisser la ligne sur la playlist)", () => ajouterEntreeAuProjet(entree));
     ligne.ondblclick = () => ajouterEntreeAuProjet(entree);
+    rendreGlissable(ligne, () => ajouterEntreeAuProjet(entree));
     ligne.append(ecoute, nom, infos, ajout);
     liste.appendChild(ligne);
   });
@@ -496,12 +498,14 @@ function afficherResultatsFreesound(resultats) {
     infos.className = "biblio-infos" + (r.commercial === false ? " licence-nc" : "");
     infos.textContent = `${r.auteur} · ${r.licence} · ${r.duree.toFixed(1)} s`;
     infos.title = r.commercial === false ? "Licence « non commerciale » : tu ne pourras pas vendre un morceau qui utilise ce son." : "Licence : " + r.licence;
-    const ajout = petitBouton("+ PISTE", false, "Ajouter ce son comme piste (crédits remplis automatiquement)", async () => {
+    const ajouter = async () => {
       try {
         const octets = await entree.lire();
-        await ajouterSample(octets, { nom: r.nom, source: r.page, auteur: r.auteur, licence: r.licence });
+        return await ajouterSample(octets, { nom: r.nom, source: r.page, auteur: r.auteur, licence: r.licence });
       } catch (e) { afficherMessage("Impossible de télécharger ce son : " + e.message, true); }
-    });
+    };
+    const ajout = petitBouton("+ PISTE", false, "Ajouter ce son comme piste (crédits remplis automatiquement) — ou glisser la ligne sur la playlist", ajouter);
+    rendreGlissable(ligne, ajouter);
     ligne.append(ecoute, nom, infos, ajout);
     liste.appendChild(ligne);
   });

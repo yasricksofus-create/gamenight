@@ -922,3 +922,12 @@ body.glisse-fenetre, body.glisse-fenetre * { user-select: none !important; }
 .pl-clip-info { opacity: 0.7; font-size: 11px; margin-left: auto; }
 .pl-clip-barre button.actif { background: var(--cyan); color: #05050a; }
 @media (max-width: 700px) { .pl-poignee { width: 16px; } }
+
+/* Glisser un son sur la playlist (v6.2) */
+#zone-depot.sur-playlist { background: transparent; color: transparent; border-color: var(--cyan); }
+.pl-fantome {
+  position: absolute; z-index: 4; pointer-events: none; box-sizing: border-box;
+  border: 2px dashed var(--cyan); background: rgba(0, 229, 255, 0.15);
+  color: var(--cyan); font-size: 9px; font-weight: bold; letter-spacing: 1px; padding: 2px 4px;
+}
+.biblio-ligne[draggable="true"] { cursor: grab; }
