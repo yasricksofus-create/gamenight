@@ -177,8 +177,23 @@
     return true;
   }
 
-  // Gacha characters: rarity -> "virtual level" and a flat bonus; stats are fixed.
-  const RARITY = { 3: { level: 10, bonus: 0, frag: 1 }, 4: { level: 15, bonus: 1, frag: 3 }, 5: { level: 20, bonus: 2, frag: 10 } };
+  // Gacha characters: rarity tier -> "virtual level", a flat bonus, fragments for a
+  // duplicate and the chance (in %) to get that tier in one pull. Stats are fixed.
+  // "secret" is never pulled normally: only during an event that announces it (drops).
+  const RARITIES = [
+    { id: "commun",     name: "Commun",     color: "#b9bdc9", level: 8,  bonus: 0, frag: 1,  rate: 62 },
+    { id: "rare",       name: "Rare",       color: "#4fa8ff", level: 11, bonus: 1, frag: 2,  rate: 28 },
+    { id: "epique",     name: "Épique",     color: "#b067ff", level: 14, bonus: 1, frag: 4,  rate: 7.5 },
+    { id: "legendaire", name: "Légendaire", color: "#ffb43a", level: 18, bonus: 2, frag: 8,  rate: 2 },
+    { id: "mythique",   name: "Mythique",   color: "#ff4f6d", level: 20, bonus: 3, frag: 15, rate: 0.4 },
+    { id: "celeste",    name: "Céleste",    color: "#7ff3ff", level: 20, bonus: 5, frag: 25, rate: 0.1 },
+    { id: "secret",     name: "Secret",     color: "#ffffff", level: 20, bonus: 6, frag: 40, rate: 0 },
+  ];
+  const RARITY = {};
+  RARITIES.forEach((t, i) => { RARITY[t.id] = Object.assign({ rank: i }, t); });
+  // old saves / old roster used 3, 4, 5 stars
+  RARITY[3] = RARITY.commun; RARITY[4] = RARITY.rare; RARITY[5] = RARITY.legendaire;
+  const rarityOf = (r) => RARITY[r] || RARITY.commun;
   const AWAKEN_COST = [5, 10, 20, 35, 50];   // fragments for awakening 1..5
   const AWAKEN_MAX = 5;
   // average stats of a class at a level (growth applied as an average)
@@ -194,7 +209,7 @@
     return out;
   }
   function gachaStats(entry, awaken) {
-    const r = RARITY[entry.rarity];
+    const r = rarityOf(entry.rarity);
     const st = averageStats(entry.cls, r.level);
     const mult = 1 + 0.05 * (awaken || 0);
     STATS.forEach((s) => { st[s] = Math.round((st[s] + r.bonus + ((entry.bonus || {})[s] || 0)) * mult); });
@@ -297,6 +312,7 @@
     return (p.hit / 100) * p.dmg * (1 + 2 * (p.crit / 100)) * (p.doubles ? 2 : 1);
   }
   const isHealer = (u) => WEAPONS[u.weaponType].dmg === "heal";
+  const isHealerClass = (cls) => { try { return WEAPONS[classInfo(cls).weapon].dmg === "heal"; } catch (e) { return false; } };
 
   // ---------- step-by-step battle (the TV shows one action at a time) ----------
   // sides: [unitsOfSide0, unitsOfSide1]. opts: { seed, maxRounds, timeoutWinner }
@@ -413,7 +429,8 @@
   // ======================================================================
   // 6. Dungeon (incremental): monsters, rewards, mini-bosses
   // ======================================================================
-  const DUNGEON = { perFloor: 5, roundSeconds: 1.2, bossEvery: 10, bossMaxRounds: 30, tapShare: 0.25 };
+  const DUNGEON = { perFloor: 5, roundSeconds: 1.2, bossEvery: 10, bossMaxRounds: 30, tapShare: 0.25,
+    foePower: 0.7, healPower: 0.3, restOnFloor: 0.3 }; // monster damage factor, heal factor, HP regained per new floor
   // names match the pictures in games/gachamax/ui/monster-<first word>.png
   const MONSTER_NAMES = ["Gobelin", "Goule", "Squelette géant", "Ondin", "Minotaure", "Bourreau", "Démon", "Barbare", "Troll", "Chaman"];
   function monster(floor) {
@@ -462,6 +479,19 @@
     return { ok: true, rounds };
   }
 
+  // Team health in the dungeon: all the team's HP in one bar. The monster hits
+  // once per round (average over the team); healers heal once per round each.
+  // lossPerSec < 0 means the team heals faster than it is hurt.
+  function teamSustain(team, m) {
+    const maxHp = team.reduce((s, u) => s + u.maxHp, 0);
+    if (!team.length) return { maxHp: 0, lossPerSec: 0, hit: 0, heal: 0 };
+    let hit = 0;
+    team.forEach((u) => { hit += expectedDamage(m, u) / team.length; });
+    hit *= DUNGEON.foePower;
+    const heal = team.filter(isHealer).reduce((s, u) => s + (u.stats.mag + u.weapon.might / 2) * DUNGEON.healPower, 0);
+    return { maxHp, lossPerSec: (hit - heal) / DUNGEON.roundSeconds, hit, heal };
+  }
+
   // ======================================================================
   // 7. Mine
   // ======================================================================
@@ -499,14 +529,18 @@
   // ======================================================================
   // 8. Gacha
   // ======================================================================
-  const GACHA = { cost: 5, rates: { 5: 5, 4: 25, 3: 70 }, pity: 50 };
+  // pity: after `pity` pulls without a Légendaire (or better), the next one is.
+  const GACHA = { cost: 5, pity: 80, pityFrom: "legendaire",
+    secretPull: 0.5, secretBoss: 2, secretOther: 0.5 }; // % chances of the Secret unit during its event
   function rollRarity(r, pityCount) {
-    if (pityCount + 1 >= GACHA.pity) return 5;     // 50th pull without a 5★
-    const x = r() * 100;
-    if (x < GACHA.rates[5]) return 5;
-    if (x < GACHA.rates[5] + GACHA.rates[4]) return 4;
-    return 3;
+    const minRank = pityCount + 1 >= GACHA.pity ? RARITY[GACHA.pityFrom].rank : 0;
+    const pool = RARITIES.filter((t) => t.rate > 0 && RARITY[t.id].rank >= minRank);
+    const total = pool.reduce((a, t) => a + t.rate, 0);
+    let x = r() * total;
+    for (const t of pool) { if (x < t.rate) return t.id; x -= t.rate; }
+    return pool[pool.length - 1].id;
   }
+  const isPityTier = (id) => rarityOf(id).rank >= RARITY[GACHA.pityFrom].rank;
 
   // ======================================================================
   // 9. Daily challenges + unlocks
@@ -558,12 +592,12 @@
   return {
     rng, clamp, round1, STATS, STAT_NAMES, WEAPONS, triangle, CLASSES, PROMOTIONS, CLASS_COLORS, CAPS, MAX_LEVEL,
     classInfo, familyOf, classColor, xpToNext, newCharacter, levelUp, giveXp, canPromote, promote,
-    RARITY, AWAKEN_COST, AWAKEN_MAX, averageStats, gachaStats,
+    RARITY, RARITIES, rarityOf, AWAKEN_COST, AWAKEN_MAX, averageStats, gachaStats,
     TIERS, QUALITIES, MAX_PLUS, FORGE_TYPES, forgeTypeOf, weaponStats, craftCost, upgradeCost, rollQuality,
     makeUnit, attackPreview, expectedDamage, isHealer, createBattle, step, runBattle, aliveOf,
-    DUNGEON, monster, killRewards, teamDps, bossCheck,
+    DUNGEON, monster, killRewards, teamDps, bossCheck, teamSustain, isHealerClass,
     MATERIALS, MINE_MAX, mineRates, mineCap, mineUpgradeCost,
-    GACHA, rollRarity, DAILY_POOL, DAILY_REWARD, DAILY_BONUS, dayKey, dailyFor, CREATE_UNLOCK, TEAM_MAX, OFFLINE_MAX_MS,
+    GACHA, rollRarity, isPityTier, DAILY_POOL, DAILY_REWARD, DAILY_BONUS, dayKey, dailyFor, CREATE_UNLOCK, TEAM_MAX, OFFLINE_MAX_MS,
     applyReward, equalized,
   };
 });

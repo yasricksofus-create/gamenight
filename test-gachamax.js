@@ -49,21 +49,59 @@ const unit = (cls, lvl, extra) => R.makeUnit(Object.assign({ id: cls + lvl, name
     assert.strictEqual(actors.size, 4);
   });
 
-  await test("gacha: pity gives a 5★ at the 50th pull without one", async () => {
-    let s = SV.emptySave(Date.now());
+  // tests below choose their own events (data/events.js holds examples Diddy may change)
+  const EVENTS = require("./games/gachamax/data/events");
+  const savedEvents = EVENTS.splice(0, EVENTS.length);
+  const OUT = Date.parse("2030-01-15T12:00:00Z"), IN = Date.parse("2030-02-05T12:00:00Z");
+  EVENTS.push({ id: "t-legend", name: "Test", unit: "g501", start: "2030-02-01", end: "2030-02-10", boost: 50 },
+              { id: "t-secret", name: "Test secret", unit: "g801", start: "2030-02-01", end: "2030-02-10" });
+
+  await test("gacha: 7 tiers, Légendaire or better guaranteed at the 80th pull", async () => {
+    let s = SV.emptySave(OUT);
     s.orbs = 5 * 200;
-    // force bad luck: pity 49 -> next pull is 5★ whatever the dice say
-    s.pity = 49;
+    s.pity = R.GACHA.pity - 1; // bad luck: next pull is Légendaire or better whatever the dice say
     const out = {};
-    GM.ACTIONS.pull(s, { count: 1 }, Date.now(), out);
-    assert.strictEqual(out.pull[0].rarity, 5);
+    GM.ACTIONS.pull(s, { count: 1 }, OUT, out);
+    assert.ok(R.rarityOf(out.pull[0].rarity).rank >= R.RARITY.legendaire.rank, "pitié : " + out.pull[0].rarity);
     assert.strictEqual(s.pity, 0);
-    // rates over many pulls are roughly right
-    s = SV.emptySave(Date.now()); s.orbs = 5 * 2000;
-    let five = 0;
-    for (let i = 0; i < 200; i++) { const o = {}; GM.ACTIONS.pull(s, { count: 10 }, Date.now(), o); five += o.pull.filter((p) => p.rarity === 5).length; }
-    assert.ok(five >= 60 && five <= 160, "≈5 % de 5★ (avec la pitié) : " + five);
+    // rates over many pulls are roughly right (Légendaire+ ≈ 2.5 %, plus the pity)
+    s = SV.emptySave(OUT); s.orbs = 5 * 2000;
+    const count = {};
+    for (let i = 0; i < 200; i++) { const o = {}; GM.ACTIONS.pull(s, { count: 10 }, OUT, o); o.pull.forEach((p) => { count[p.rarity] = (count[p.rarity] || 0) + 1; }); }
+    const high = (count.legendaire || 0) + (count.mythique || 0) + (count.celeste || 0);
+    assert.ok(high >= 35 && high <= 110, "Légendaire+ : " + high);
+    assert.ok(count.epique >= 100 && count.epique <= 210, "Épique ≈ 7,5 % : " + count.epique);
+    assert.ok(!count.secret, "jamais de Secret hors événement");
     assert.ok(s.orbs <= 15, "Orbes dépensées (les défis du jour en rendent un peu) : " + s.orbs);
+  });
+
+  await test("events: the announced unit comes more often; the Secret one only during its event", async () => {
+    const s = SV.emptySave(IN); s.orbs = 5 * 4000;
+    const got = {};
+    for (let i = 0; i < 400; i++) { const o = {}; GM.ACTIONS.pull(s, { count: 10 }, IN, o); o.pull.forEach((p) => { got[p.rosterId] = (got[p.rosterId] || 0) + 1; }); }
+    const legend = ["g501", "g502", "g503", "g504"].map((id) => got[id] || 0);
+    assert.ok(legend[0] > legend[1] + legend[2], "l'unité annoncée sort plus souvent : " + legend);
+    assert.ok((got.g801 || 0) > 0, "la Secrète peut tomber pendant l'événement");
+    const ev = SV.view(s, IN).events;
+    assert.deepStrictEqual(ev.map((e) => e.id), ["t-legend", "t-secret"]);
+    assert.strictEqual(SV.view(s, OUT).events.length, 0);
+  });
+
+  await test("dungeon: the team has one HP bar; a healer keeps it up; at 0 it steps back a floor", async () => {
+    const mk = (cls, lvl) => unit(cls, lvl);
+    const m = R.monster(20);
+    const without = R.teamSustain([mk("epeiste", 8), mk("hachier", 8)], m);
+    const withHeal = R.teamSustain([mk("epeiste", 8), mk("soigneur", 8)], m);
+    assert.ok(without.lossPerSec > 0);
+    assert.ok(withHeal.lossPerSec < without.lossPerSec, "le soigneur réduit les pertes");
+    // a level-1 hero sent to floor 30 falls and steps back
+    const s = SV.emptySave(OUT);
+    const ch = R.newCharacter("c1", "Test", "epeiste"); s.chars.push(ch); s.team.push("c1");
+    s.dungeon.floor = 30; s.dungeon.best = 29; s.dungeon.recheck = false;
+    SV.advance(s, OUT); SV.advance(s, OUT + 120000);
+    assert.ok(s.dungeon.retreats > 0 && s.dungeon.floor < 30, "recule : étage " + s.dungeon.floor);
+    const v = SV.view(s, OUT + 120000).dungeon.team;
+    assert.ok(v.max > 0 && v.hp >= 0 && v.hp <= v.max);
   });
 
   await test("duplicates give fragments; awakening uses them", async () => {
@@ -157,6 +195,8 @@ const unit = (cls, lvl, extra) => R.makeUnit(Object.assign({ id: cls + lvl, name
       assert.ok(fs.existsSync(path.join(dir, f.replace(/\.json$/, ".png"))), f + ": the still image (.png) is missing");
     });
   });
+
+  EVENTS.splice(0, EVENTS.length, ...savedEvents);
 
   await test("tap: at most 10 per second are counted", async () => {
     const t0 = Date.now();

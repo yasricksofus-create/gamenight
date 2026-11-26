@@ -68,7 +68,13 @@
 .gm-toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#2a1030;border:1px solid var(--bad);color:#fff;padding:10px 14px;border-radius:10px;z-index:50;max-width:90vw;font-weight:600}
 .gm-pulls{display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:6px}
 .gm-pull{border-radius:10px;padding:6px;text-align:center;font-size:.75rem;background:var(--panel2);border:2px solid var(--line);animation:gmIn .35s ease both}
-.gm-pull.r5{border-color:#ffb43a;box-shadow:0 0 16px rgba(255,180,58,.5)}.gm-pull.r4{border-color:#b067ff}
+.gm-rar{font:700 .8rem "Pixelify Sans",system-ui,sans-serif;text-shadow:0 1px 0 #000}
+.gm-rar.r-mythique,.gm-rar.r-celeste,.gm-rar.r-secret{animation:gmGlow 1.6s ease-in-out infinite alternate}
+@keyframes gmGlow{from{text-shadow:0 1px 0 #000}to{text-shadow:0 1px 0 #000,0 0 8px currentColor}}
+.gm-pull{border-radius:4px;background:#14121f}
+.gm-ev{display:flex;gap:10px;align-items:center;padding:8px;margin-bottom:8px;border:2px solid #6b4a1f;background:linear-gradient(90deg,rgba(224,176,74,.18),rgba(20,18,31,.6));box-shadow:0 2px 0 #000}
+.gm-ev.secret{border-color:#cfd8ff;background:linear-gradient(90deg,rgba(255,255,255,.14),rgba(20,18,31,.6))}
+.gm-rates{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));white-space:nowrap;gap:2px 8px;font-size:.8rem;margin:6px 0}
 @keyframes gmIn{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
 .gm-classes{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px}
 .gm-classes button{text-align:left;font:inherit;font-size:.8rem;padding:8px;border-radius:10px;border:2px solid var(--line);background:var(--panel2);color:var(--fg);cursor:pointer}
@@ -116,6 +122,12 @@
 .gm-foe.boss img{width:auto;height:72px}
 .gm-foe.hit img{animation:gmFoeHit .22s}
 .gm-foe.dead{opacity:0;transform:translateY(10px)}
+.gm-foe.atk{transform:translateX(-14px)}
+.gm-thp{position:absolute;left:6px;top:20px;width:46%;height:14px;border:4px solid transparent;border-image:url("${ui("bar-frame.png")}") 4 fill stretch;image-rendering:pixelated}
+.gm-thp>i{display:block;height:100%;background:repeating-linear-gradient(90deg,transparent 0 9px,rgba(0,0,0,.35) 9px 10px),linear-gradient(180deg,#9ef08a,#4fbf6a 60%,#2f7d44);transition:width .25s}
+.gm-thp.low>i{background:repeating-linear-gradient(90deg,transparent 0 9px,rgba(0,0,0,.35) 9px 10px),linear-gradient(180deg,#ffd27a,#e0902f 60%,#a85d1c)}
+.gm-thp>span{position:absolute;left:0;right:0;top:-17px;white-space:nowrap;font:700 10px "Pixelify Sans",system-ui,sans-serif;color:#fff;text-shadow:0 1px 0 #000}
+.gm-pop.hurt{color:#ff7a7a}.gm-pop.heal{color:#7dff8a}
 @keyframes gmFoeHit{0%{transform:none}35%{transform:translateX(5px);filter:brightness(2.2)}100%{transform:none}}
 .gm-pop{position:absolute;font:700 15px "Pixelify Sans",system-ui,sans-serif;color:#fff;text-shadow:0 2px 0 #000,1px 0 0 #000,-1px 0 0 #000;animation:gmPop .8s ease-out forwards;pointer-events:none;z-index:3}
 .gm-pop.tap{color:#ffd54a;font-size:18px}
@@ -163,7 +175,7 @@
     const ov = document.createElement("div");
     ov.className = "gm-ov";
     ov.innerHTML = `<div class="gm-card"><h3>Pendant ton absence (${h ? h + " h " : ""}${m} min)</h3>
-      <p>${ic("donjon")} ${fmt(g.kills)} monstres battus · ${g.floors} étage(s)<br>${ic("or")} +${fmt(g.gold)} or · ${ic("mine")} +${fmt(g.ore)} minerais${g.levels ? "<br>" + ic("trophee") + " " + g.levels + " niveau(x) gagné(s)" : ""}</p>
+      <p>${ic("donjon")} ${fmt(g.kills)} monstres battus · ${g.floors} étage(s)<br>${ic("or")} +${fmt(g.gold)} or · ${ic("mine")} +${fmt(g.ore)} minerais${g.levels ? "<br>" + ic("trophee") + " " + g.levels + " niveau(x) gagné(s)" : ""}${g.retreats ? "<br>" + ic("pv") + " ton équipe a dû reculer " + g.retreats + " fois pour se soigner" : ""}</p>
       <p class="gm-mut">Les gains continuent 12 h maximum quand le jeu est fermé.</p>
       <button class="gm-btn">Super !</button></div>`;
     ov.querySelector("button").onclick = () => ov.remove();
@@ -222,7 +234,7 @@
     const file = u.art ? u.art : "class-" + R.familyOf(u.cls) + ".png";
     const initials = (u.className || "?").split(/[\s-]+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
     const ph = `<span class="gm-ph" style="background:${R.classColor(u.cls)}">${esc(initials)}</span>`;
-    return `<span class="gm-hero" data-uid="${esc(u.id)}" title="${esc(u.name)}"><img src="/games/gachamax/sprites/${encodeURIComponent(file)}" alt="" style="transform:scaleX(-1)"
+    return `<span class="gm-hero" data-uid="${esc(u.id)}" data-cls="${esc(u.cls)}" title="${esc(u.name)}"><img src="/games/gachamax/sprites/${encodeURIComponent(file)}" alt="" style="transform:scaleX(-1)"
       data-gms="${esc(file)}" data-size="48" data-flip="1" onerror="this.outerHTML=this.dataset.ph" data-ph='${ph.replace(/'/g, "&#39;")}'></span>`;
   }
   function sceneEl() {
@@ -232,7 +244,7 @@
       scene.el = document.createElement("div");
       scene.el.className = "gm-stage";
       scene.el.style.backgroundImage = `url("${ui("dungeon-bg.png")}")`;
-      scene.el.innerHTML = '<div class="gm-heroes"></div><div class="gm-foe"><img alt=""></div>';
+      scene.el.innerHTML = '<div class="gm-thp"><i></i><span></span></div><div class="gm-heroes"></div><div class="gm-foe"><img alt=""></div>';
     }
     const key = team.map((u) => u.id + ":" + u.cls).join(",");
     if (key !== scene.teamKey) {
@@ -260,6 +272,37 @@
     setTimeout(() => p.remove(), 850);
     foe.classList.remove("hit"); void foe.offsetWidth; foe.classList.add("hit");
   }
+  function popHeroes(text, cls, hero) {
+    if (!scene.el || !scene.el.isConnected) return;
+    const p = document.createElement("span");
+    p.className = "gm-pop " + cls;
+    p.textContent = text;
+    const x = hero ? hero.offsetLeft + 12 : 30 + Math.random() * 60;
+    p.style.left = x + "px"; p.style.bottom = (52 + Math.random() * 12) + "px";
+    scene.el.appendChild(p);
+    setTimeout(() => p.remove(), 850);
+  }
+  // the monster hits the team once per round; healers answer
+  function foeStrike() {
+    if (!scene.el || !scene.el.isConnected) return;
+    const t = V.dungeon.team; if (!t || !t.max) return;
+    const foe = scene.el.querySelector(".gm-foe");
+    const heroes = [...scene.el.querySelectorAll(".gm-hero")];
+    if (!heroes.length) return;
+    foe.classList.add("atk");
+    setTimeout(() => {
+      foe.classList.remove("atk");
+      const h = heroes[Math.floor(Math.random() * heroes.length)];
+      if (window.GMSprite) GMSprite.play(h, "hurt");
+      if (t.hit > 0) popHeroes("-" + dmgText(t.hit), "hurt", h);
+    }, 150);
+    if (t.heal > 0) setTimeout(() => {
+      const healers = heroes.filter((h) => R.isHealerClass && R.isHealerClass(h.dataset.cls));
+      const hh = healers[Math.floor(Math.random() * healers.length)];
+      if (hh && window.GMSprite) GMSprite.play(hh, "cast");
+      popHeroes("+" + dmgText(t.heal), "heal", hh);
+    }, 600);
+  }
   function heroStrike(text, cls) {
     if (!scene.el || !scene.el.isConnected) return;
     const heroes = scene.el.querySelectorAll(".gm-hero");
@@ -277,6 +320,13 @@
     if (Date.now() - strikeAt < every) return;
     strikeAt = Date.now();
     heroStrike(dmgText(V.dungeon.dps * R.DUNGEON.roundSeconds / n));
+  }, 100);
+  let foeAt = 0;
+  setInterval(() => {
+    if (!V || !R || tab !== "donjon" || document.hidden || !V.dungeon.dps) return;
+    if (Date.now() - foeAt < R.DUNGEON.roundSeconds * 1000) return;
+    foeAt = Date.now() + 350; // a little out of step with the team
+    foeStrike();
   }, 100);
   function foeDown() {
     if (!scene.el) return;
@@ -307,7 +357,8 @@
     return `<div class="gm-unit"><div class="gm-row">${unitArt(u, 48)}<div><b>${esc(u.name)}</b><br><span class="gm-mut">${esc(u.className)} · ${u.kind === "created" ? "Niv. " + u.level : stars(u.rarity)}</span></div></div>
       ${u.kind === "created" ? `<div class="gm-bar xp"><i style="width:${xp}%"></i></div>` : ""}</div>`;
   }
-  const stars = (n) => `<span class="gm-stars">${"★".repeat(n || 0)}</span>`;
+  // rarity tier badge (Commun … Secret)
+  const stars = (rar) => { const t = R.rarityOf(rar); return `<span class="gm-rar r-${t.id}" style="color:${t.color}">${esc(t.name)}</span>`; };
 
   // ----- team -----
   function equipeView() {
@@ -391,11 +442,26 @@
   // ----- gacha -----
   function gachaView() {
     const left = R.GACHA.pity - V.pity;
-    const res = pullResult ? `<div class="gm-card"><h3>Résultat</h3><div class="gm-pulls">${pullResult.map((p, i) =>
-      `<div class="gm-pull r${p.rarity}" style="animation-delay:${i * 0.08}s">${unitArt({ cls: p.cls, art: p.art, className: R.classInfo(p.cls).name }, 48)}<br>${stars(p.rarity)}<br><b>${esc(p.name)}</b>${p.dup ? `<br><span class="gm-mut">doublon : +${p.frag} fragment(s)</span>` : "<br><span style='color:var(--ok)'>Nouveau !</span>"}</div>`).join("")}</div></div>` : "";
+    const tierOf = (id) => R.rarityOf(id);
+    const pullBox = (p, i) => {
+      const t = tierOf(p.rarity);
+      const glow = t.rank >= R.RARITY.epique.rank ? `;box-shadow:0 0 ${6 + t.rank * 3}px ${t.color}` : "";
+      return `<div class="gm-pull" style="animation-delay:${i * 0.08}s;border-color:${t.color}${glow}">${unitArt({ cls: p.cls, art: p.art, className: R.classInfo(p.cls).name }, 48)}<br>${stars(p.rarity)}<br><b>${esc(p.name)}</b>${p.dup ? `<br><span class="gm-mut">doublon : +${p.frag} fragment(s)</span>` : "<br><span style='color:var(--ok)'>Nouveau !</span>"}</div>`;
+    };
+    const res = pullResult ? `<div class="gm-card"><h3>Résultat</h3><div class="gm-pulls">${pullResult.map(pullBox).join("")}</div></div>` : "";
+    const fmtDay = (d) => new Date(d + "T00:00:00Z").toLocaleDateString("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" });
+    const events = (V.events || []).map((ev) => {
+      const secret = ev.unit.rarity === "secret";
+      return `<div class="gm-ev ${secret ? "secret" : ""}">${unitArt({ cls: ev.unit.cls, art: ev.unit.art, className: R.classInfo(ev.unit.cls).name }, 48)}
+        <div style="min-width:0"><b>${esc(ev.name)}</b> <span class="gm-mut">· jusqu'au ${esc(fmtDay(ev.end))} (exclu)</span><br>${stars(ev.unit.rarity)} <b>${esc(ev.unit.name)}</b>${ev.unit.owned ? " <span class='gm-mut'>(déjà à toi)</span>" : ""}<br>
+        <span class="gm-mut">${esc(ev.text)}${secret ? ` Chances : ${String(R.GACHA.secretBoss).replace(".", ",")} % par boss vaincu, ${String(R.GACHA.secretOther).replace(".", ",")} % par invocation, forge, heure de mine ou défi.` : ev.boost ? ` (${ev.boost} % des ${esc(tierOf(ev.unit.rarity).name)}s tirés)` : ""}</span></div></div>`;
+    }).join("");
+    const rates = R.RARITIES.filter((t) => t.rate > 0).map((t) => `<span><span style="color:${t.color}">■</span> ${esc(t.name)} ${String(t.rate).replace(".", ",")} %</span>`).join("");
     return `${res}<div class="gm-card"><h3>Invocation</h3>
+      ${events ? `<div>${events}</div>` : ""}
       <p>${ic("orbe")} ${V.orbs} Orbes · 1 tirage = ${R.GACHA.cost} Orbes</p>
-      <p class="gm-mut">★5 : ${R.GACHA.rates[5]} % · ★4 : ${R.GACHA.rates[4]} % · ★3 : ${R.GACHA.rates[3]} %<br>★5 garanti dans <b>${left}</b> tirage(s). Les doublons donnent des fragments pour l'éveil.</p>
+      <div class="gm-rates">${rates}</div>
+      <p class="gm-mut">${esc(tierOf(R.GACHA.pityFrom).name)} ou mieux garanti dans <b>${left}</b> tirage(s). Les doublons donnent des fragments pour l'éveil.</p>
       <div class="gm-row"><button class="gm-btn gold" data-pull="1" ${V.orbs >= R.GACHA.cost ? "" : "disabled"}>Tirer ×1</button>
       <button class="gm-btn gold" data-pull="10" ${V.orbs >= R.GACHA.cost * 10 ? "" : "disabled"}>Tirer ×10</button></div>
       <p class="gm-mut">Les Orbes se gagnent en jouant : étages du donjon, défis du jour, raids. Jamais d'argent réel.</p></div>`;
@@ -461,6 +527,13 @@
     while (cur < 0) cur += d.monster.hp; // the next monster
     if (scene.lastCur != null && cur > scene.lastCur + d.monster.hp * 0.2) foeDown();
     scene.lastCur = cur;
+    const t = d.team, bar = scene.el && scene.el.querySelector(".gm-thp");
+    if (t && t.max && bar) {
+      const hp = Math.max(0, Math.min(t.max, t.hp - t.lossPerSec * ((Date.now() - lastAt) / 1000)));
+      bar.firstChild.style.width = Math.round((hp / t.max) * 100) + "%";
+      bar.classList.toggle("low", hp / t.max < 0.3);
+      bar.lastChild.textContent = "Équipe " + Math.ceil(hp) + " / " + t.max + " PV";
+    }
     el.style.width = Math.max(0, Math.min(100, (cur / d.monster.hp) * 100)) + "%";
     if (txt) txt.textContent = fmt(cur) + " / " + fmt(d.monster.hp) + " PV";
   }, 200);

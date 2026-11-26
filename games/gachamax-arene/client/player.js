@@ -46,7 +46,7 @@
         ${Y.units.map((u) => {
           const on = Y.pick.includes(u.id);
           const row = Y.rows[u.id] || "front";
-          return `<div class="arn-unit" style="margin-bottom:6px;${on ? "border-color:var(--gold)" : ""}">${art(u, 48, false, { mini: true })}<div style="flex:1;min-width:0"><b>${esc(u.name)}</b><br><span class="arn-mut" style="font-size:.8rem">${esc(u.className)} · ${u.kind === "gacha" ? "★".repeat(u.rarity || 0) : "Niv. " + u.level} · ${u.hp} PV · ${esc(u.weaponName)}</span></div>
+          return `<div class="arn-unit" style="margin-bottom:6px;${on ? "border-color:var(--gold)" : ""}">${art(u, 48, false, { mini: true })}<div style="flex:1;min-width:0"><b>${esc(u.name)}</b><br><span class="arn-mut" style="font-size:.8rem">${esc(u.className)} · ${u.kind === "gacha" ? esc(u.rarityName || "") : "Niv. " + u.level} · ${u.hp} PV · ${esc(u.weaponName)}</span></div>
             <div style="display:flex;flex-direction:column;gap:4px"><button class="arn-btn ${on ? "gold" : "alt"}" data-pick="${esc(u.id)}" ${!on && full ? "disabled" : ""}>${on ? "✓" : "+"}</button>
             ${on ? `<button class="arn-btn alt" data-row="${esc(u.id)}" style="font-size:.75rem;padding:6px 8px">${row === "back" ? "Derrière" : "Devant"}</button>` : ""}</div></div>`;
         }).join("")}</div>

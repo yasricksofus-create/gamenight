@@ -46,7 +46,7 @@ function botUnits(seatId) {
 // Summaries sent to phones / TV (no full save).
 function summary(u) {
   const unit = R.makeUnit(u);
-  return { id: u.id, name: u.name, cls: u.cls, className: unit.className, level: u.level, kind: u.kind, rarity: u.rarity || null,
+  return { id: u.id, name: u.name, cls: u.cls, className: unit.className, level: u.level, kind: u.kind, rarity: u.rarity || null, rarityName: u.rarity ? R.rarityOf(u.rarity).name : null,
     hp: unit.maxHp, might: unit.weapon.might, weaponName: unit.weapon.name, art: u.art || null };
 }
 
@@ -258,6 +258,8 @@ function finishBattle(api, room) {
             perPlayer[p.id].rewards.push("Cosmétique : " + c.label);
           });
           SV.addLog(save, `Raid gagné contre ${B.name} !`, api.now());
+          const sec = SV.secretRoll(save, api.now(), R.GACHA.secretBoss, "boss de raid");
+          if (sec) perPlayer[p.id].rewards.push("SECRET : " + sec.name);
           return save;
         }).catch((e) => console.error("[arene] récompense :", e.message)));
       }

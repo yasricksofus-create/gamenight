@@ -4,7 +4,33 @@
 // (gachamax-arene/server.js reads the units, and writes raid rewards).
 const R = require("./rules");
 const ROSTER = require("../data/roster");
+const EVENTS = require("../data/events");
 const rosterById = (id) => ROSTER.find((e) => e.id === id) || null;
+
+// ---------- gacha events (data/events.js) ----------
+const dayStart = (d) => Date.parse(d + "T00:00:00Z");
+function activeEvents(now) {
+  return EVENTS.filter((ev) => rosterById(ev.unit) && dayStart(ev.start) <= now && now < dayStart(ev.end));
+}
+// Give a gacha unit to the player (a duplicate becomes fragments). Returns what happened.
+function grantUnit(s, e, now) {
+  const t = R.rarityOf(e.rarity);
+  const owned = s.gacha.find((g) => g.rosterId === e.id);
+  if (owned) { s.fragments[e.id] = (s.fragments[e.id] || 0) + t.frag; return { dup: true, frag: t.frag }; }
+  s.gacha.push({ id: uid(s, "g"), rosterId: e.id, awaken: 0, weaponId: null });
+  return { dup: false };
+}
+// The Secret unit of a running event: `pct` % chance to get it (boss, pull, forge…).
+function secretRoll(s, now, pct, why) {
+  for (const ev of activeEvents(now)) {
+    const e = rosterById(ev.unit);
+    if (R.rarityOf(e.rarity).id !== "secret" || Math.random() * 100 >= pct) continue;
+    const g = grantUnit(s, e, now);
+    addLog(s, g.dup ? `SECRET : ${e.name} encore une fois (${why}) ! +${g.frag} fragments` : `SECRET !!! ${e.name} te rejoint (${why}) !`, now);
+    return Object.assign({ dup: g.dup }, e);
+  }
+  return null;
+}
 
 const SAVE_VERSION = 1;
 
@@ -14,8 +40,8 @@ function emptySave(now) {
     gold: 50, orbs: 10, mats: { cuivre: 0, fer: 0, argent: 0, mithril: 0, cristal: 0 },
     chars: [], gacha: [], fragments: {}, pity: 0,
     team: [], weapons: [], forge: { job: null },
-    dungeon: { floor: 1, kills: 0, mhp: null, best: 0, farming: false, blocked: null, recheck: true },
-    mine: { depth: 1, pick: 1, carts: 1, slots: 0, miners: [] },
+    dungeon: { floor: 1, kills: 0, mhp: null, best: 0, farming: false, blocked: null, recheck: true, thp: null, retreats: 0 },
+    mine: { depth: 1, pick: 1, carts: 1, slots: 0, miners: [], secretClock: 0 },
     daily: { day: "", list: [], bonus: false },
     stats: { kills: 0, taps: 0, ore: 0, pulls: 0, forged: 0, raids: 0 },
     tap: { budget: 20, t: now },
@@ -44,7 +70,7 @@ function unitSources(s) {
   s.gacha.forEach((g) => {
     const e = rosterById(g.rosterId);
     if (!e) return;
-    out.push({ id: g.id, name: e.name, cls: e.cls, stats: R.gachaStats(e, g.awaken), level: R.RARITY[e.rarity].level,
+    out.push({ id: g.id, name: e.name, cls: e.cls, stats: R.gachaStats(e, g.awaken), level: R.rarityOf(e.rarity).level,
       kind: "gacha", rarity: e.rarity, awaken: g.awaken, rosterId: e.id, weapon: weaponOf(s, g.weaponId), weaponId: g.weaponId, art: e.art || null });
   });
   return out;
@@ -68,7 +94,7 @@ function bumpDaily(s, id, n, now) {
   s.daily.list.forEach((c) => {
     if (c.id !== id || c.done) return;
     c.progress = Math.min(c.goal, c.progress + n);
-    if (c.progress >= c.goal) { c.done = true; s.orbs += R.DAILY_REWARD; addLog(s, `Défi réussi : ${c.text} (+${R.DAILY_REWARD} Orbes)`, now); }
+    if (c.progress >= c.goal) { c.done = true; s.orbs += R.DAILY_REWARD; addLog(s, `Défi réussi : ${c.text} (+${R.DAILY_REWARD} Orbes)`, now); secretRoll(s, now, R.GACHA.secretOther, "défi du jour"); }
   });
   if (!s.daily.bonus && s.daily.list.length && s.daily.list.every((c) => c.done)) {
     s.daily.bonus = true; s.orbs += R.DAILY_BONUS; addLog(s, `Tous les défis du jour ! (+${R.DAILY_BONUS} Orbes)`, now);
@@ -76,13 +102,16 @@ function bumpDaily(s, id, n, now) {
 }
 
 // ---------- dungeon fight over `secs` seconds ----------
+// The team has ONE health bar (sum of its HP). The monster hurts it, healers heal
+// it. At 0 the team steps back one floor, heals fully and starts again.
 function fight(s, secs, now, gains) {
   const team = teamUnits(s);
   if (!team.length || secs <= 0) return;
   const D = s.dungeon;
   const { r, done } = rngOf(s);
-  let guard = 0;
-  while (secs > 1e-9 && guard++ < 3000) {
+  let guard = 0, retreatLogged = false;
+  const heal = (maxHp, amount) => { D.thp = R.clamp(D.thp + amount, 0, maxHp); };
+  while (secs > 1e-9 && guard++ < 20000) {
     const bossFloor = D.floor % R.DUNGEON.bossEvery === 0;
     if (bossFloor && !D.farming && D.recheck) {
       const chk = R.bossCheck(teamUnits(s), R.monster(D.floor));
@@ -95,22 +124,40 @@ function fight(s, secs, now, gains) {
     const units = teamUnits(s);
     const dps = R.teamDps(units, m);
     if (dps <= 0) break;
+    const sus = R.teamSustain(units, m);
+    if (D.thp == null) D.thp = sus.maxHp;
+    D.thp = Math.min(D.thp, sus.maxHp);
+    const loss = sus.lossPerSec;
     if (D.mhp == null || D.mhp <= 0 || D.mhp > m.hp) D.mhp = m.hp;
     const tFirst = D.mhp / dps;
-    if (tFirst > secs) { D.mhp -= dps * secs; secs = 0; break; }
+    const tDown = loss > 0 ? D.thp / loss : Infinity;
+    // the team falls before this monster (or before the time is up)
+    if (tDown < Math.min(tFirst, secs)) {
+      secs -= tDown;
+      D.mhp -= dps * tDown;
+      D.thp = sus.maxHp; D.mhp = null; D.kills = 0; D.retreats = (D.retreats || 0) + 1;
+      if (!D.farming && D.floor > 1) { D.floor--; D.recheck = true; }
+      if (gains) gains.retreats = (gains.retreats || 0) + 1;
+      if (!retreatLogged) { retreatLogged = true; addLog(s, `Ton équipe est à bout de forces : elle recule à l'étage ${D.farming ? floor : D.floor} pour se soigner.`, now); }
+      continue;
+    }
+    if (tFirst > secs) { D.mhp -= dps * secs; heal(sus.maxHp, -loss * secs); secs = 0; break; }
     secs -= tFirst;
+    heal(sus.maxHp, -loss * tFirst);
     const full = m.hp / dps;
     const rw = R.killRewards(floor, units);
     // how many MORE monsters can we chain before something changes?
     const perFloor = floor % R.DUNGEON.bossEvery === 0 ? 1 : R.DUNGEON.perFloor;
     let more = Math.floor(secs / full);
     if (!D.farming) more = Math.min(more, perFloor - D.kills - 1);
+    if (loss > 0) more = Math.min(more, Math.floor(D.thp / (loss * full)));
     s.chars.filter((c) => s.team.includes(c.id) && c.level < R.MAX_LEVEL).forEach((c) => {
       more = Math.min(more, Math.max(0, Math.ceil((R.xpToNext(c.level) - c.xp) / rw.xp) - 1));
     });
     more = Math.max(0, Math.min(more, 100000));
     const k = 1 + more;
     secs -= more * full;
+    heal(sus.maxHp, -loss * full * more);
     D.mhp = m.hp;
     s.gold += rw.gold * k;
     s.stats.kills += k;
@@ -127,6 +174,7 @@ function fight(s, secs, now, gains) {
       if (D.kills >= perFloor) {
         D.kills = 0;
         const cleared = D.floor;
+        if (cleared % R.DUNGEON.bossEvery === 0) secretRoll(s, now, R.GACHA.secretBoss, "gardien vaincu");
         if (cleared > D.best) {
           D.best = cleared;
           if (cleared % 10 === 0) { s.orbs += 10; addLog(s, `Gardien de l'étage ${cleared} vaincu ! +10 Orbes`, now); }
@@ -138,6 +186,7 @@ function fight(s, secs, now, gains) {
         D.recheck = true;
         D.blocked = null;
         D.mhp = null;
+        heal(sus.maxHp, sus.maxHp * R.DUNGEON.restOnFloor); // a short rest between floors
       }
     }
   }
@@ -159,6 +208,7 @@ function advance(s, now) {
     gains.forged = w;
     addLog(s, `Forge : ${R.weaponStats(w, j.type).name} (${R.QUALITIES[w.quality].name}) terminée !`, now);
     bumpDaily(s, "forge", 1, now);
+    secretRoll(s, now, R.GACHA.secretOther, "forge");
   }
   // mine
   if (secs > 0) {
@@ -174,6 +224,9 @@ function advance(s, now) {
     s.stats.ore += ore;
     const whole = Math.floor(s.stats.ore) - Math.floor(s.stats.ore - ore);
     if (whole > 0) bumpDaily(s, "ore", whole, now);
+    // every full hour of mining: a chance for the Secret unit of an event
+    s.mine.secretClock = (s.mine.secretClock || 0) + secs;
+    while (s.mine.secretClock >= 3600) { s.mine.secretClock -= 3600; if (secretRoll(s, now, R.GACHA.secretOther, "mine")) break; }
   }
   // dungeon
   fight(s, secs, now, gains);
@@ -206,13 +259,17 @@ function view(s, now) {
     forge: s.forge.job ? Object.assign({}, s.forge.job, { left: Math.max(0, s.forge.job.endsAt - now) }) : null,
     dungeon: { floor: D.floor, fighting: floor, kills: D.kills, perFloor: floor % 10 === 0 ? 1 : R.DUNGEON.perFloor,
       best: D.best, farming: D.farming, blocked: D.blocked, monster: { name: m.name, hp: m.hp, cur: Math.max(0, Math.round(D.mhp == null ? m.hp : D.mhp)), boss: !!m.boss },
-      dps: Math.round(dps * 10) / 10, tapDamage: Math.round(dps * R.DUNGEON.roundSeconds * R.DUNGEON.tapShare * 10) / 10 },
+      dps: Math.round(dps * 10) / 10, tapDamage: Math.round(dps * R.DUNGEON.roundSeconds * R.DUNGEON.tapShare * 10) / 10,
+      team: (() => { const sus = R.teamSustain(team, m); return { hp: Math.round(D.thp == null ? sus.maxHp : Math.min(D.thp, sus.maxHp)), max: sus.maxHp,
+        lossPerSec: Math.round(sus.lossPerSec * 100) / 100, hit: Math.round(sus.hit * 10) / 10, heal: Math.round(sus.heal * 10) / 10 }; })() },
     mine: Object.assign({}, s.mine, { rates: R.mineRates(s.mine, minerUnits(s)), cap: R.mineCap(s.mine),
       costs: { pick: R.mineUpgradeCost(s.mine, "pick"), carts: R.mineUpgradeCost(s.mine, "carts"), slots: R.mineUpgradeCost(s.mine, "slots"), depth: R.mineUpgradeCost(s.mine, "depth") } }),
-    pity: s.pity, fragments: s.fragments, daily: s.daily, stats: s.stats, log: s.log.slice(0, 12),
+    pity: s.pity, fragments: s.fragments,
+    events: activeEvents(now).map((ev) => { const e = rosterById(ev.unit); return { id: ev.id, name: ev.name, text: ev.text || "", end: ev.end, boost: ev.boost || 0,
+      unit: { id: e.id, name: e.name, cls: e.cls, rarity: R.rarityOf(e.rarity).id, art: e.art || null, owned: s.gacha.some((g) => g.rosterId === e.id) } }; }), daily: s.daily, stats: s.stats, log: s.log.slice(0, 12),
     createSlots: R.CREATE_UNLOCK.map((need, i) => ({ unlocked: D.best >= need, need, used: !!s.chars[i] })),
     now,
   };
 }
 
-module.exports = { emptySave, normalize, advance, fight, view, unitSources, teamUnits, rosterById, ROSTER, uid, rngOf, addLog, bumpDaily, refreshDaily, weaponOf, SAVE_VERSION };
+module.exports = { activeEvents, grantUnit, secretRoll, emptySave, normalize, advance, fight, view, unitSources, teamUnits, rosterById, ROSTER, uid, rngOf, addLog, bumpDaily, refreshDaily, weaponOf, SAVE_VERSION };

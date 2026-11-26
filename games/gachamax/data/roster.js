@@ -4,35 +4,49 @@
 // character. Change the name, the class, the rarity; add `art` (a file name in
 // games/gachamax/sprites/, e.g. "lyra.png") when the sprite exists.
 //   id      : never change it once players own the character (it is saved)
-//   cls     : a class id from lib/rules.js (base class, or a promoted class for 5★)
-//   rarity  : 3, 4 or 5
+//   cls     : a class id from lib/rules.js (base class, or a promoted class for the high tiers)
+//   rarity  : "commun", "rare", "epique", "legendaire", "mythique", "celeste" or "secret"
+//             (a "secret" unit is only obtainable during an event that announces it: data/events.js)
 //   bonus   : optional extra stats, e.g. { spd: 2 }
+// Every tier except "secret" must have at least one character.
 module.exports = [
-  // ----- 5★ (promoted classes) -----
-  { id: "g501", name: "À nommer ★5 (Bretteur)", cls: "bretteur", rarity: 5, art: null },
-  { id: "g502", name: "À nommer ★5 (Sage)", cls: "sage", rarity: 5, art: null },
-  { id: "g503", name: "À nommer ★5 (Paladin)", cls: "paladin", rarity: 5, art: null },
-  { id: "g504", name: "À nommer ★5 (Seigneur Wyverne)", cls: "seigneur_wyverne", rarity: 5, art: null },
-  // ----- 4★ -----
-  { id: "g401", name: "À nommer ★4 (Lancier)", cls: "lancier", rarity: 4, art: null },
-  { id: "g402", name: "À nommer ★4 (Hachier)", cls: "hachier", rarity: 4, art: null },
-  { id: "g403", name: "À nommer ★4 (Soigneur)", cls: "soigneur", rarity: 4, art: null },
-  { id: "g404", name: "À nommer ★4 (Chaman)", cls: "chaman", rarity: 4, art: null },
-  { id: "g405", name: "À nommer ★4 (Archer)", cls: "archer", rarity: 4, art: null },
-  { id: "g406", name: "À nommer ★4 (Voleur)", cls: "voleur", rarity: 4, art: null },
-  { id: "g407", name: "À nommer ★4 (Chevalier Pégase)", cls: "pegase", rarity: 4, art: null },
-  { id: "g408", name: "À nommer ★4 (Chevalier en armure)", cls: "armure", rarity: 4, art: null },
-  // ----- 3★ (one per class) -----
-  { id: "g301", name: "À nommer ★3 (Épéiste)", cls: "epeiste", rarity: 3, art: null },
-  { id: "g302", name: "À nommer ★3 (Lancier)", cls: "lancier", rarity: 3, art: null },
-  { id: "g303", name: "À nommer ★3 (Hachier)", cls: "hachier", rarity: 3, art: null },
-  { id: "g304", name: "À nommer ★3 (Mage)", cls: "mage", rarity: 3, art: null },
-  { id: "g305", name: "À nommer ★3 (Soigneur)", cls: "soigneur", rarity: 3, art: null },
-  { id: "g306", name: "À nommer ★3 (Chaman)", cls: "chaman", rarity: 3, art: null },
-  { id: "g307", name: "À nommer ★3 (Archer)", cls: "archer", rarity: 3, art: null },
-  { id: "g308", name: "À nommer ★3 (Voleur)", cls: "voleur", rarity: 3, art: null },
-  { id: "g309", name: "À nommer ★3 (Cavalier)", cls: "cavalier", rarity: 3, art: null },
-  { id: "g310", name: "À nommer ★3 (Chevalier Pégase)", cls: "pegase", rarity: 3, art: null },
-  { id: "g311", name: "À nommer ★3 (Chevalier Wyverne)", cls: "wyverne", rarity: 3, art: null },
-  { id: "g312", name: "À nommer ★3 (Chevalier en armure)", cls: "armure", rarity: 3, art: null },
+  // ----- Secret (events only) -----
+  { id: "g801", name: "À nommer — Secret (Séraphin)", cls: "seraphin", rarity: "secret", art: null },
+  // ----- Céleste -----
+  { id: "g701", name: "À nommer — Céleste (Héros)", cls: "heros", rarity: "celeste", art: null },
+  // ----- Mythique -----
+  { id: "g601", name: "À nommer — Mythique (Sorcier)", cls: "sorcier", rarity: "mythique", art: null },
+  { id: "g602", name: "À nommer — Mythique (Grand chevalier)", cls: "grand_chevalier", rarity: "mythique", art: null },
+  // ----- Légendaire (promoted classes) -----
+  { id: "g501", name: "À nommer — Légendaire (Bretteur)", cls: "bretteur", rarity: "legendaire", art: null },
+  { id: "g502", name: "À nommer — Légendaire (Sage)", cls: "sage", rarity: "legendaire", art: null },
+  { id: "g503", name: "À nommer — Légendaire (Paladin)", cls: "paladin", rarity: "legendaire", art: null },
+  { id: "g504", name: "À nommer — Légendaire (Seigneur Wyverne)", cls: "seigneur_wyverne", rarity: "legendaire", art: null },
+  // ----- Épique -----
+  { id: "g451", name: "À nommer — Épique (Épéiste)", cls: "epeiste", rarity: "epique", art: null, bonus: { spd: 2 } },
+  { id: "g452", name: "À nommer — Épique (Mage)", cls: "mage", rarity: "epique", art: null, bonus: { mag: 2 } },
+  { id: "g453", name: "À nommer — Épique (Soigneur)", cls: "soigneur", rarity: "epique", art: null, bonus: { res: 2 } },
+  { id: "g454", name: "À nommer — Épique (Chevalier Wyverne)", cls: "wyverne", rarity: "epique", art: null, bonus: { str: 2 } },
+  // ----- Rare -----
+  { id: "g401", name: "À nommer — Rare (Lancier)", cls: "lancier", rarity: "rare", art: null },
+  { id: "g402", name: "À nommer — Rare (Hachier)", cls: "hachier", rarity: "rare", art: null },
+  { id: "g403", name: "À nommer — Rare (Soigneur)", cls: "soigneur", rarity: "rare", art: null },
+  { id: "g404", name: "À nommer — Rare (Chaman)", cls: "chaman", rarity: "rare", art: null },
+  { id: "g405", name: "À nommer — Rare (Archer)", cls: "archer", rarity: "rare", art: null },
+  { id: "g406", name: "À nommer — Rare (Voleur)", cls: "voleur", rarity: "rare", art: null },
+  { id: "g407", name: "À nommer — Rare (Chevalier Pégase)", cls: "pegase", rarity: "rare", art: null },
+  { id: "g408", name: "À nommer — Rare (Chevalier en armure)", cls: "armure", rarity: "rare", art: null },
+  // ----- Commun (one per class) -----
+  { id: "g301", name: "À nommer — Commun (Épéiste)", cls: "epeiste", rarity: "commun", art: null },
+  { id: "g302", name: "À nommer — Commun (Lancier)", cls: "lancier", rarity: "commun", art: null },
+  { id: "g303", name: "À nommer — Commun (Hachier)", cls: "hachier", rarity: "commun", art: null },
+  { id: "g304", name: "À nommer — Commun (Mage)", cls: "mage", rarity: "commun", art: null },
+  { id: "g305", name: "À nommer — Commun (Soigneur)", cls: "soigneur", rarity: "commun", art: null },
+  { id: "g306", name: "À nommer — Commun (Chaman)", cls: "chaman", rarity: "commun", art: null },
+  { id: "g307", name: "À nommer — Commun (Archer)", cls: "archer", rarity: "commun", art: null },
+  { id: "g308", name: "À nommer — Commun (Voleur)", cls: "voleur", rarity: "commun", art: null },
+  { id: "g309", name: "À nommer — Commun (Cavalier)", cls: "cavalier", rarity: "commun", art: null },
+  { id: "g310", name: "À nommer — Commun (Chevalier Pégase)", cls: "pegase", rarity: "commun", art: null },
+  { id: "g311", name: "À nommer — Commun (Chevalier Wyverne)", cls: "wyverne", rarity: "commun", art: null },
+  { id: "g312", name: "À nommer — Commun (Chevalier en armure)", cls: "armure", rarity: "commun", art: null },
 ];

@@ -152,23 +152,27 @@ const ACTIONS = {
     const count = p.count === 10 ? 10 : 1;
     if (s.orbs < R.GACHA.cost * count) return "Pas assez d'Orbes.";
     const { r, done } = SV.rngOf(s);
+    const events = SV.activeEvents(now);
     const results = [];
     for (let i = 0; i < count; i++) {
       s.orbs -= R.GACHA.cost;
       const rarity = R.rollRarity(r, s.pity);
-      s.pity = rarity === 5 ? 0 : s.pity + 1;
-      const pool = SV.ROSTER.filter((e) => e.rarity === rarity);
-      const e = pool[Math.floor(r() * pool.length)];
-      const owned = s.gacha.find((g) => g.rosterId === e.id);
-      if (owned) {
-        s.fragments[e.id] = (s.fragments[e.id] || 0) + R.RARITY[rarity].frag;
-        results.push({ rosterId: e.id, name: e.name, cls: e.cls, rarity, dup: true, frag: R.RARITY[rarity].frag, art: e.art || null });
-      } else {
-        s.gacha.push({ id: SV.uid(s, "g"), rosterId: e.id, awaken: 0, weaponId: null });
-        results.push({ rosterId: e.id, name: e.name, cls: e.cls, rarity, dup: false, art: e.art || null });
-        if (rarity === 5) SV.addLog(s, `★5 ! ${e.name} te rejoint !`, now);
+      s.pity = R.isPityTier(rarity) ? 0 : s.pity + 1;
+      // an event unit of this tier? `boost` % chance that it's that one
+      const featured = events.map((ev) => Object.assign({ boost: ev.boost || 0 }, SV.rosterById(ev.unit)))
+        .filter((e) => R.rarityOf(e.rarity).id === rarity);
+      let e = null;
+      for (const f of featured) if (!e && r() * 100 < f.boost) e = SV.rosterById(f.id);
+      if (!e) {
+        const pool = SV.ROSTER.filter((x) => R.rarityOf(x.rarity).id === rarity);
+        e = pool[Math.floor(r() * pool.length)];
       }
+      const g = SV.grantUnit(s, e, now);
+      results.push({ rosterId: e.id, name: e.name, cls: e.cls, rarity, dup: g.dup, frag: g.frag || 0, art: e.art || null });
+      if (!g.dup && R.rarityOf(rarity).rank >= R.RARITY.legendaire.rank) SV.addLog(s, `${R.rarityOf(rarity).name} ! ${e.name} te rejoint !`, now);
       s.stats.pulls++;
+      const sec = SV.secretRoll(s, now, R.GACHA.secretPull, "invocation");
+      if (sec) results.push({ rosterId: sec.id, name: sec.name, cls: sec.cls, rarity: "secret", dup: sec.dup, art: sec.art || null, secret: true });
     }
     done();
     SV.bumpDaily(s, "pull", count, now);
