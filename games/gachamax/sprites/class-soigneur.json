@@ -1,0 +1,16 @@
+{
+  "comment": "Mage soigneuse v1 (style Sombre). Animated sheet for class-soigneur.png. Cells read left->right, one row per animation. Sprites face LEFT.",
+  "image": "class-soigneur-sheet.png",
+  "cell": { "w": 48, "h": 48 },
+  "anims": {
+    "idle":  { "row": 0, "durations": [250, 250, 250, 250], "loop": true },
+    "cast":  { "row": 1, "durations": [220, 120, 100, 280, 200, 260] },
+    "hurt":  { "row": 2, "durations": [140, 220] },
+    "death": { "row": 3, "durations": [160, 180, 240, 200, 1200], "hold": true }
+  },
+  "mini": {
+    "image": "class-soigneur-mini.png",
+    "cell": { "w": 24, "h": 24 },
+    "anims": { "idle": { "row": 0, "durations": [700, 500], "loop": true } }
+  }
+}

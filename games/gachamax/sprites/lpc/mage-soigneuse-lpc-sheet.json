@@ -1,0 +1,64 @@
+{
+ "image": "mage-soigneuse-lpc-sheet.png",
+ "cell": {
+  "w": 64,
+  "h": 64
+ },
+ "columns": 8,
+ "facing": "left",
+ "anims": {
+  "idle": {
+   "row": 0,
+   "frames": 1,
+   "durations": [
+    500
+   ],
+   "loop": true
+  },
+  "cast": {
+   "row": 1,
+   "frames": 7,
+   "durations": [
+    110,
+    110,
+    110,
+    160,
+    200,
+    200,
+    200
+   ],
+   "loop": false,
+   "then": "idle"
+  },
+  "walk": {
+   "row": 2,
+   "frames": 8,
+   "durations": [
+    100,
+    100,
+    100,
+    100,
+    100,
+    100,
+    100,
+    100
+   ],
+   "loop": true
+  },
+  "death": {
+   "row": 3,
+   "frames": 6,
+   "durations": [
+    140,
+    140,
+    140,
+    160,
+    200,
+    1200
+   ],
+   "loop": false,
+   "holdLast": true
+  }
+ },
+ "source": "Universal LPC Spritesheet Character Generator; voir CREDITS-LPC.txt"
+}

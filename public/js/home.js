@@ -18,9 +18,13 @@ async function loadGames() {
         `<span class="game-name">${game.name}</span>` +
         `<span class="game-tagline">${game.tagline}</span>`;
       // Clicking a game = become the host of a NEW room for that game.
+      // A "side" game (played alone on the phone, next to the others) opens its own page.
       card.addEventListener("click", () => {
-        window.location.href = `/host.html?game=${encodeURIComponent(game.id)}`;
+        window.location.href = game.kind === "side"
+          ? `/side.html?game=${encodeURIComponent(game.id)}`
+          : `/host.html?game=${encodeURIComponent(game.id)}`;
       });
+      if (game.kind === "side") card.classList.add("side-card");
       grid.appendChild(card);
     });
   } catch (err) {

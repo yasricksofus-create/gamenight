@@ -53,6 +53,14 @@ function renderPlayerList(players, opts) {
     label.className = "pl-name";
     label.textContent = p.name + (p.isBot ? " (bot)" : "") + (p.spectator ? " (regarde)" : "") + (p.connected === false ? " (déconnecté…)" : "");
     li.appendChild(label);
+    // Cosmetics won in games (profile): colored pseudo, title, avatar frame.
+    const cos = p.cosmetic || null;
+    const okColor = (c) => /^#[0-9a-fA-F]{3,8}$/.test(String(c || ""));
+    if (cos) {
+      if (cos.color && okColor(cos.color.value)) label.style.color = cos.color.value;
+      if (cos.frame && okColor(cos.frame.value)) { const im = li.querySelector(".px-av"); if (im) im.style.boxShadow = "0 0 0 3px " + cos.frame.value; }
+      if (cos.title) { const t = document.createElement("span"); t.className = "pl-title"; t.textContent = cos.title.label; li.appendChild(t); }
+    }
     if (p.ready) { const r = document.createElement("span"); r.className = "pl-ready"; r.textContent = "✓ prêt"; li.appendChild(r); }
     if (opts.host) {
       const tools = document.createElement("span");

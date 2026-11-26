@@ -1,0 +1,74 @@
+// common.js -- Gacha MAX — Arène: shared helpers (TV + phones): styles, unit art.
+// SPRITES: same placeholder system as the incremental part (class color + initials)
+// until the PNG exists in games/gachamax/sprites/ (see the README there).
+window.ARN = (function () {
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const COLORS = { epeiste: "#d8434e", lancier: "#3f7fd6", hachier: "#d7843a", mage: "#4fa8ff", soigneur: "#f2e48a", chaman: "#8d5ad6",
+    archer: "#4fbf6a", voleur: "#9aa3b4", cavalier: "#c9a35a", pegase: "#9fe3f0", wyverne: "#4f7a5a", armure: "#7d8796" };
+  const PROMO_FROM = { bretteur: "epeiste", heros: "epeiste", hallebardier: "lancier", sentinelle: "lancier", guerrier: "hachier", berserker: "hachier",
+    sage: "mage", mage_bataille: "mage", eveque: "soigneur", valkyrie: "soigneur", druide: "chaman", sorcier: "chaman", tireur: "archer",
+    arc_cavalier: "archer", assassin: "voleur", filou: "voleur", paladin: "cavalier", grand_chevalier: "cavalier", faucon: "pegase",
+    seraphin: "pegase", seigneur_wyverne: "wyverne", griffon: "wyverne", general: "armure", forteresse: "armure" };
+  const family = (cls) => PROMO_FROM[cls] || cls;
+  const missing = {};
+  // opts.flip: mirror the drawing (sprites face left; heroes on the left of the TV face right)
+  // opts.mini: use the small "out of combat" version of an animated sprite, if it has one
+  // After inserting the HTML, call GMSprite.upgrade(container) to animate sprites that have a .json sheet.
+  function art(u, size, boss, opts) {
+    opts = opts || {};
+    const color = boss ? "#5a1e2c" : (COLORS[family(u.cls)] || "#888");
+    const label = boss ? "BOSS" : (u.className || u.cls || "?").split(/[\s-]+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
+    const file = u.art ? u.art : (boss ? "" : "class-" + family(u.cls) + ".png");
+    const url = file ? "/games/gachamax/sprites/" + encodeURIComponent(file) : "";
+    const flip = opts.flip ? ' style="transform:scaleX(-1)"' : "";
+    const inner = url && !missing[url]
+      ? `<img src="${url}" alt="" data-gms="${esc(file)}" data-size="${size}"${opts.mini ? ' data-mini="1"' : ""}${opts.flip ? ' data-flip="1"' : ""}${flip} onload="this.parentNode&&this.parentNode.classList.add('gms-box')" onerror="ARN.miss('${url}',this,'${esc(label)}')">`
+      : esc(label);
+    return `<span class="arn-art" style="width:${size}px;height:${size}px;background:${color};font-size:${Math.round(size / 3.2)}px">${inner}</span>`;
+  }
+  // animated sprites (games/gachamax/lib/sprite.js, shared with the phone part)
+  const spriteReady = new Promise((ok) => {
+    if (window.GMSprite) return ok();
+    const s = document.createElement("script");
+    s.src = "/games/gachamax/lib/sprite.js"; s.onload = ok; s.onerror = ok;
+    document.head.appendChild(s);
+  });
+  const upgrade = (root) => spriteReady.then(() => window.GMSprite && GMSprite.upgrade(root));
+  const play = (box, name) => !!(window.GMSprite && GMSprite.play(box, name));
+  function miss(url, img, label) { missing[url] = true; if (img && img.parentNode) img.parentNode.textContent = label; }
+
+  if (!document.getElementById("arn-css")) {
+    const st = document.createElement("style");
+    st.id = "arn-css";
+    st.textContent = `
+.arn{--bg:#0d0b18;--panel:#1b1930;--panel2:#23203d;--line:#34306a;--fg:#eeeaff;--mut:#a39fcc;--acc:#6c78d6;--gold:#e0b04a;--red:#d8434e;--ok:#5fd36a;color:var(--fg);font-family:system-ui,sans-serif}
+.arn *{box-sizing:border-box}
+.arn-art{display:inline-flex;align-items:center;justify-content:center;border-radius:10px;font-weight:800;color:#0d0b18;overflow:hidden;flex:0 0 auto;image-rendering:pixelated}
+.arn-art img{width:100%;height:100%;object-fit:contain;image-rendering:pixelated}
+.arn-art.gms-box{background:radial-gradient(circle at 50% 60%,#2a2748,#14121f 75%)!important}
+.arn-card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.arn-card h2,.arn-card h3{margin:0 0 10px}
+.arn-mut{color:var(--mut)}
+.arn-btn{font:inherit;font-weight:700;padding:10px 16px;border-radius:12px;border:none;cursor:pointer;background:var(--acc);color:#fff}
+.arn-btn.alt{background:var(--panel2);border:1px solid var(--line);color:var(--fg)}
+.arn-btn.gold{background:var(--gold);color:#1a1030}
+.arn-btn.on{outline:3px solid var(--gold)}
+.arn-btn:disabled{opacity:.45;cursor:default}
+.arn-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.arn-bar{height:8px;border-radius:999px;background:#0f0d1e;overflow:hidden;border:1px solid var(--line)}
+.arn-bar>i{display:block;height:100%;background:linear-gradient(90deg,#5fd36a,#b4e05a);transition:width .25s}
+.arn-bar.boss>i{background:linear-gradient(90deg,#d8434e,#ffb43a)}
+.arn-unit{display:flex;gap:8px;align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:6px 8px;position:relative;transition:transform .15s, opacity .4s 1s, filter .4s 1s}
+.arn-unit.act{transform:scale(1.08);border-color:var(--gold);box-shadow:0 0 18px rgba(224,176,74,.5)}
+.arn-unit.hit{animation:arnShake .3s}
+.arn-unit.ko{opacity:.3;filter:grayscale(1)}
+@keyframes arnShake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.arn-pop{position:absolute;right:6px;top:-6px;font-weight:900;font-size:1.3rem;color:#fff;text-shadow:0 2px 0 #000;animation:arnPop .9s ease forwards;pointer-events:none}
+.arn-pop.crit{color:#ffd54a;font-size:1.7rem}.arn-pop.heal{color:#5fd36a}.arn-pop.miss{color:#a39fcc;font-size:1rem}
+@keyframes arnPop{from{transform:translateY(0);opacity:1}to{transform:translateY(-34px);opacity:0}}
+.arn-banner{position:fixed;left:50%;top:18%;transform:translateX(-50%);background:#2a1030;border:2px solid var(--gold);color:#fff;font-weight:800;font-size:1.6rem;padding:14px 26px;border-radius:14px;z-index:40;animation:arnBan 2.2s ease forwards;text-align:center;max-width:90vw}
+@keyframes arnBan{0%{opacity:0;transform:translate(-50%,10px)}10%,80%{opacity:1;transform:translate(-50%,0)}100%{opacity:0}}`;
+    document.head.appendChild(st);
+  }
+  return { esc, art, miss, family, upgrade, play };
+})();

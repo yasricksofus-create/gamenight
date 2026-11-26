@@ -8,6 +8,9 @@
 const socket = io({ transports: ["websocket", "polling"] });
 window.socket = socket;
 window.mySeatId = null;
+// Profile saved on this phone (if any): logged in silently, so the room shows
+// its cosmetics and games can read its progress.
+if (window.GNProfile) GNProfile.auto(socket);
 
 const params = new URLSearchParams(window.location.search);
 const code = params.get("room");

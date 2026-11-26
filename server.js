@@ -57,6 +57,10 @@ function playerUpdated(room, seatId) {
 }
 // The engine loads every game from its own folder under /games (see the loader).
 const { games, getGameById, gameModules } = require("./engine/games-loader");
+// Player profiles + saves (generic: pseudo + secret code, cosmetics, one save box per game).
+const db = require("./engine/db");
+const profiles = require("./engine/profiles");
+db.init();
 
 // ----- Player feedback -----
 // Feedback typed in-game is sent HERE. It always goes to the server logs and a
@@ -120,6 +124,7 @@ app.use("/games", express.static(path.join(__dirname, "games"), { setHeaders: ca
 
 // playable = the game has rules (a module); the others are "coming soon" cards.
 app.get("/api/games", (req, res) => res.json(games.map((g) => Object.assign({ playable: !!gameModules[g.id] }, g))));
+app.get("/api/profiles/status", (req, res) => res.json({ enabled: profiles.enabled() }));
 app.get("/api/games/:id", (req, res) => {
   const game = getGameById(req.params.id);
   if (!game) return res.status(404).json({ error: "Game not found" });
@@ -237,7 +242,7 @@ function generateRoomCode() {
 // The public player list (names + connection state) sent to the lobby views.
 function publicPlayers(room) {
   return room.players.map((p) => ({ id: p.seatId, name: p.name, connected: p.connected, avatar: p.avatar, isBot: !!p.isBot,
-    ready: !!p.ready, spectator: !!p.spectator }));
+    ready: !!p.ready, spectator: !!p.spectator, cosmetic: p.cosmetic || null, hasProfile: !!p.profileId }));
 }
 function broadcastPlayers(room) {
   io.to(room.code).emit("room:playersUpdate", { players: publicPlayers(room), hostAvatar: room.hostAvatar, inGame: !!room.gameState });
@@ -290,7 +295,73 @@ function makeApi(room) {
     // Shared engine services a game may use (none of them know any game rules).
     music,
     now: () => Date.now(),
+    // Profiles (generic): a game can read/write ITS save box of a seated player's
+    // profile and give cosmetics. Everything is null/false when profiles are off.
+    profiles: {
+      enabled: () => profiles.enabled(),
+      of: (seatId) => {
+        const p = room.players.find((x) => x.seatId === seatId);
+        return p && p.profileId ? { id: p.profileId, pseudo: p.profilePseudo } : null;
+      },
+      loadSave: (profileId, gameId) => profiles.loadSave(profileId, gameId),
+      updateSave: (profileId, gameId, fn) => profiles.updateSave(profileId, gameId, fn),
+      grantCosmetic: async (profileId, item) => {
+        const added = await profiles.grantCosmetic(profileId, item);
+        if (added) for (const s of io.sockets.sockets.values()) if (s.gnProfile && s.gnProfile.id === profileId) profiles.refresh(s);
+        return added;
+      },
+    },
   };
+}
+
+// A seat carries the profile of the phone that sits in it (pseudo + cosmetics
+// shown to everyone). Called on join / reconnect / login / logout / equip.
+function syncSeatProfile(socket) {
+  const room = rooms[socket.data && socket.data.code];
+  if (!room || socket.data.role !== "player") return;
+  const seat = room.players.find((p) => p.seatId === socket.data.seatId);
+  if (!seat) return;
+  const prof = socket.gnProfile;
+  const before = JSON.stringify([seat.profileId || null, seat.cosmetic || null]);
+  seat.profileId = prof ? prof.id : null;
+  seat.profilePseudo = prof ? prof.pseudo : null;
+  seat.cosmetic = prof ? profiles.publicCosmetics(socket.gnProfileFull) : null;
+  if (JSON.stringify([seat.profileId, seat.cosmetic]) === before) return; // nothing changed
+  broadcastPlayers(room);
+  if (room.gameState) playerUpdated(room, seat.seatId);
+}
+
+// ----- Side games ("jeux d'à-côté", meta.kind = "side") -----
+// They are not played in a room: each player plays alone on their phone, over
+// any running game (drawer) or on their own page. Progress belongs to the
+// PROFILE. The game module exports side = { open(api), handle(api, type, payload) }.
+const sideLocks = new Map(); // profileId -> promise (one action at a time per profile)
+function sideApi(socket, gameId) {
+  const prof = socket.gnProfile;
+  return {
+    profile: { id: prof.id, pseudo: prof.pseudo },
+    load: () => profiles.loadSave(prof.id, gameId),
+    save: (data) => profiles.storeSave(prof.id, gameId, data),
+    emit: (event, data) => socket.emit(event, data),
+    now: () => Date.now(),
+  };
+}
+function runSide(socket, gameId, fnName, ...args) {
+  const game = getGameById(gameId);
+  const module = gameModules[gameId];
+  if (!game || game.kind !== "side" || !module || !module.side || typeof module.side[fnName] !== "function") return;
+  if (!socket.gnProfile) return socket.emit("side:needProfile", { gameId });
+  const pid = socket.gnProfile.id;
+  const prev = sideLocks.get(pid) || Promise.resolve();
+  const next = prev.then(async () => {
+    try { await module.side[fnName](sideApi(socket, gameId), ...args); }
+    catch (e) {
+      console.error(`[side ${gameId}] ERREUR (${fnName}) :`, e && e.stack || e);
+      socket.emit("side:error", { message: "Petit souci (action ignorée)." });
+    }
+  });
+  sideLocks.set(pid, next);
+  next.then(() => { if (sideLocks.get(pid) === next) sideLocks.delete(pid); });
 }
 
 // The same seat (or host screen) opened in a SECOND tab / window: the new tab
@@ -314,10 +385,27 @@ function closeRoom(room, message) {
 }
 
 io.on("connection", (socket) => {
+  // ---------- Profiles (create / log in with the secret code / cosmetics) ----------
+  profiles.attach(socket, { ipOf, onChange: syncSeatProfile });
+
+  // ---------- Side games (drawer / own page) ----------
+  socket.on("side:open", ({ gameId } = {}) => runSide(socket, String(gameId || ""), "open"));
+  socket.on("side:action", ({ gameId, type, payload } = {}) => {
+    // anti-spam: 20 quick actions, then 12 per second
+    const now = Date.now();
+    const b = socket.sideBucket || { tokens: 20, t: now };
+    b.tokens = Math.min(20, b.tokens + ((now - b.t) / 1000) * 12); b.t = now;
+    socket.sideBucket = b;
+    if (b.tokens < 1) return;
+    b.tokens -= 1;
+    runSide(socket, String(gameId || ""), "handle", String(type || ""), payload);
+  });
+
   // ---------- HOST: create a room ----------
   socket.on("host:createRoom", ({ gameId, avatar } = {}) => {
     const game = getGameById(gameId);
     if (!game) return socket.emit("room:error", { message: "Ce jeu n'existe pas." });
+    if (game.kind === "side") return socket.emit("room:error", { message: "Ce jeu se joue sur le téléphone, à côté des autres jeux." });
     const refused = canCreateRoom(socket);
     if (refused) return socket.emit("room:error", { message: refused });
 
@@ -392,6 +480,7 @@ io.on("connection", (socket) => {
       code, game: getGameById(room.gameId), you: { id: seat.seatId, name, avatar: seat.avatar },
       seatId: seat.seatId, inGame: running && lateOk, spectator: seat.spectator, back: !!back,
     });
+    syncSeatProfile(socket);
     broadcastPlayers(room);
     // Late arrival: let the game module seat this new player (it decides how).
     if (lateOk) callGame(room, "onPlayerJoin", seat.seatId);
@@ -415,6 +504,7 @@ io.on("connection", (socket) => {
       you: { id: seatId, name: seat.name, avatar: seat.avatar }, seatId,
       inGame: !!room.gameState && !seat.spectator, spectator: !!seat.spectator, paused: !!room.paused,
     });
+    syncSeatProfile(socket);
     broadcastPlayers(room);
     if (room.gameState && !seat.spectator) callGame(room, "onReconnect", { seatId });
     console.log(`[room ${room.code}] "${seat.name}" reconnected`);
@@ -736,7 +826,8 @@ process.on("SIGTERM", () => {
   if (stopping) return;
   stopping = true;
   io.emit("server:restarting", { message: "Le site redémarre pour une mise à jour : la partie en cours va s'arrêter. Recharge la page dans 1 minute." });
-  setTimeout(() => process.exit(0), 1500);
+  // write the last unsaved progress before stopping (at most 5 s)
+  Promise.race([profiles.flush(), new Promise((r) => setTimeout(r, 5000))]).finally(() => setTimeout(() => process.exit(0), 300));
 });
 
 server.listen(PORT, () => console.log(`Game Night server running on http://localhost:${PORT}`));

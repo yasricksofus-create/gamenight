@@ -1,0 +1,212 @@
+// server.js -- Gacha MAX, the incremental part (side game, played on the phone).
+//
+// The engine calls side.open(api) when the phone opens the game and
+// side.handle(api, type, payload) for each action. api = { profile, load, save, emit, now }.
+// The server is the only judge: the phone sends wishes ("craft a sword"), the
+// server checks the costs, changes the save and sends back the new state.
+const R = require("./lib/rules");
+const SV = require("./lib/save");
+
+const GAME_ID = "gachamax";
+
+async function loadState(api) {
+  const now = api.now();
+  const s = SV.normalize(await api.load(), now);
+  const gains = SV.advance(s, now);
+  return { s, now, gains };
+}
+function send(api, s, now, extra) {
+  api.save(s);
+  api.emit("gm:state", Object.assign({ view: SV.view(s, now) }, extra || {}));
+}
+const err = (api, message) => api.emit("gm:error", { message });
+
+function pay(s, cost) {
+  if (!cost) return false;
+  if (s.gold < cost.gold) return false;
+  for (const [k, v] of Object.entries(cost.mats || {})) if ((s.mats[k] || 0) < v) return false;
+  s.gold -= cost.gold;
+  for (const [k, v] of Object.entries(cost.mats || {})) s.mats[k] -= v;
+  return true;
+}
+const cleanName = (n) => String(n || "").replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 16);
+
+const ACTIONS = {
+  // ----- characters -----
+  create(s, p, now) {
+    const slot = s.chars.length;
+    if (slot >= R.CREATE_UNLOCK.length) return "Tu as déjà 3 personnages.";
+    if (s.dungeon.best < R.CREATE_UNLOCK[slot]) return `Débloqué à l'étage ${R.CREATE_UNLOCK[slot]} du donjon.`;
+    const name = cleanName(p.name);
+    if (name.length < 2) return "Donne-lui un nom (2 à 16 lettres).";
+    if (!R.CLASSES[p.cls]) return "Classe inconnue.";
+    const ch = R.newCharacter(SV.uid(s, "c"), name, p.cls);
+    s.chars.push(ch);
+    if (s.team.length < R.TEAM_MAX) s.team.push(ch.id);
+    s.dungeon.recheck = true;
+    SV.addLog(s, `${name} (${R.CLASSES[p.cls].name}) rejoint ton équipe !`, now);
+  },
+  rename(s, p) {
+    const ch = s.chars.find((c) => c.id === p.id);
+    const name = cleanName(p.name);
+    if (!ch || name.length < 2) return "Nom invalide.";
+    ch.name = name;
+  },
+  promote(s, p, now) {
+    const ch = s.chars.find((c) => c.id === p.id);
+    if (!ch || !R.canPromote(ch)) return "Il faut le niveau 20.";
+    if (!R.promote(ch, p.to)) return "Promotion impossible.";
+    const w = SV.weaponOf(s, ch.weaponId);
+    if (w && R.forgeTypeOf(R.classInfo(ch.cls).weapon) !== w.type) ch.weaponId = null;
+    s.dungeon.recheck = true; s.dungeon.farming = false;
+    SV.addLog(s, `${ch.name} devient ${R.classInfo(ch.cls).name} !`, now);
+  },
+  // ----- team / mine posts -----
+  team(s, p) {
+    const ids = Array.isArray(p.ids) ? [...new Set(p.ids.map(String))].slice(0, R.TEAM_MAX) : [];
+    const owned = new Set(SV.unitSources(s).map((u) => u.id));
+    if (!ids.every((id) => owned.has(id))) return "Personnage inconnu.";
+    s.team = ids;
+    s.mine.miners = s.mine.miners.filter((id) => !ids.includes(id));
+    s.dungeon.recheck = true; s.dungeon.farming = false; s.dungeon.mhp = null;
+  },
+  mineAssign(s, p) {
+    const g = s.gacha.find((x) => x.id === p.id);
+    if (!g) return "Seuls les personnages du gacha peuvent miner.";
+    if (p.on) {
+      if (s.mine.miners.includes(g.id)) return;
+      if (s.mine.miners.length >= s.mine.slots) return "Plus d'emplacement de mineur : améliore la mine.";
+      s.mine.miners.push(g.id);
+      s.team = s.team.filter((id) => id !== g.id);
+    } else s.mine.miners = s.mine.miners.filter((id) => id !== g.id);
+  },
+  // ----- dungeon: tap = bonus hit (limited to 10 per second) -----
+  tap(s, p, now) {
+    const n = Math.max(0, Math.min(10, Math.floor(Number(p.n) || 0)));
+    const b = s.tap;
+    b.budget = Math.min(20, b.budget + ((now - b.t) / 1000) * 10); b.t = now;
+    const ok = Math.min(n, Math.floor(b.budget));
+    if (ok <= 0) return;
+    b.budget -= ok;
+    s.stats.taps += ok;
+    SV.bumpDaily(s, "taps", ok, now);
+    // each tap = a quarter of a round of fighting, for free
+    SV.fight(s, ok * R.DUNGEON.roundSeconds * R.DUNGEON.tapShare, now, null);
+  },
+  // ----- mine -----
+  mineUp(s, p, now) {
+    const what = p.what;
+    if (!["pick", "carts", "slots", "depth"].includes(what)) return "Amélioration inconnue.";
+    if (s.mine[what] >= R.MINE_MAX[what]) return "Déjà au maximum.";
+    if (!pay(s, R.mineUpgradeCost(s.mine, what))) return "Pas assez de ressources.";
+    s.mine[what]++;
+    const names = { pick: "Pioches", carts: "Chariots", slots: "Emplacements de mineurs", depth: "Profondeur" };
+    SV.addLog(s, `Mine : ${names[what]} niveau ${s.mine[what]}`, now);
+  },
+  // ----- forge -----
+  craft(s, p, now) {
+    if (s.forge.job) return "La forge est occupée.";
+    if (!R.FORGE_TYPES.includes(p.type)) return "Type d'arme inconnu.";
+    const tier = Math.floor(Number(p.tier));
+    if (!(tier >= 0 && tier < R.TIERS.length)) return "Métal inconnu.";
+    const cost = R.craftCost(tier);
+    if (!pay(s, cost)) return "Pas assez de ressources.";
+    const { r, done } = SV.rngOf(s);
+    s.forge.job = { type: p.type, tier, quality: R.rollQuality(r), endsAt: now + cost.seconds * 1000, total: cost.seconds * 1000 };
+    done();
+  },
+  upgrade(s, p, now) {
+    const w = s.weapons.find((x) => x.id === p.id);
+    if (!w) return "Arme inconnue.";
+    if (w.plus >= R.MAX_PLUS) return "Déjà +10.";
+    if (!pay(s, R.upgradeCost(w))) return "Pas assez de ressources.";
+    w.plus++;
+    s.dungeon.recheck = true;
+    SV.addLog(s, `${R.weaponStats(w, w.type).name} amélioré !`, now);
+  },
+  equip(s, p) {
+    const unit = SV.unitSources(s).find((u) => u.id === p.unitId);
+    if (!unit) return "Personnage inconnu.";
+    const rec = unit.kind === "created" ? s.chars.find((c) => c.id === unit.id) : s.gacha.find((g) => g.id === unit.id);
+    if (!p.weaponId) { rec.weaponId = null; s.dungeon.recheck = true; return; }
+    const w = s.weapons.find((x) => x.id === p.weaponId);
+    if (!w) return "Arme inconnue.";
+    if (R.forgeTypeOf(R.classInfo(unit.cls).weapon) !== w.type) return "Ce personnage ne sait pas manier cette arme.";
+    // one weapon = one owner
+    s.chars.forEach((c) => { if (c.weaponId === w.id) c.weaponId = null; });
+    s.gacha.forEach((g) => { if (g.weaponId === w.id) g.weaponId = null; });
+    rec.weaponId = w.id;
+    s.dungeon.recheck = true; s.dungeon.farming = false;
+  },
+  scrap(s, p) {
+    const w = s.weapons.find((x) => x.id === p.id);
+    if (!w) return "Arme inconnue.";
+    s.chars.forEach((c) => { if (c.weaponId === w.id) c.weaponId = null; });
+    s.gacha.forEach((g) => { if (g.weaponId === w.id) g.weaponId = null; });
+    s.weapons = s.weapons.filter((x) => x !== w);
+    const mat = R.TIERS[w.tier].mat;
+    s.mats[mat] = (s.mats[mat] || 0) + 5 + w.plus * 2; // recycled metal
+  },
+  // ----- gacha -----
+  pull(s, p, now, out) {
+    const count = p.count === 10 ? 10 : 1;
+    if (s.orbs < R.GACHA.cost * count) return "Pas assez d'Orbes.";
+    const { r, done } = SV.rngOf(s);
+    const results = [];
+    for (let i = 0; i < count; i++) {
+      s.orbs -= R.GACHA.cost;
+      const rarity = R.rollRarity(r, s.pity);
+      s.pity = rarity === 5 ? 0 : s.pity + 1;
+      const pool = SV.ROSTER.filter((e) => e.rarity === rarity);
+      const e = pool[Math.floor(r() * pool.length)];
+      const owned = s.gacha.find((g) => g.rosterId === e.id);
+      if (owned) {
+        s.fragments[e.id] = (s.fragments[e.id] || 0) + R.RARITY[rarity].frag;
+        results.push({ rosterId: e.id, name: e.name, cls: e.cls, rarity, dup: true, frag: R.RARITY[rarity].frag, art: e.art || null });
+      } else {
+        s.gacha.push({ id: SV.uid(s, "g"), rosterId: e.id, awaken: 0, weaponId: null });
+        results.push({ rosterId: e.id, name: e.name, cls: e.cls, rarity, dup: false, art: e.art || null });
+        if (rarity === 5) SV.addLog(s, `★5 ! ${e.name} te rejoint !`, now);
+      }
+      s.stats.pulls++;
+    }
+    done();
+    SV.bumpDaily(s, "pull", count, now);
+    out.pull = results;
+  },
+  awaken(s, p, now) {
+    const g = s.gacha.find((x) => x.id === p.id);
+    if (!g) return "Personnage inconnu.";
+    if (g.awaken >= R.AWAKEN_MAX) return "Éveil déjà au maximum.";
+    const cost = R.AWAKEN_COST[g.awaken];
+    if ((s.fragments[g.rosterId] || 0) < cost) return `Il faut ${cost} fragments.`;
+    s.fragments[g.rosterId] -= cost;
+    g.awaken++;
+    s.dungeon.recheck = true;
+    SV.addLog(s, `${SV.rosterById(g.rosterId).name} : éveil ${g.awaken} !`, now);
+  },
+};
+
+module.exports = {
+  // a side game has no room rules: only `side`
+  side: {
+    async open(api) {
+      const { s, now, gains } = await loadState(api);
+      // "Pendant ton absence…" summary if the phone was away more than 2 minutes
+      send(api, s, now, { offline: gains.secs > 120 ? gains : null, info: {
+        classes: Object.keys(R.CLASSES), roster: SV.ROSTER.map((e) => ({ id: e.id, name: e.name, cls: e.cls, rarity: e.rarity, art: e.art || null })) } });
+    },
+    async handle(api, type, payload) {
+      const { s, now } = await loadState(api);
+      if (type === "sync") return send(api, s, now);
+      const fn = ACTIONS[type];
+      if (!fn) return err(api, "Action inconnue.");
+      const out = {};
+      const problem = fn(s, payload || {}, now, out);
+      if (problem) { send(api, s, now); return err(api, problem); }
+      send(api, s, now, out);
+    },
+  },
+  GAME_ID,
+  ACTIONS,
+};

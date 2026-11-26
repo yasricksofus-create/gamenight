@@ -2,3 +2,6 @@
 node_modules/
 test-shots/
 .env
+
+# Local profile database (npm start without DATABASE_URL)
+/data/

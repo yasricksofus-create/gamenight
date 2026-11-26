@@ -1,0 +1,568 @@
+// rules.js -- Gacha MAX: ALL the shared rules (classes, stats, weapons, combat,
+// dungeon, mine, forge, gacha, daily challenges). Pure functions, no network.
+//
+// Used by:
+//   - games/gachamax/server.js        (the incremental part, on the phone)
+//   - games/gachamax-arene/server.js  (raids + PvP on the TV)
+//   - the browsers (same file loaded as /games/gachamax/lib/rules.js -> window.GMRules)
+// so the numbers shown on the phone are exactly the ones the server uses.
+//
+// The SERVER is the only one that changes a save; the browser only displays.
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === "object" && module.exports) module.exports = api;
+  else root.GMRules = api;
+})(typeof self !== "undefined" ? self : this, function () {
+  "use strict";
+
+  // ======================================================================
+  // 1. Random numbers we can SAVE (a save must replay the same way)
+  // ======================================================================
+  // mulberry32: tiny generator; its whole state is one number (easy to store).
+  function rng(state) {
+    let s = state >>> 0;
+    const next = () => {
+      s = (s + 0x6D2B79F5) >>> 0;
+      let t = s;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    next.state = () => s;
+    next.int = (a, b) => a + Math.floor(next() * (b - a + 1));
+    next.pick = (arr) => arr[Math.floor(next() * arr.length)];
+    return next;
+  }
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const round1 = (v) => Math.round(v * 10) / 10;
+
+  // ======================================================================
+  // 2. Stats, weapons, classes
+  // ======================================================================
+  const STATS = ["hp", "str", "mag", "skl", "spd", "lck", "def", "res"];
+  const STAT_NAMES = { hp: "PV", str: "Force", mag: "Magie", skl: "Technique", spd: "Vitesse", lck: "Chance", def: "Défense", res: "Résistance" };
+
+  // Weapon types. dmg: physical (vs Défense) or magical (vs Résistance).
+  // ranged: can hit the back row. heal: a staff heals instead of attacking.
+  const WEAPONS = {
+    sword:  { name: "Épée",   dmg: "phys", ranged: false, might: 5, hit: 90, crit: 0 },
+    lance:  { name: "Lance",  dmg: "phys", ranged: false, might: 6, hit: 80, crit: 0 },
+    axe:    { name: "Hache",  dmg: "phys", ranged: false, might: 8, hit: 70, crit: 0 },
+    bow:    { name: "Arc",    dmg: "phys", ranged: true,  might: 6, hit: 85, crit: 0 },
+    tome:   { name: "Tome",   dmg: "mag",  ranged: true,  might: 5, hit: 90, crit: 0 },
+    dark:   { name: "Grimoire", dmg: "mag", ranged: true, might: 6, hit: 80, crit: 0 },
+    staff:  { name: "Bâton",  dmg: "heal", ranged: true,  might: 10, hit: 100, crit: 0 },
+    dagger: { name: "Dague",  dmg: "phys", ranged: false, might: 4, hit: 95, crit: 5 },
+  };
+  // Weapon triangle: sword > axe > lance > sword (a dagger counts as a sword).
+  const BEATS = { sword: "axe", axe: "lance", lance: "sword" };
+  const triKind = (t) => (t === "dagger" ? "sword" : t);
+  function triangle(att, def) {
+    const a = triKind(att), d = triKind(def);
+    if (BEATS[a] === d) return 1;   // advantage
+    if (BEATS[d] === a) return -1;  // disadvantage
+    return 0;
+  }
+
+  const CLASS_COLORS = {
+    epeiste: "#d8434e", lancier: "#3f7fd6", hachier: "#d7843a", mage: "#4fa8ff", soigneur: "#f2e48a", chaman: "#8d5ad6",
+    archer: "#4fbf6a", voleur: "#9aa3b4", cavalier: "#c9a35a", pegase: "#9fe3f0", wyverne: "#4f7a5a", armure: "#7d8796",
+  };
+
+  // Base classes: stats at level 1, growth rates (% chance per level), weapon,
+  // tags (flying, armored, mounted, healer, debuff, loot, first, crit, antiAir).
+  const C = (name, weapon, base, growth, tags, promo, family, desc) => ({ name, weapon, base, growth, tags, promo, family, desc, tier: 1 });
+  const S = (hp, str, mag, skl, spd, lck, def, res) => ({ hp, str, mag, skl, spd, lck, def, res });
+  const CLASSES = {
+    epeiste:  C("Épéiste", "sword", S(18, 5, 1, 8, 9, 5, 4, 2), S(70, 40, 5, 55, 60, 45, 25, 20), ["crit"], ["bretteur", "heros"], "Triangle", "Rapide, gros taux de critique."),
+    lancier:  C("Lancier", "lance", S(20, 6, 0, 6, 6, 4, 6, 2), S(80, 45, 0, 45, 40, 35, 40, 20), [], ["hallebardier", "sentinelle"], "Triangle", "Équilibré."),
+    hachier:  C("Hachier", "axe", S(24, 8, 0, 4, 5, 3, 4, 0), S(95, 55, 0, 35, 35, 30, 30, 10), ["clumsy"], ["guerrier", "berserker"], "Triangle", "Beaucoup de PV et de force, peu précis."),
+    mage:     C("Mage", "tome", S(16, 0, 7, 5, 6, 4, 2, 6), S(50, 5, 60, 40, 45, 35, 15, 45), [], ["sage", "mage_bataille"], "Magie", "Dégâts magiques, efficace contre les armures."),
+    soigneur: C("Soigneur", "staff", S(16, 0, 6, 4, 5, 6, 1, 7), S(50, 0, 55, 35, 40, 50, 15, 50), ["healer"], ["eveque", "valkyrie"], "Magie", "Soigne l'équipe. Seul, il avance lentement au donjon."),
+    chaman:   C("Chaman", "dark", S(17, 0, 6, 5, 4, 3, 3, 5), S(55, 0, 55, 40, 35, 25, 20, 40), ["debuff"], ["druide", "sorcier"], "Magie", "Magie noire, affaiblit l'ennemi."),
+    archer:   C("Archer", "bow", S(18, 5, 0, 7, 6, 4, 3, 1), S(65, 45, 0, 55, 50, 40, 25, 15), ["antiAir"], ["tireur", "arc_cavalier"], "Distance", "Dégâts ×3 contre les volants."),
+    voleur:   C("Voleur", "dagger", S(16, 3, 0, 7, 11, 8, 2, 2), S(55, 30, 0, 50, 70, 60, 15, 20), ["loot"], ["assassin", "filou"], "Agilité", "Très rapide, bonus de butin."),
+    cavalier: C("Cavalier", "lance", S(20, 6, 0, 5, 6, 4, 6, 2), S(75, 45, 0, 40, 45, 35, 35, 20), ["mounted", "first"], ["paladin", "grand_chevalier"], "Montures", "Agit en premier."),
+    pegase:   C("Chevalier Pégase", "lance", S(16, 4, 2, 6, 8, 6, 3, 7), S(55, 35, 15, 45, 60, 50, 20, 50), ["flying"], ["faucon", "seraphin"], "Montures", "Volant, résiste à la magie, faible aux arcs."),
+    wyverne:  C("Chevalier Wyverne", "axe", S(22, 7, 0, 4, 4, 3, 8, 1), S(80, 50, 0, 35, 30, 25, 45, 10), ["flying"], ["seigneur_wyverne", "griffon"], "Montures", "Volant, fort et solide, faible aux arcs."),
+    armure:   C("Chevalier en armure", "lance", S(24, 7, 0, 4, 2, 2, 11, 1), S(85, 45, 0, 35, 20, 25, 55, 10), ["armored"], ["general", "forteresse"], "Montures", "Énorme défense, faible à la magie."),
+  };
+  // Promoted classes: bonus added at promotion, growth bonus, extra tags.
+  const P = (name, from, weapon, bonus, growthAdd, tags) => ({ name, from, weapon, bonus, growthAdd, tags, tier: 2 });
+  const PROMOTIONS = {
+    bretteur:         P("Bretteur", "epeiste", "sword", S(3, 1, 1, 3, 3, 1, 1, 2), S(0, 0, 0, 5, 10, 5, 0, 5), ["crit"]),
+    heros:            P("Héros", "epeiste", "sword", S(5, 3, 0, 2, 1, 1, 3, 1), S(10, 10, 0, 5, 0, 0, 5, 0), ["crit"]),
+    hallebardier:     P("Hallebardier", "lancier", "lance", S(4, 3, 0, 2, 2, 1, 2, 1), S(5, 10, 0, 5, 5, 0, 5, 0), []),
+    sentinelle:       P("Sentinelle", "lancier", "lance", S(5, 1, 0, 1, 1, 1, 4, 3), S(10, 0, 0, 0, 0, 5, 10, 5), []),
+    guerrier:         P("Guerrier", "hachier", "axe", S(5, 3, 0, 2, 2, 1, 2, 1), S(5, 10, 0, 10, 5, 0, 5, 0), ["clumsy"]),
+    berserker:        P("Berserker", "hachier", "axe", S(6, 4, 0, 1, 3, 0, 1, 0), S(10, 10, 0, 0, 10, 0, 0, 0), ["clumsy", "crit"]),
+    sage:             P("Sage", "mage", "tome", S(3, 0, 3, 2, 1, 2, 1, 3), S(5, 0, 10, 5, 0, 5, 0, 10), []),
+    mage_bataille:    P("Mage de bataille", "mage", "tome", S(5, 2, 2, 2, 3, 1, 2, 1), S(10, 10, 5, 5, 5, 0, 5, 0), []),
+    eveque:           P("Évêque", "soigneur", "staff", S(3, 0, 3, 2, 1, 2, 1, 4), S(5, 0, 10, 0, 0, 5, 0, 10), ["healer"]),
+    valkyrie:         P("Valkyrie", "soigneur", "staff", S(4, 0, 2, 2, 3, 2, 1, 3), S(5, 0, 5, 5, 10, 0, 0, 5), ["healer", "battleHealer", "mounted"]),
+    druide:           P("Druide", "chaman", "dark", S(3, 0, 3, 2, 1, 1, 2, 3), S(5, 0, 10, 5, 0, 0, 5, 5), ["debuff"]),
+    sorcier:          P("Sorcier", "chaman", "dark", S(4, 0, 4, 2, 1, 0, 2, 2), S(5, 0, 15, 5, 0, 0, 0, 5), ["debuff"]),
+    tireur:           P("Tireur d'élite", "archer", "bow", S(3, 2, 0, 4, 2, 1, 2, 1), S(5, 5, 0, 10, 5, 0, 5, 0), ["antiAir", "crit"]),
+    arc_cavalier:     P("Arc-cavalier", "archer", "bow", S(4, 2, 0, 2, 3, 1, 1, 2), S(5, 5, 0, 5, 10, 0, 0, 5), ["antiAir", "mounted"]),
+    assassin:         P("Assassin", "voleur", "dagger", S(3, 2, 0, 3, 3, 1, 1, 1), S(5, 5, 0, 5, 10, 0, 0, 0), ["loot", "crit"]),
+    filou:            P("Filou", "voleur", "dagger", S(4, 1, 1, 2, 2, 4, 1, 2), S(5, 0, 5, 5, 5, 15, 0, 5), ["loot"]),
+    paladin:          P("Paladin", "cavalier", "lance", S(4, 2, 1, 2, 2, 2, 2, 3), S(5, 5, 0, 5, 5, 5, 5, 10), ["mounted", "first"]),
+    grand_chevalier:  P("Grand chevalier", "cavalier", "lance", S(5, 3, 0, 1, 0, 1, 4, 1), S(10, 10, 0, 0, 0, 0, 10, 0), ["mounted", "first", "armored"]),
+    faucon:           P("Chevalier Faucon", "pegase", "lance", S(4, 2, 1, 2, 2, 2, 2, 3), S(5, 5, 5, 5, 5, 0, 5, 5), ["flying"]),
+    seraphin:         P("Séraphin", "pegase", "staff", S(3, 0, 4, 2, 2, 3, 1, 4), S(5, 0, 15, 0, 5, 5, 0, 10), ["flying", "healer", "battleHealer"]),
+    seigneur_wyverne: P("Seigneur Wyverne", "wyverne", "axe", S(5, 3, 0, 2, 1, 1, 3, 1), S(10, 10, 0, 5, 0, 0, 5, 0), ["flying"]),
+    griffon:          P("Chevalier Griffon", "wyverne", "axe", S(3, 2, 0, 3, 4, 2, 1, 2), S(0, 5, 0, 10, 10, 5, 0, 5), ["flying"]),
+    general:          P("Général", "armure", "lance", S(6, 3, 0, 2, 1, 1, 4, 3), S(10, 5, 0, 5, 0, 0, 10, 5), ["armored"]),
+    forteresse:       P("Forteresse", "armure", "lance", S(8, 2, 0, 1, 0, 1, 6, 2), S(15, 0, 0, 0, 0, 0, 15, 5), ["armored"]),
+  };
+  const CAPS = { 1: { hp: 60, other: 26 }, 2: { hp: 80, other: 40 } };
+  const MAX_LEVEL = 20;
+
+  function classInfo(id) {
+    if (CLASSES[id]) return Object.assign({ id }, CLASSES[id]);
+    const p = PROMOTIONS[id];
+    if (!p) return null;
+    const base = CLASSES[p.from];
+    const growth = {};
+    STATS.forEach((s) => { growth[s] = base.growth[s] + (p.growthAdd[s] || 0); });
+    return { id, name: p.name, weapon: p.weapon, tags: p.tags, growth, tier: 2, from: p.from, family: base.family, desc: base.desc, bonus: p.bonus };
+  }
+  const familyOf = (id) => (CLASSES[id] ? id : PROMOTIONS[id] ? PROMOTIONS[id].from : id);
+  const classColor = (id) => CLASS_COLORS[familyOf(id)] || "#888";
+
+  // ======================================================================
+  // 3. Created characters (they level up) and gacha characters (fixed stats)
+  // ======================================================================
+  function xpToNext(level) { return Math.round(25 * Math.pow(level, 1.8)); }
+
+  function newCharacter(id, name, cls) {
+    const c = CLASSES[cls];
+    if (!c) return null;
+    return { id, name, cls, level: 1, xp: 0, stats: Object.assign({}, c.base), weaponId: null, kind: "created" };
+  }
+  // Each stat goes up with its growth chance. At least one stat always goes up.
+  function levelUp(ch, r) {
+    const info = classInfo(ch.cls);
+    const cap = CAPS[info.tier];
+    const gained = {};
+    STATS.forEach((s) => {
+      const max = s === "hp" ? cap.hp : cap.other;
+      if (ch.stats[s] < max && r() * 100 < info.growth[s]) { ch.stats[s]++; gained[s] = 1; }
+    });
+    if (!Object.keys(gained).length) {
+      const open = STATS.filter((s) => ch.stats[s] < (s === "hp" ? cap.hp : cap.other));
+      if (open.length) { const s = open[Math.floor(r() * open.length)]; ch.stats[s]++; gained[s] = 1; }
+    }
+    ch.level++;
+    return gained;
+  }
+  // Give XP; returns the list of level-ups (for the phone's animation).
+  function giveXp(ch, amount, r) {
+    if (ch.kind !== "created") return [];
+    const ups = [];
+    ch.xp += amount;
+    while (ch.level < MAX_LEVEL && ch.xp >= xpToNext(ch.level)) {
+      ch.xp -= xpToNext(ch.level);
+      ups.push({ level: ch.level + 1, gained: levelUp(ch, r) });
+    }
+    if (ch.level >= MAX_LEVEL) ch.xp = 0;
+    return ups;
+  }
+  function canPromote(ch) { return ch.kind === "created" && ch.level >= MAX_LEVEL && !!CLASSES[ch.cls]; }
+  function promote(ch, to) {
+    if (!canPromote(ch) || !CLASSES[ch.cls].promo.includes(to)) return false;
+    const p = PROMOTIONS[to];
+    STATS.forEach((s) => { ch.stats[s] += p.bonus[s] || 0; });
+    ch.cls = to; ch.level = 1; ch.xp = 0;
+    return true;
+  }
+
+  // Gacha characters: rarity -> "virtual level" and a flat bonus; stats are fixed.
+  const RARITY = { 3: { level: 10, bonus: 0, frag: 1 }, 4: { level: 15, bonus: 1, frag: 3 }, 5: { level: 20, bonus: 2, frag: 10 } };
+  const AWAKEN_COST = [5, 10, 20, 35, 50];   // fragments for awakening 1..5
+  const AWAKEN_MAX = 5;
+  // average stats of a class at a level (growth applied as an average)
+  function averageStats(cls, level) {
+    const info = classInfo(cls);
+    const baseCls = CLASSES[info.tier === 1 ? cls : info.from];
+    const out = {};
+    STATS.forEach((s) => {
+      let v = baseCls.base[s] + (baseCls.growth[s] / 100) * (Math.min(level, MAX_LEVEL) - 1);
+      if (info.tier === 2) v += (info.bonus[s] || 0) + (info.growth[s] / 100) * 4; // a few promoted levels
+      out[s] = Math.round(v);
+    });
+    return out;
+  }
+  function gachaStats(entry, awaken) {
+    const r = RARITY[entry.rarity];
+    const st = averageStats(entry.cls, r.level);
+    const mult = 1 + 0.05 * (awaken || 0);
+    STATS.forEach((s) => { st[s] = Math.round((st[s] + r.bonus + ((entry.bonus || {})[s] || 0)) * mult); });
+    return st;
+  }
+
+  // ======================================================================
+  // 4. Weapons (forge)
+  // ======================================================================
+  const TIERS = [
+    { id: "bronze", name: "Bronze", mat: "cuivre" },
+    { id: "fer", name: "Fer", mat: "fer" },
+    { id: "argent", name: "Argent", mat: "argent" },
+    { id: "mithril", name: "Mithril", mat: "mithril" },
+    { id: "cristal", name: "Cristal", mat: "cristal" },
+  ];
+  const QUALITIES = [
+    { id: "commune", name: "Commune", rate: 60, mult: 1.0, crit: 0, color: "#b8b8c8" },
+    { id: "peu", name: "Peu commune", rate: 25, mult: 1.15, crit: 0, color: "#5fd36a" },
+    { id: "rare", name: "Rare", rate: 10, mult: 1.3, crit: 5, color: "#4fa8ff" },
+    { id: "epique", name: "Épique", rate: 4, mult: 1.5, crit: 10, color: "#b067ff" },
+    { id: "legendaire", name: "Légendaire", rate: 1, mult: 1.8, crit: 15, color: "#ffb43a" },
+  ];
+  const MAX_PLUS = 10;
+  // The 6 types the forge makes (the dagger of the Thief and the grimoire of the
+  // Shaman share the sword / tome recipes: same type families).
+  const FORGE_TYPES = ["sword", "lance", "axe", "bow", "tome", "staff"];
+  const forgeTypeOf = (weaponType) => (weaponType === "dagger" ? "sword" : weaponType === "dark" ? "tome" : weaponType);
+
+  function weaponStats(w, weaponType) {
+    // w: a forged weapon {type, tier, quality, plus} or null (basic weapon)
+    const t = WEAPONS[weaponType];
+    if (!w) return { might: t.might - 1, hit: t.hit, crit: t.crit, name: t.name + " de base" };
+    const q = QUALITIES[w.quality];
+    return {
+      might: Math.round((t.might + w.tier * 3) * q.mult) + w.plus,
+      hit: t.hit + w.tier * 2,
+      crit: t.crit + q.crit + (w.tier >= 3 ? 5 : 0),
+      name: TIERS[w.tier].name + " " + t.name.toLowerCase() + (w.plus ? " +" + w.plus : ""),
+    };
+  }
+  function craftCost(tier) {
+    const mats = {};
+    mats[TIERS[tier].mat] = 15 + tier * 5;
+    if (tier > 0) mats[TIERS[tier - 1].mat] = 10 + tier * 5;
+    return { gold: 30 * (tier + 1) * (tier + 1), mats, seconds: 20 * (tier + 1) * (tier + 1) };
+  }
+  function upgradeCost(w) {
+    const mats = {}; mats[TIERS[w.tier].mat] = 3 * (w.plus + 1);
+    return { gold: 25 * (w.plus + 1) * (w.plus + 1) * (w.tier + 1), mats };
+  }
+  function rollQuality(r) {
+    let x = r() * 100;
+    for (let i = 0; i < QUALITIES.length; i++) { x -= QUALITIES[i].rate; if (x < 0) return i; }
+    return 0;
+  }
+
+  // ======================================================================
+  // 5. Combat units + the battle simulator (shared by dungeon estimates and arena)
+  // ======================================================================
+  // Build a fighting unit from a character (created or gacha) + its weapon.
+  function makeUnit(src, opts) {
+    opts = opts || {};
+    const info = classInfo(src.cls);
+    const wType = info.weapon;
+    const ws = weaponStats(src.weapon || null, wType);
+    const stats = Object.assign({}, src.stats);
+    return {
+      uid: src.uid || src.id, owner: src.owner || null, name: src.name, cls: src.cls, className: info.name,
+      tags: info.tags.slice(), weaponType: wType, weapon: ws,
+      stats, maxHp: stats.hp, hp: stats.hp, row: src.row === "back" ? "back" : "front",
+      tactic: src.tactic || "attaque", side: src.side || 0, debuff: { def: 0, res: 0 }, alive: true,
+      boss: src.boss || null, art: src.art || null,
+    };
+  }
+
+  // Expected / rolled numbers of one attack.
+  function attackPreview(a, d, battleBonus) {
+    const w = WEAPONS[a.weaponType];
+    const tri = triangle(a.weaponType, d.weaponType);
+    let might = a.weapon.might;
+    if (a.weaponType === "bow" && d.tags.includes("flying")) might *= 3;          // arcs x3 contre les volants
+    if (w.dmg === "mag" && d.tags.includes("armored")) might *= 2;                // magie efficace contre les armures
+    if (d.boss && d.boss.weak && d.boss.weak.includes(a.weaponType)) might = Math.round(might * 1.5);
+    const atk = (w.dmg === "mag" ? a.stats.mag : a.stats.str) + might + tri;
+    const guard = d.guarding ? 1.3 : 1;
+    const defv = w.dmg === "mag" ? Math.max(0, d.stats.res - d.debuff.res) * guard : Math.max(0, d.stats.def - d.debuff.def) * guard;
+    let dmg = Math.max(1, Math.round(atk - defv));
+    if (battleBonus) dmg = Math.round(dmg * (1 + battleBonus));
+    let hit = a.weapon.hit + a.stats.skl * 2 + Math.floor(a.stats.lck / 2) + tri * 15 - (a.tags.includes("clumsy") ? 10 : 0) - (a.guarding ? 15 : 0);
+    hit -= d.stats.spd * 2 + d.stats.lck;
+    hit = clamp(Math.round(hit), 5, 100);
+    let crit = a.weapon.crit + Math.floor(a.stats.skl / 2) + (a.tags.includes("crit") ? 15 : 0) - d.stats.lck;
+    crit = clamp(Math.round(crit), 0, 100);
+    const doubles = a.stats.spd >= d.stats.spd + 4;
+    return { dmg, hit, crit, doubles };
+  }
+  function expectedDamage(a, d) {
+    const p = attackPreview(a, d, 0);
+    return (p.hit / 100) * p.dmg * (1 + 2 * (p.crit / 100)) * (p.doubles ? 2 : 1);
+  }
+  const isHealer = (u) => WEAPONS[u.weaponType].dmg === "heal";
+
+  // ---------- step-by-step battle (the TV shows one action at a time) ----------
+  // sides: [unitsOfSide0, unitsOfSide1]. opts: { seed, maxRounds, timeoutWinner }
+  function createBattle(sides, opts) {
+    opts = opts || {};
+    const units = [];
+    sides.forEach((list, side) => list.forEach((u) => { u.side = side; units.push(u); }));
+    return { units, round: 0, queue: [], rng: (opts.seed >>> 0) || 1, maxRounds: opts.maxRounds || 40,
+      timeoutWinner: opts.timeoutWinner == null ? null : opts.timeoutWinner, over: false, winner: null, bonus: [0, 0] };
+  }
+  const aliveOf = (b, side) => b.units.filter((u) => u.alive && u.side === side);
+  function startRound(b, r) {
+    b.round++;
+    const order = b.units.filter((u) => u.alive).map((u) => ({ u, k: (u.tags.includes("first") ? 1000 : 0) + u.stats.spd + r() }));
+    order.sort((x, y) => y.k - x.k);
+    b.queue = order.map((x) => x.u.uid);
+    // a boss in phase 2+ acts twice per round
+    b.units.filter((u) => u.alive && u.boss && u.boss.phase >= 2).forEach((u) => b.queue.push(u.uid));
+    b.units.forEach((u) => { u.guarding = false; });
+  }
+  function chooseTarget(b, a, r) {
+    const foes = aliveOf(b, 1 - a.side);
+    if (!foes.length) return null;
+    const front = foes.filter((u) => u.row === "front");
+    const reach = WEAPONS[a.weaponType].ranged || !front.length ? foes : front;
+    if (a.tactic === "faiblesse") return reach.slice().sort((x, y) => expectedDamage(a, y) - expectedDamage(a, x))[0];
+    if (a.boss) return r.pick(reach);
+    return reach.slice().sort((x, y) => x.hp - y.hp)[0]; // focus the weakest
+  }
+  function strike(b, a, d, r, ev, mult) {
+    const pv = attackPreview(a, d, a.side === 0 ? b.bonus[0] : b.bonus[1]);
+    const swings = pv.doubles ? 2 : 1;
+    for (let i = 0; i < swings && d.alive; i++) {
+      const hit = r() * 100 < pv.hit;
+      const crit = hit && r() * 100 < pv.crit;
+      let dmg = hit ? pv.dmg * (crit ? 3 : 1) : 0;
+      if (mult) dmg = Math.max(hit ? 1 : 0, Math.round(dmg * mult));
+      d.hp = Math.max(0, d.hp - dmg);
+      ev.push({ t: "attack", a: a.uid, d: d.uid, hit, crit, dmg, hp: d.hp, second: i > 0 });
+      if (hit && a.tags.includes("debuff") && !d.boss) { d.debuff.def = Math.min(6, d.debuff.def + 2); d.debuff.res = Math.min(6, d.debuff.res + 2); ev.push({ t: "debuff", d: d.uid }); }
+      if (hit && a.tags.includes("debuff") && d.boss) { d.debuff.def = Math.min(4, d.debuff.def + 1); d.debuff.res = Math.min(4, d.debuff.res + 1); ev.push({ t: "debuff", d: d.uid }); }
+      if (d.hp <= 0) { d.alive = false; ev.push({ t: "ko", u: d.uid }); }
+    }
+  }
+  function bossPhase(b, u, ev) {
+    if (!u.boss) return;
+    const ratio = u.hp / u.maxHp;
+    const phase = ratio > 0.66 ? 1 : ratio > 0.33 ? 2 : 3;
+    if (phase > u.boss.phase) { u.boss.phase = phase; ev.push({ t: "phase", u: u.uid, phase, text: (u.boss.phaseText || [])[phase - 1] || "" }); }
+  }
+  // One action of the next unit in the queue. Returns the events of that action.
+  function step(b) {
+    const r = rng(b.rng);
+    const ev = [];
+    if (b.over) return ev;
+    while (!b.queue.length) {
+      if (b.round >= b.maxRounds) { finish(b, ev, true); b.rng = r.state(); return ev; }
+      startRound(b, r);
+      ev.push({ t: "round", n: b.round });
+    }
+    const nextId = b.queue.shift();
+    const a = b.units.find((u) => u.uid === nextId);
+    if (!a || !a.alive) { b.rng = r.state(); return ev; }
+    const allies = aliveOf(b, a.side);
+    if (a.tactic === "defense") a.guarding = true;
+    // healers: heal the most hurt ally (tactic "soin" heals sooner)
+    if (isHealer(a)) {
+      const limit = a.tactic === "soin" ? 0.9 : 0.7;
+      const hurt = allies.filter((u) => u.hp < u.maxHp * limit).sort((x, y) => x.hp / x.maxHp - y.hp / y.maxHp)[0];
+      if (hurt) {
+        const amount = Math.min(hurt.maxHp - hurt.hp, a.stats.mag + a.weapon.might);
+        hurt.hp += amount;
+        ev.push({ t: "heal", a: a.uid, d: hurt.uid, amount, hp: hurt.hp });
+        b.rng = r.state(); return ev;
+      }
+      if (!a.tags.includes("battleHealer")) { ev.push({ t: "wait", a: a.uid }); b.rng = r.state(); return ev; }
+      // battle healers (Valkyrie, Séraphin) hit with light magic when nobody is hurt
+      const t = chooseTarget(b, Object.assign({}, a, { weaponType: "tome" }), r);
+      if (t) strike(b, Object.assign({}, a, { weaponType: "tome", weapon: { might: Math.round(a.weapon.might / 2), hit: 90, crit: 0 } }), t, r, ev);
+    } else if (a.boss && a.boss.phase >= 3 && r() < 0.5) {
+      // phase 3: sweeping attack on the whole front row (everyone if no front row)
+      const foes = aliveOf(b, 1 - a.side);
+      const front = foes.filter((u) => u.row === "front");
+      ev.push({ t: "special", a: a.uid, text: a.boss.special || "Attaque de zone !" });
+      (front.length ? front : foes).forEach((d) => strike(b, a, d, r, ev, 0.6));
+    } else {
+      const t = chooseTarget(b, a, r);
+      if (t) strike(b, a, t, r, ev);
+    }
+    b.units.filter((u) => u.boss && u.alive).forEach((u) => bossPhase(b, u, ev));
+    if (!aliveOf(b, 0).length || !aliveOf(b, 1).length) finish(b, ev, false);
+    b.rng = r.state();
+    return ev;
+  }
+  function finish(b, ev, timeout) {
+    b.over = true;
+    const a0 = aliveOf(b, 0), a1 = aliveOf(b, 1);
+    if (!a0.length && a1.length) b.winner = 1;
+    else if (!a1.length && a0.length) b.winner = 0;
+    else if (timeout && b.timeoutWinner != null) b.winner = b.timeoutWinner;
+    else {
+      const pct = (side) => { const all = b.units.filter((u) => u.side === side); return all.reduce((s, u) => s + u.hp / u.maxHp, 0) / Math.max(1, all.length); };
+      b.winner = pct(0) >= pct(1) ? 0 : 1;
+    }
+    ev.push({ t: "end", winner: b.winner, timeout: !!timeout });
+  }
+  // Run a whole battle at once (tests, quick results).
+  function runBattle(b, maxSteps) {
+    const all = [];
+    for (let i = 0; i < (maxSteps || 5000) && !b.over; i++) all.push(...step(b));
+    return all;
+  }
+
+  // ======================================================================
+  // 6. Dungeon (incremental): monsters, rewards, mini-bosses
+  // ======================================================================
+  const DUNGEON = { perFloor: 5, roundSeconds: 1.2, bossEvery: 10, bossMaxRounds: 30, tapShare: 0.25 };
+  const MONSTER_NAMES = ["Gobelin", "Slime", "Squelette", "Loup sombre", "Chauve-souris", "Golem de boue", "Spectre", "Orc", "Basilic", "Liche"];
+  function monster(floor) {
+    const n = Math.max(1, floor);
+    const boss = n % DUNGEON.bossEvery === 0;
+    const stats = {
+      hp: Math.round(20 * Math.pow(1.15, n) * (boss ? 5 : 1)),
+      str: Math.round(3 + n * 0.85 * (boss ? 1.3 : 1)), mag: 0, skl: Math.round(2 + n * 0.4),
+      spd: Math.round(2 + n * 0.45), lck: Math.round(n * 0.2),
+      def: Math.round(1 + n * 0.55 * (boss ? 1.2 : 1)), res: Math.round(0.5 + n * 0.4),
+    };
+    const name = (boss ? "Gardien : " : "") + MONSTER_NAMES[(n - 1) % MONSTER_NAMES.length];
+    return { uid: "m" + n, name, cls: "monster", tags: [], weaponType: "axe", weapon: { might: 0, hit: 75, crit: 0 },
+      stats, maxHp: stats.hp, hp: stats.hp, row: "front", side: 1, debuff: { def: 0, res: 0 }, alive: true, boss: boss ? { phase: 1 } : null, floor: n };
+  }
+  function killRewards(floor, team) {
+    const n = Math.max(1, floor);
+    const loot = team.some((u) => u.tags.includes("loot")) ? 1.2 : 1;
+    const boss = n % DUNGEON.bossEvery === 0 ? 5 : 1;
+    return { xp: Math.round((4 + n * 1.2) * boss), gold: Math.round((2 + n) * loot * boss) };
+  }
+  // Damage per second of a team against a monster (expected value).
+  function teamDps(team, m) {
+    let perRound = 0;
+    team.forEach((u) => {
+      // healers hit with light magic in the dungeon (weakly), so a team of only a
+      // healer can still climb; battle healers (Valkyrie, Séraphin) hit harder.
+      if (isHealer(u)) perRound += expectedDamage(Object.assign({}, u, { weaponType: "tome", weapon: { might: Math.round(u.weapon.might / 2), hit: 90, crit: 0 } }), m) * (u.tags.includes("battleHealer") ? 0.5 : 0.3);
+      else perRound += expectedDamage(u, m);
+    });
+    return perRound / DUNGEON.roundSeconds;
+  }
+  // Can the team beat the mini-boss? It must fall in less than 30 rounds AND the
+  // team must survive that long (healers help).
+  function bossCheck(team, m) {
+    const dps = teamDps(team, m);
+    if (dps <= 0) return { ok: false, rounds: Infinity, reason: "Ton équipe ne fait aucun dégât." };
+    const rounds = m.hp / (dps * DUNGEON.roundSeconds);
+    let incoming = 0;
+    team.forEach((u) => { incoming += expectedDamage(m, u) / team.length; });
+    const heal = team.filter(isHealer).reduce((s, u) => s + u.stats.mag + u.weapon.might, 0);
+    const teamHp = team.reduce((s, u) => s + u.maxHp, 0);
+    const survive = incoming * 1.5 - heal <= 0 ? Infinity : teamHp / (incoming * 1.5 - heal);
+    if (rounds > DUNGEON.bossMaxRounds) return { ok: false, rounds, reason: "Pas assez de dégâts : il faut le battre en moins de 30 tours." };
+    if (survive < rounds) return { ok: false, rounds, reason: "Ton équipe tombe avant lui : plus de défense ou un soigneur." };
+    return { ok: true, rounds };
+  }
+
+  // ======================================================================
+  // 7. Mine
+  // ======================================================================
+  const MATERIALS = [
+    { id: "cuivre", name: "Cuivre", depth: 1, weight: 1, color: "#d7843a" },
+    { id: "fer", name: "Fer", depth: 3, weight: 0.45, color: "#9aa3b4" },
+    { id: "argent", name: "Argent", depth: 6, weight: 0.22, color: "#e6eef5" },
+    { id: "mithril", name: "Mithril", depth: 10, weight: 0.1, color: "#6fd3ff" },
+    { id: "cristal", name: "Cristal", depth: 15, weight: 0.04, color: "#d58bff" },
+  ];
+  const MINE_MAX = { depth: 20, pick: 30, carts: 20, slots: 6 };
+  function mineRates(mine, miners) {
+    // miners: units assigned to the mine (gacha characters)
+    const unlocked = MATERIALS.filter((m) => mine.depth >= m.depth);
+    const wsum = unlocked.reduce((s, m) => s + m.weight, 0);
+    let total = 0.25 * (1 + 0.25 * (mine.pick - 1));
+    total *= 1 + 0.5 * miners.length + 0.15 * miners.filter((u) => u.tags.includes("loot")).length;
+    const out = {};
+    unlocked.forEach((m) => { out[m.id] = total * m.weight / wsum; });
+    return out; // per second
+  }
+  const mineCap = (mine) => Math.round(150 * Math.pow(mine.carts, 1.5));
+  function mineUpgradeCost(mine, what) {
+    if (what === "pick") return { gold: Math.round(40 * Math.pow(1.55, mine.pick - 1)), mats: {} };
+    if (what === "carts") return { gold: Math.round(60 * Math.pow(1.6, mine.carts - 1)), mats: { cuivre: 10 * mine.carts } };
+    if (what === "slots") return { gold: Math.round(150 * Math.pow(2.5, mine.slots)), mats: {} };
+    if (what === "depth") {
+      const prev = MATERIALS.filter((m) => mine.depth >= m.depth).pop();
+      const mats = {}; mats[prev.id] = 20 * mine.depth;
+      return { gold: Math.round(100 * Math.pow(1.9, mine.depth - 1)), mats };
+    }
+    return null;
+  }
+
+  // ======================================================================
+  // 8. Gacha
+  // ======================================================================
+  const GACHA = { cost: 5, rates: { 5: 5, 4: 25, 3: 70 }, pity: 50 };
+  function rollRarity(r, pityCount) {
+    if (pityCount + 1 >= GACHA.pity) return 5;     // 50th pull without a 5★
+    const x = r() * 100;
+    if (x < GACHA.rates[5]) return 5;
+    if (x < GACHA.rates[5] + GACHA.rates[4]) return 4;
+    return 3;
+  }
+
+  // ======================================================================
+  // 9. Daily challenges + unlocks
+  // ======================================================================
+  const DAILY_POOL = [
+    { id: "kills", text: "Bats {n} monstres", n: 100 },
+    { id: "floors", text: "Monte {n} étages", n: 3 },
+    { id: "ore", text: "Récolte {n} minerais", n: 150 },
+    { id: "forge", text: "Forge {n} arme", n: 1 },
+    { id: "pull", text: "Fais {n} tirage", n: 1 },
+    { id: "taps", text: "Tape {n} fois", n: 200 },
+  ];
+  const DAILY_REWARD = 5, DAILY_BONUS = 5;
+  function dayKey(now) { return new Date(now).toISOString().slice(0, 10); }
+  function dailyFor(day) {
+    // the same 3 challenges for everybody on the same day
+    let h = 0; for (const ch of day) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    const r = rng(h);
+    const pool = DAILY_POOL.slice();
+    const out = [];
+    for (let i = 0; i < 3; i++) out.push(pool.splice(Math.floor(r() * pool.length), 1)[0]);
+    return out.map((c) => ({ id: c.id, text: c.text.replace("{n}", c.n), goal: c.n, progress: 0, done: false }));
+  }
+  const CREATE_UNLOCK = [0, 15, 40];   // best floor needed for the 1st, 2nd, 3rd created character
+  const TEAM_MAX = 4;
+  const OFFLINE_MAX_MS = 12 * 3600 * 1000;
+
+  // ======================================================================
+  // 10. Rewards (raids) applied to a save
+  // ======================================================================
+  // reward: { type: "orbs"|"gold"|"material", amount, id? } (cosmetics are given
+  // by the engine, not stored in the save)
+  function applyReward(save, rw) {
+    if (!save || !rw) return;
+    if (rw.type === "orbs") save.orbs = (save.orbs || 0) + rw.amount;
+    else if (rw.type === "gold") save.gold = (save.gold || 0) + rw.amount;
+    else if (rw.type === "material" && MATERIALS.some((m) => m.id === rw.id)) save.mats[rw.id] = (save.mats[rw.id] || 0) + rw.amount;
+  }
+
+  // Same unit at an EQUAL level for fair PvP: average stats of its class at level 10
+  // (or level 5 of a promoted class) + a standard iron weapon.
+  function equalized(u) {
+    const info = classInfo(u.cls);
+    const st = averageStats(u.cls, info.tier === 1 ? 10 : 20);
+    const copy = Object.assign({}, u, { stats: st, weapon: weaponStats({ tier: 1, quality: 0, plus: 0 }, u.weaponType), maxHp: st.hp, hp: st.hp });
+    return copy;
+  }
+
+  return {
+    rng, clamp, round1, STATS, STAT_NAMES, WEAPONS, triangle, CLASSES, PROMOTIONS, CLASS_COLORS, CAPS, MAX_LEVEL,
+    classInfo, familyOf, classColor, xpToNext, newCharacter, levelUp, giveXp, canPromote, promote,
+    RARITY, AWAKEN_COST, AWAKEN_MAX, averageStats, gachaStats,
+    TIERS, QUALITIES, MAX_PLUS, FORGE_TYPES, forgeTypeOf, weaponStats, craftCost, upgradeCost, rollQuality,
+    makeUnit, attackPreview, expectedDamage, isHealer, createBattle, step, runBattle, aliveOf,
+    DUNGEON, monster, killRewards, teamDps, bossCheck,
+    MATERIALS, MINE_MAX, mineRates, mineCap, mineUpgradeCost,
+    GACHA, rollRarity, DAILY_POOL, DAILY_REWARD, DAILY_BONUS, dayKey, dailyFor, CREATE_UNLOCK, TEAM_MAX, OFFLINE_MAX_MS,
+    applyReward, equalized,
+  };
+});

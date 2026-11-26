@@ -76,3 +76,25 @@ Ton code est maintenant sur GitHub.
 Quand on modifiera le code, il suffira de renvoyer les fichiers modifiés sur
 GitHub (même méthode *Upload files*, ou plus tard avec un outil Git) : **Render
 redéploie automatiquement** la nouvelle version. L'URL, elle, ne change pas.
+
+---
+
+## Activer les profils (Gacha MAX) : la base de données Neon
+
+Sans base de données, les profils sont désactivés en ligne (les autres jeux
+marchent normalement). Pour les activer :
+
+1. Crée un compte gratuit sur **https://neon.tech**, puis un projet. Choisis la
+   **région la plus proche de ton service Render** (ex. Frankfurt si Render est
+   en Europe).
+2. Dans Neon, copie la **chaîne de connexion** (« Connection string »,
+   commence par `postgresql://…`).
+3. Sur Render : ton service → **Environment** → ajoute :
+   - `DATABASE_URL` = la chaîne copiée
+   - `PROFILE_PEPPER` = une phrase secrète au hasard (ex. 30 lettres tapées
+     n'importe comment). **Ne la change plus jamais** ensuite : sinon plus
+     aucun code secret ne marcherait.
+4. Render redémarre tout seul. Les tables se créent automatiquement.
+
+En local (`npm start` sur ton ordi), pas besoin de Neon : les profils sont
+gardés dans `data/dev-db.json` (fichier non envoyé sur GitHub).

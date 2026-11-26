@@ -19,3 +19,5 @@ jobs:
         run: node test-games.js
       - name: Engine (real connections)
         run: node test-engine.js
+      - name: Gacha MAX (rules, profiles, arena)
+        run: node test-gachamax.js

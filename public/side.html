@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Game Night — À côté</title>
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <style>
+      html, body { margin: 0; min-height: 100%; background: #0d0b18; color: #eeeaff; font: 15px/1.45 system-ui, sans-serif; }
+      .side-top { display: flex; align-items: center; gap: 8px; padding: 10px 12px; position: sticky; top: 0; z-index: 20; background: #0d0b18; border-bottom: 1px solid #241f40; }
+      .side-top h1 { flex: 1; margin: 0; font-size: 1.05rem; }
+      .side-top a, .side-top button { font: inherit; font-size: .85rem; padding: 6px 10px; border-radius: 999px; border: 1px solid #3a3566; background: #1b1930; color: #eeeaff; cursor: pointer; text-decoration: none; }
+      body.embed .side-top .home, body.embed .side-top h1 { display: none; }
+      body.embed .side-top { justify-content: flex-end; }
+      #side-root { padding: 12px; padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
+      .side-msg { opacity: .8; text-align: center; padding: 30px 10px; }
+    </style>
+  </head>
+  <body>
+    <header class="side-top">
+      <h1 id="side-title">…</h1>
+      <button id="side-profile" type="button">Mon profil</button>
+      <a class="home" href="/">Accueil</a>
+    </header>
+    <main id="side-root"><p class="side-msg">Chargement…</p></main>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="/js/connection.js"></script>
+    <script src="/js/profile-ui.js"></script>
+    <script>
+      // side.html -- generic page of a SIDE game (played alone, progress in the profile).
+      // Standalone (from the home grid) or inside the drawer of a room (?embed=1).
+      // It logs the profile in, then loads games/<id>/client/side.js which draws in #side-root.
+      (function () {
+        const params = new URLSearchParams(location.search);
+        const gameId = params.get("game") || "";
+        const embed = params.has("embed");
+        if (embed) document.body.classList.add("embed");
+        const socket = io({ transports: ["websocket", "polling"] });
+        window.socket = socket;
+        const root = document.getElementById("side-root");
+        const say = (t) => { root.innerHTML = '<p class="side-msg"></p>'; root.firstChild.textContent = t; };
+
+        window.SIDE = {
+          gameId, embed, root,
+          send: (type, payload) => socket.emit("side:action", { gameId, type, payload }),
+          close: () => { if (embed && parent !== window) parent.postMessage({ gnSide: "close" }, location.origin); },
+        };
+        document.getElementById("side-profile").onclick = () => GNProfile.openManager(socket);
+
+        let started = false;
+        async function start() {
+          const p = await GNProfile.ensure(socket, { why: "Ta progression (persos, donjon, mine…) est gardée dans ton profil : un pseudo + un code secret à noter." });
+          if (!p) return say("Il faut un profil pour jouer.");
+          if (!started) {
+            started = true;
+            const s = document.createElement("script");
+            s.src = "/games/" + encodeURIComponent(gameId) + "/client/side.js";
+            s.onload = () => socket.emit("side:open", { gameId });
+            s.onerror = () => say("Impossible de charger le jeu.");
+            document.body.appendChild(s);
+          } else socket.emit("side:open", { gameId });
+        }
+        socket.on("side:needProfile", start);
+        socket.on("side:error", ({ message }) => console.warn("[side]", message));
+        window.addEventListener("gn:profile", (e) => { if (!e.detail && started) location.reload(); });
+
+        fetch("/api/games/" + encodeURIComponent(gameId)).then((r) => r.ok ? r.json() : null).then((g) => {
+          if (!g || g.kind !== "side") return say("Ce jeu n'existe pas.");
+          document.title = g.name + " — Game Night";
+          document.getElementById("side-title").textContent = (g.emoji ? g.emoji + " " : "") + g.name;
+          if (socket.connected) start(); else socket.once("connect", start);
+          // after a network cut: log in again and reopen
+          socket.on("connect", () => { if (started) { GNProfile.auto(socket); setTimeout(() => socket.emit("side:open", { gameId }), 300); } });
+        });
+      })();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,345 @@
+// side.js -- Gacha MAX on the phone (incremental part). Drawn in #side-root of
+// /side.html (own page or drawer). The server sends "gm:state" { view }, the
+// phone only displays it and sends wishes with SIDE.send(type, payload).
+//
+// SPRITES: every character is drawn by unitArt(). Until a sprite exists it shows
+// a colored placeholder (class color + initials). To use your own art, put the
+// file in games/gachamax/sprites/ and set `art` in data/roster.js (gacha) — for
+// created characters, a sprite per class: sprites/class-<classId>.png.
+(function () {
+  const socket = window.socket;
+  const root = window.SIDE.root;
+  const send = window.SIDE.send;
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const fmt = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e4 ? Math.round(n / 1e3) + "k" : String(Math.floor(n)));
+  let R = null;          // GMRules (loaded below)
+  let V = null;          // last view from the server
+  let info = null;       // static info (roster)
+  let tab = "donjon";
+  let lastAt = 0;        // when V arrived (local clock), to animate between syncs
+  let pendingTaps = 0;
+  let pullResult = null;
+  let createOpen = false;
+
+  // ---------- styles ----------
+  const st = document.createElement("style");
+  st.textContent = `
+.gm{--bg:#0d0b18;--panel:#1b1930;--panel2:#23203d;--line:#34306a;--fg:#eeeaff;--mut:#a39fcc;--acc:#6c78d6;--gold:#e0b04a;--orb:#b48cff;--ok:#5fd36a;--bad:#ff6b6b;color:var(--fg)}
+.gm *{box-sizing:border-box}
+.gm-res{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px;font-weight:700}
+.gm-res span{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:.9rem}
+.gm-tabs{display:flex;gap:4px;overflow-x:auto;margin:0 -12px 12px;padding:0 12px;scrollbar-width:none}
+.gm-tabs button{flex:0 0 auto;font:inherit;font-weight:700;font-size:.9rem;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--mut);cursor:pointer}
+.gm-tabs button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.gm-card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+.gm-card h3{margin:0 0 8px;font-size:1rem}
+.gm-mut{color:var(--mut);font-size:.88rem}
+.gm-btn{font:inherit;font-weight:700;padding:9px 13px;border-radius:10px;border:none;cursor:pointer;background:var(--acc);color:#fff}
+.gm-btn.alt{background:var(--panel2);border:1px solid var(--line);color:var(--fg)}
+.gm-btn.gold{background:var(--gold);color:#1a1030}
+.gm-btn:disabled{opacity:.45;cursor:default}
+.gm-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.gm-bar{height:10px;border-radius:999px;background:#0f0d1e;overflow:hidden;border:1px solid var(--line)}
+.gm-bar>i{display:block;height:100%;background:linear-gradient(90deg,#ff6b6b,#ffb43a);transition:width .3s}
+.gm-bar.xp>i{background:linear-gradient(90deg,#6c78d6,#b4bdff)}
+.gm-tap{display:block;width:100%;font:800 1.4rem/1 system-ui,sans-serif;padding:22px;border-radius:16px;border:none;cursor:pointer;background:linear-gradient(135deg,#d8434e,#8e2f3c);color:#fff;box-shadow:0 6px 0 #5a1e2c;margin:10px 0 4px;touch-action:manipulation;user-select:none}
+.gm-tap:active{transform:translateY(3px);box-shadow:0 3px 0 #5a1e2c}
+.gm-units{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.gm-unit{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:5px}
+.gm-unit.team{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset}
+.gm-art{width:56px;height:56px;border-radius:10px;display:flex;align-items:center;justify-content:center;font:800 1rem system-ui;color:#0d0b18;flex:0 0 auto;image-rendering:pixelated;overflow:hidden}
+.gm-art img{width:100%;height:100%;object-fit:contain;image-rendering:pixelated}
+.gm-art.gms-box{background:radial-gradient(circle at 50% 60%,#2a2748,#14121f 75%)!important}
+.gm-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:2px 6px;font-size:.75rem;color:var(--mut)}
+.gm-stats b{color:var(--fg)}
+.gm-stars{color:#ffd54a;letter-spacing:1px}
+.gm-sel{font:inherit;font-size:.85rem;padding:6px;border-radius:8px;background:#0f0d1e;color:var(--fg);border:1px solid var(--line);max-width:100%}
+.gm-log{font-size:.82rem;color:var(--mut);margin:0;padding-left:16px}
+.gm-toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#2a1030;border:1px solid var(--bad);color:#fff;padding:10px 14px;border-radius:10px;z-index:50;max-width:90vw;font-weight:600}
+.gm-pulls{display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:6px}
+.gm-pull{border-radius:10px;padding:6px;text-align:center;font-size:.75rem;background:var(--panel2);border:2px solid var(--line);animation:gmIn .35s ease both}
+.gm-pull.r5{border-color:#ffb43a;box-shadow:0 0 16px rgba(255,180,58,.5)}.gm-pull.r4{border-color:#b067ff}
+@keyframes gmIn{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
+.gm-classes{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px}
+.gm-classes button{text-align:left;font:inherit;font-size:.8rem;padding:8px;border-radius:10px;border:2px solid var(--line);background:var(--panel2);color:var(--fg);cursor:pointer}
+.gm-classes button.on{border-color:var(--gold)}
+.gm-in{width:100%;font:inherit;font-size:1rem;padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:#0f0d1e;color:#fff}
+.gm-ov{position:fixed;inset:0;background:rgba(6,4,14,.85);z-index:60;display:flex;align-items:center;justify-content:center;padding:16px}
+.gm-ov .gm-card{max-width:420px;width:100%}`;
+  document.head.appendChild(st);
+
+  // ---------- art (placeholder until sprites exist) ----------
+  const artCache = {}; // url -> true (ok) / false (missing)
+  // Out of combat (here on the phone) the small version of an animated sprite is used
+  // (sheet "mini" in sprites/<name>.json); see lib/sprite.js. 48 px = 2x the 24 px mini.
+  function unitArt(u, size) {
+    size = size || 48;
+    const color = R.classColor(u.cls);
+    const initials = (u.className || u.cls || "?").split(/[\s-]+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
+    const file = u.art ? u.art : "class-" + R.familyOf(u.cls) + ".png";
+    const url = "/games/gachamax/sprites/" + encodeURIComponent(file);
+    const ph = `<span class="gm-art" style="width:${size}px;height:${size}px;background:${color}">${esc(initials)}</span>`;
+    if (artCache[url] === false) return ph;
+    return `<span class="gm-art" style="width:${size}px;height:${size}px;background:${color}"><img src="${url}" alt="" data-gms="${esc(file)}" data-size="${size}" data-mini="1" onload="this.parentNode&&this.parentNode.classList.add('gms-box')" onerror="this.parentNode.textContent='${esc(initials)}';window.__gmArtMiss&&window.__gmArtMiss('${url}')"></span>`;
+  }
+  window.__gmArtMiss = (url) => { artCache[url] = false; };
+
+  function toast(msg) {
+    const t = document.createElement("div");
+    t.className = "gm-toast"; t.textContent = msg;
+    document.body.appendChild(t);
+    setTimeout(() => t.remove(), 2600);
+  }
+
+  // ---------- data from the server ----------
+  socket.on("gm:state", (d) => {
+    V = d.view; lastAt = Date.now();
+    if (d.info) info = d.info;
+    if (d.pull) { pullResult = d.pull; tab = "gacha"; }
+    if (d.offline) showOffline(d.offline);
+    render();
+  });
+  socket.on("gm:error", ({ message }) => toast(message));
+
+  function showOffline(g) {
+    const h = Math.floor(g.secs / 3600), m = Math.floor((g.secs % 3600) / 60);
+    const ov = document.createElement("div");
+    ov.className = "gm-ov";
+    ov.innerHTML = `<div class="gm-card"><h3>Pendant ton absence (${h ? h + " h " : ""}${m} min)</h3>
+      <p>⚔️ ${fmt(g.kills)} monstres battus · ${g.floors} étage(s)<br>💰 +${fmt(g.gold)} or · ⛏️ +${fmt(g.ore)} minerais${g.levels ? "<br>⭐ " + g.levels + " niveau(x) gagné(s)" : ""}</p>
+      <p class="gm-mut">Les gains continuent 12 h maximum quand le jeu est fermé.</p>
+      <button class="gm-btn">Super !</button></div>`;
+    ov.querySelector("button").onclick = () => ov.remove();
+    document.body.appendChild(ov);
+  }
+
+  // ---------- render ----------
+  const TABS = [["donjon", "⚔️ Donjon"], ["equipe", "🛡️ Équipe"], ["mine", "⛏️ Mine"], ["forge", "🔨 Forge"], ["gacha", "✨ Gacha"], ["defis", "📅 Défis"]];
+  function render() {
+    if (!V || !R) return;
+    const top = `<div class="gm-res"><span>💰 ${fmt(V.gold)}</span><span style="color:var(--orb)">🔮 ${V.orbs} Orbes</span><span>🏔️ Étage ${V.dungeon.floor}</span></div>`;
+    if (!V.units.length || createOpen) { root.innerHTML = `<div class="gm">${top}${createView()}</div>`; bindCreate(); return; }
+    const tabs = `<div class="gm-tabs">${TABS.map(([id, label]) => `<button data-tab="${id}" class="${tab === id ? "on" : ""}">${label}</button>`).join("")}</div>`;
+    const body = { donjon: donjonView, equipe: equipeView, mine: mineView, forge: forgeView, gacha: gachaView, defis: defisView }[tab]();
+    root.innerHTML = `<div class="gm">${top}${tabs}${body}</div>`;
+    if (window.GMSprite) GMSprite.upgrade(root);
+    root.querySelectorAll("[data-tab]").forEach((b) => { b.onclick = () => { tab = b.dataset.tab; pullResult = tab === "gacha" ? pullResult : null; render(); }; });
+    bind();
+  }
+
+  // ----- first character / new character -----
+  let pickCls = "epeiste";
+  function createView() {
+    const first = !V.units.filter((u) => u.kind === "created").length;
+    return `<div class="gm-card"><h3>${first ? "Crée ton premier héros" : "Nouveau héros"}</h3>
+      <p class="gm-mut">Choisis sa classe (inspirée de Fire Emblem). Au niveau 20, il pourra être promu.</p>
+      <input class="gm-in" id="gm-name" maxlength="16" placeholder="Son nom">
+      <div class="gm-classes" style="margin-top:10px">${Object.keys(R.CLASSES).map((id) => {
+        const c = R.CLASSES[id];
+        return `<button data-cls="${id}" class="${pickCls === id ? "on" : ""}"><b style="color:${R.CLASS_COLORS[id]}">${esc(c.name)}</b><br><span class="gm-mut">${esc(R.WEAPONS[c.weapon].name)} · ${esc(c.desc)}</span></button>`;
+      }).join("")}</div>
+      <div class="gm-row" style="margin-top:10px"><button class="gm-btn gold" id="gm-create">Recruter</button>${first ? "" : '<button class="gm-btn alt" id="gm-cancel">Annuler</button>'}</div></div>`;
+  }
+  function bindCreate() {
+    root.querySelectorAll("[data-cls]").forEach((b) => { b.onclick = () => { pickCls = b.dataset.cls; const n = root.querySelector("#gm-name").value; render(); root.querySelector("#gm-name").value = n; }; });
+    root.querySelector("#gm-create").onclick = () => { send("create", { name: root.querySelector("#gm-name").value, cls: pickCls }); createOpen = false; };
+    const c = root.querySelector("#gm-cancel");
+    if (c) c.onclick = () => { createOpen = false; render(); };
+  }
+
+  // ----- dungeon -----
+  function donjonView() {
+    const d = V.dungeon;
+    const team = V.team.map((id) => V.units.find((u) => u.id === id)).filter(Boolean);
+    const hpPct = Math.max(0, Math.min(100, (d.monster.cur / d.monster.hp) * 100));
+    return `<div class="gm-card">
+      <h3>${d.farming ? "Entraînement à l'étage " + d.fighting : "Étage " + d.floor} <span class="gm-mut">(record : ${d.best})</span></h3>
+      <div class="gm-row" style="justify-content:space-between"><b>${esc(d.monster.name)}</b><span class="gm-mut" id="gm-mhp">${fmt(d.monster.cur)} / ${fmt(d.monster.hp)} PV</span></div>
+      <div class="gm-bar"><i id="gm-mbar" style="width:${hpPct}%"></i></div>
+      <p class="gm-mut">${d.perFloor > 1 ? `Monstre ${Math.min(d.kills + 1, d.perFloor)} / ${d.perFloor} · ` : ""}${d.dps} dégâts/s · un tap = ${d.tapDamage} dégâts</p>
+      ${d.blocked ? `<p style="color:var(--bad);font-weight:600">🔒 Gardien de l'étage ${d.floor} : ${esc(d.blocked)}</p>` : ""}
+      ${team.length ? '<button class="gm-tap" id="gm-tap">⚔️ Frapper !</button>' : '<p style="color:var(--bad)">Ajoute des personnages à ton équipe (onglet Équipe).</p>'}
+    </div>
+    <div class="gm-card"><h3>Équipe (${team.length}/${R.TEAM_MAX})</h3><div class="gm-units">${team.map(unitMini).join("")}</div></div>
+    <div class="gm-card"><h3>Journal</h3><ul class="gm-log">${V.log.map((l) => `<li>${esc(l.text)}</li>`).join("") || "<li>Rien pour l'instant.</li>"}</ul></div>`;
+  }
+  function unitMini(u) {
+    const xp = u.kind === "created" && u.xpNext ? Math.round((u.xp / u.xpNext) * 100) : 100;
+    return `<div class="gm-unit"><div class="gm-row">${unitArt(u, 48)}<div><b>${esc(u.name)}</b><br><span class="gm-mut">${esc(u.className)} · ${u.kind === "created" ? "Niv. " + u.level : stars(u.rarity)}</span></div></div>
+      ${u.kind === "created" ? `<div class="gm-bar xp"><i style="width:${xp}%"></i></div>` : ""}</div>`;
+  }
+  const stars = (n) => `<span class="gm-stars">${"★".repeat(n || 0)}</span>`;
+
+  // ----- team -----
+  function equipeView() {
+    const slots = V.createSlots;
+    const nextSlot = slots.find((s) => !s.used);
+    const canCreate = nextSlot && nextSlot.unlocked;
+    return `<div class="gm-card"><h3>Tes personnages</h3>
+      <p class="gm-mut">Équipe du donjon : jusqu'à ${R.TEAM_MAX}. Les personnages du gacha peuvent aussi miner.</p>
+      ${nextSlot ? `<div class="gm-row" style="margin-bottom:8px"><button class="gm-btn gold" id="gm-new" ${canCreate ? "" : "disabled"}>+ Créer un héros</button>${canCreate ? "" : `<span class="gm-mut">Débloqué à l'étage ${nextSlot.need}</span>`}</div>` : ""}
+      <div class="gm-units">${V.units.map(unitCard).join("")}</div></div>`;
+  }
+  function unitCard(u) {
+    const weapons = V.weapons.filter((w) => w.type === R.forgeTypeOf(u.weaponType));
+    const s = u.stats;
+    const statHtml = R.STATS.map((k) => `<span>${R.STAT_NAMES[k].slice(0, 3)} <b>${s[k]}</b></span>`).join("");
+    return `<div class="gm-unit ${u.inTeam ? "team" : ""}">
+      <div class="gm-row">${unitArt(u)}<div><b>${esc(u.name)}</b><br><span class="gm-mut">${esc(u.className)}</span><br>${u.kind === "created" ? "Niv. " + u.level : stars(u.rarity) + (u.awaken ? " · Éveil " + u.awaken : "")}</div></div>
+      ${u.kind === "created" ? `<div class="gm-bar xp"><i style="width:${u.xpNext ? Math.round((u.xp / u.xpNext) * 100) : 100}%"></i></div>` : ""}
+      <div class="gm-stats">${statHtml}</div>
+      <span class="gm-mut">🗡️ ${esc(u.weaponName)} (puiss. ${u.might})</span>
+      <select class="gm-sel" data-equip="${u.id}"><option value="">Arme de base</option>${weapons.map((w) => `<option value="${w.id}" ${u.weaponId === w.id ? "selected" : ""}>${esc(w.name)} (${w.stats.might})${w.owner && w.owner !== u.id ? " — prise" : ""}</option>`).join("")}</select>
+      <div class="gm-row">
+        <button class="gm-btn ${u.inTeam ? "" : "alt"}" data-team="${u.id}">${u.inTeam ? "✓ Équipe" : "Équipe"}</button>
+        ${u.kind === "gacha" ? `<button class="gm-btn ${u.mining ? "" : "alt"}" data-mine="${u.id}">${u.mining ? "✓ Mine" : "Mine"}</button>` : ""}
+      </div>
+      ${u.canPromote ? `<div class="gm-row">${u.promos.map((p) => `<button class="gm-btn gold" data-promote="${u.id}" data-to="${p}">→ ${esc(R.classInfo(p).name)}</button>`).join("")}</div>` : ""}
+      ${u.kind === "gacha" ? `<div class="gm-row"><span class="gm-mut">Fragments : ${u.fragments}</span>${u.awaken < R.AWAKEN_MAX ? `<button class="gm-btn alt" data-awaken="${u.id}" ${u.fragments >= R.AWAKEN_COST[u.awaken] ? "" : "disabled"}>Éveil (${R.AWAKEN_COST[u.awaken]})</button>` : ""}</div>` : ""}
+    </div>`;
+  }
+
+  // ----- mine -----
+  function mineView() {
+    const m = V.mine;
+    const up = (what, label, max) => {
+      const c = m.costs[what];
+      const lvl = m[what];
+      const maxed = lvl >= max;
+      return `<div class="gm-row" style="justify-content:space-between;margin:6px 0"><span><b>${label}</b> niv. ${lvl}</span>
+        <button class="gm-btn alt" data-mineup="${what}" ${maxed || !canPay(c) ? "disabled" : ""}>${maxed ? "Max" : costText(c)}</button></div>`;
+    };
+    const miners = V.units.filter((u) => u.mining);
+    return `<div class="gm-card"><h3>Ta mine</h3>
+      ${R.MATERIALS.map((mt) => {
+        const unlocked = m.depth >= mt.depth;
+        return `<div class="gm-row" style="justify-content:space-between"><span style="color:${mt.color};font-weight:700">${mt.name}</span>
+          <span class="gm-mut">${unlocked ? `${fmt(V.mats[mt.id])} / ${fmt(m.cap)} · ${Math.round((m.rates[mt.id] || 0) * 3600)}/h` : `profondeur ${mt.depth}`}</span></div>`;
+      }).join("")}</div>
+      <div class="gm-card"><h3>Améliorations</h3>
+      ${up("pick", "Pioches (+25 % de production)", R.MINE_MAX.pick)}
+      ${up("carts", "Chariots (plus de stockage)", R.MINE_MAX.carts)}
+      ${up("slots", "Emplacements de mineurs", R.MINE_MAX.slots)}
+      ${up("depth", "Profondeur (nouveaux minerais)", R.MINE_MAX.depth)}</div>
+      <div class="gm-card"><h3>Mineurs (${miners.length}/${m.slots})</h3>
+      <p class="gm-mut">Les personnages du gacha au poste « Mine » augmentent la production (+50 % chacun, Voleurs +15 % en plus). Choisis-les dans l'onglet Équipe.</p>
+      <div class="gm-units">${miners.map(unitMini).join("") || '<span class="gm-mut">Aucun mineur.</span>'}</div></div>`;
+  }
+
+  // ----- forge -----
+  let forgeType = "sword", forgeTier = 0;
+  function forgeView() {
+    const job = V.forge;
+    const cost = R.craftCost(forgeTier);
+    return `<div class="gm-card"><h3>Forge</h3>
+      ${job ? `<p>En cours : ${esc(R.TIERS[job.tier].name)} ${esc(R.WEAPONS[job.type].name)}</p><div class="gm-bar xp"><i id="gm-fbar" style="width:${Math.round((1 - job.left / job.total) * 100)}%"></i></div><p class="gm-mut" id="gm-fleft">${Math.ceil(job.left / 1000)} s</p>` : `
+      <div class="gm-row"><select class="gm-sel" id="gm-ftype">${R.FORGE_TYPES.map((t) => `<option value="${t}" ${t === forgeType ? "selected" : ""}>${esc(R.WEAPONS[t].name)}</option>`).join("")}</select>
+      <select class="gm-sel" id="gm-ftier">${R.TIERS.map((t, i) => `<option value="${i}" ${i === forgeTier ? "selected" : ""}>${esc(t.name)}</option>`).join("")}</select></div>
+      <p class="gm-mut">Coût : ${costText(cost)} · ${cost.seconds} s · qualité au hasard (commune → légendaire)</p>
+      <button class="gm-btn gold" id="gm-craft" ${canPay(cost) ? "" : "disabled"}>Forger</button>`}</div>
+      <div class="gm-card"><h3>Tes armes (${V.weapons.length})</h3>
+      ${V.weapons.map((w) => {
+        const q = R.QUALITIES[w.quality];
+        const uc = w.plus < R.MAX_PLUS ? R.upgradeCost(w) : null;
+        const owner = w.owner ? V.units.find((u) => u.id === w.owner) : null;
+        return `<div class="gm-unit" style="margin-bottom:6px"><div class="gm-row" style="justify-content:space-between"><b style="color:${q.color}">${esc(w.name)}</b><span class="gm-mut">${esc(q.name)}</span></div>
+          <span class="gm-mut">Puissance ${w.stats.might} · Précision ${w.stats.hit} · Critique ${w.stats.crit}${owner ? " · tenue par " + esc(owner.name) : ""}</span>
+          <div class="gm-row">${uc ? `<button class="gm-btn alt" data-upgrade="${w.id}" ${canPay(uc) ? "" : "disabled"}>+1 (${costText(uc)})</button>` : "<span class='gm-mut'>+10 max</span>"}
+          <button class="gm-btn alt" data-scrap="${w.id}">Recycler</button></div></div>`;
+      }).join("") || '<span class="gm-mut">Aucune arme forgée. Tes héros utilisent une arme de base.</span>'}</div>`;
+  }
+
+  // ----- gacha -----
+  function gachaView() {
+    const left = R.GACHA.pity - V.pity;
+    const res = pullResult ? `<div class="gm-card"><h3>Résultat</h3><div class="gm-pulls">${pullResult.map((p, i) =>
+      `<div class="gm-pull r${p.rarity}" style="animation-delay:${i * 0.08}s">${unitArt({ cls: p.cls, art: p.art, className: R.classInfo(p.cls).name }, 48)}<br>${stars(p.rarity)}<br><b>${esc(p.name)}</b>${p.dup ? `<br><span class="gm-mut">doublon : +${p.frag} fragment(s)</span>` : "<br><span style='color:var(--ok)'>Nouveau !</span>"}</div>`).join("")}</div></div>` : "";
+    return `${res}<div class="gm-card"><h3>Invocation</h3>
+      <p>🔮 ${V.orbs} Orbes · 1 tirage = ${R.GACHA.cost} Orbes</p>
+      <p class="gm-mut">★5 : ${R.GACHA.rates[5]} % · ★4 : ${R.GACHA.rates[4]} % · ★3 : ${R.GACHA.rates[3]} %<br>★5 garanti dans <b>${left}</b> tirage(s). Les doublons donnent des fragments pour l'éveil.</p>
+      <div class="gm-row"><button class="gm-btn gold" data-pull="1" ${V.orbs >= R.GACHA.cost ? "" : "disabled"}>Tirer ×1</button>
+      <button class="gm-btn gold" data-pull="10" ${V.orbs >= R.GACHA.cost * 10 ? "" : "disabled"}>Tirer ×10</button></div>
+      <p class="gm-mut">Les Orbes se gagnent en jouant : étages du donjon, défis du jour, raids. Jamais d'argent réel.</p></div>`;
+  }
+
+  // ----- daily challenges -----
+  function defisView() {
+    return `<div class="gm-card"><h3>Défis du jour</h3>
+      ${V.daily.list.map((c) => `<div style="margin-bottom:8px"><div class="gm-row" style="justify-content:space-between"><span>${c.done ? "✅" : "⬜"} ${esc(c.text)}</span><span class="gm-mut">${Math.floor(c.progress)}/${c.goal}</span></div>
+        <div class="gm-bar xp"><i style="width:${Math.round((c.progress / c.goal) * 100)}%"></i></div></div>`).join("")}
+      <p class="gm-mut">+${R.DAILY_REWARD} Orbes par défi, +${R.DAILY_BONUS} bonus si les 3 sont faits. Nouveaux défis chaque jour.</p></div>
+      <div class="gm-card"><h3>Statistiques</h3><p class="gm-mut">${fmt(V.stats.kills)} monstres · ${fmt(V.stats.taps)} taps · ${fmt(V.stats.ore)} minerais · ${V.stats.forged} armes forgées · ${V.stats.pulls} tirages · ${V.stats.raids || 0} raids</p></div>`;
+  }
+
+  // ---------- helpers ----------
+  function canPay(c) {
+    if (!c) return false;
+    if (V.gold < c.gold) return false;
+    return Object.entries(c.mats || {}).every(([k, v]) => (V.mats[k] || 0) >= v);
+  }
+  function costText(c) {
+    if (!c) return "";
+    const parts = [`💰${fmt(c.gold)}`];
+    Object.entries(c.mats || {}).forEach(([k, v]) => { const m = R.MATERIALS.find((x) => x.id === k); parts.push(`${v} ${m ? m.name.toLowerCase() : k}`); });
+    return parts.join(" + ");
+  }
+
+  function bind() {
+    const $ = (sel) => root.querySelector(sel);
+    const all = (sel, fn) => root.querySelectorAll(sel).forEach((el) => fn(el));
+    const tapBtn = $("#gm-tap");
+    if (tapBtn) tapBtn.addEventListener("pointerdown", (e) => { e.preventDefault(); pendingTaps++; tapBtn.style.filter = "brightness(1.3)"; setTimeout(() => { tapBtn.style.filter = ""; }, 80); });
+    const nb = $("#gm-new"); if (nb) nb.onclick = () => { createOpen = true; render(); };
+    all("[data-team]", (b) => { b.onclick = () => {
+      const id = b.dataset.team;
+      const ids = V.team.includes(id) ? V.team.filter((x) => x !== id) : V.team.concat([id]);
+      if (ids.length > R.TEAM_MAX) return toast(`Équipe pleine (${R.TEAM_MAX} max).`);
+      send("team", { ids });
+    }; });
+    all("[data-mine]", (b) => { b.onclick = () => send("mineAssign", { id: b.dataset.mine, on: !V.units.find((u) => u.id === b.dataset.mine).mining }); });
+    all("[data-equip]", (s) => { s.onchange = () => send("equip", { unitId: s.dataset.equip, weaponId: s.value || null }); });
+    all("[data-promote]", (b) => { b.onclick = () => send("promote", { id: b.dataset.promote, to: b.dataset.to }); });
+    all("[data-awaken]", (b) => { b.onclick = () => send("awaken", { id: b.dataset.awaken }); });
+    all("[data-mineup]", (b) => { b.onclick = () => send("mineUp", { what: b.dataset.mineup }); });
+    const ft = $("#gm-ftype"); if (ft) ft.onchange = () => { forgeType = ft.value; render(); };
+    const fr = $("#gm-ftier"); if (fr) fr.onchange = () => { forgeTier = Number(fr.value); render(); };
+    const cr = $("#gm-craft"); if (cr) cr.onclick = () => send("craft", { type: forgeType, tier: forgeTier });
+    all("[data-upgrade]", (b) => { b.onclick = () => send("upgrade", { id: b.dataset.upgrade }); });
+    all("[data-scrap]", (b) => { b.onclick = () => { if (b.dataset.armed) send("scrap", { id: b.dataset.scrap }); else { b.dataset.armed = "1"; b.textContent = "Sûr ?"; } }; });
+    all("[data-pull]", (b) => { b.onclick = () => { pullResult = null; send("pull", { count: Number(b.dataset.pull) }); }; });
+  }
+
+  // ---------- live updates: taps every 400 ms, sync every 5 s, smooth HP bar ----------
+  setInterval(() => {
+    if (pendingTaps > 0) { const n = Math.min(10, pendingTaps); pendingTaps -= n; send("tap", { n }); }
+  }, 400);
+  setInterval(() => { if (!document.hidden) send("sync"); }, 5000);
+  setInterval(() => {
+    if (!V || tab !== "donjon") return;
+    const d = V.dungeon, el = document.getElementById("gm-mbar"), txt = document.getElementById("gm-mhp");
+    if (!el || !d.dps) return;
+    let cur = d.monster.cur - d.dps * ((Date.now() - lastAt) / 1000);
+    while (cur < 0) cur += d.monster.hp; // the next monster
+    el.style.width = Math.max(0, Math.min(100, (cur / d.monster.hp) * 100)) + "%";
+    if (txt) txt.textContent = fmt(cur) + " / " + fmt(d.monster.hp) + " PV";
+  }, 200);
+  setInterval(() => { // forge countdown
+    if (!V || !V.forge || tab !== "forge") return;
+    const left = Math.max(0, V.forge.left - (Date.now() - lastAt));
+    const b = document.getElementById("gm-fbar"), t = document.getElementById("gm-fleft");
+    if (b) b.style.width = Math.round((1 - left / V.forge.total) * 100) + "%";
+    if (t) t.textContent = Math.ceil(left / 1000) + " s";
+    if (left <= 0) send("sync");
+  }, 1000);
+
+  // the rules (same file as the server) — then draw
+  const s = document.createElement("script");
+  s.src = "/games/gachamax/lib/rules.js";
+  s.onload = () => { R = window.GMRules; render(); };
+  document.body.appendChild(s);
+  // animated sprites (shared with the arena)
+  const sp = document.createElement("script");
+  sp.src = "/games/gachamax/lib/sprite.js";
+  sp.onload = () => { if (V) render(); };
+  document.body.appendChild(sp);
+})();

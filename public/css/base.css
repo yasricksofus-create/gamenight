@@ -731,3 +731,6 @@ body.gn-nocursor, body.gn-nocursor * { cursor: none !important; }
 .uc-propose summary, .uc-all summary { cursor: pointer; font-weight: 700; }
 .uc-propose .uc-guess { flex-wrap: wrap; }
 .uc-propose input, .uc-propose select { flex: 1 1 10rem; min-width: 0; min-height: 44px; }
+
+/* Cosmetic title won in a game (profile), shown next to the pseudo */
+.pl-title { font-size: .72rem; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: rgba(255, 213, 74, .16); color: #ffd54a; border: 1px solid rgba(255, 213, 74, .45); white-space: nowrap; }
