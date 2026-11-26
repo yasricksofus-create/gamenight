@@ -73,7 +73,10 @@ async function badContrast(page) {
     const kb = document.getElementById("kkt-bg");
     const paper = kb && getComputedStyle(kb).display !== "none";
     // effective background: semi-transparent layers are blended over what is below
-    const baseBg = () => paper ? rgb(getComputedStyle(kb).backgroundColor) : rgb(getComputedStyle(document.body).backgroundColor);
+    // what is really behind the page: the paper layer, else <body>, else <html>,
+    // else the browser's default WHITE (a transparent page is white, not black)
+    const solid = (el) => { const c = rgb(getComputedStyle(el).backgroundColor); return c.length >= 3 && (c.length < 4 || c[3] > 0.5) ? c : null; };
+    const baseBg = () => (paper && solid(kb)) || solid(document.body) || solid(document.documentElement) || [255, 255, 255];
     const bgOf = (el) => {
       const layers = [];
       for (let e = el; e && !(paper && e === document.body); e = e.parentElement) {
@@ -132,6 +135,10 @@ async function checkContrast(label, page) {
   await host.waitForFunction(() => /^[A-Z]{4}$/.test(document.getElementById("room-code").textContent));
   const code = await host.textContent("#room-code");
   console.log("room", code);
+  // the room's waiting screen on the TV, once the game's stylesheet is in
+  await host.waitForFunction(() => { const l = document.getElementById("kkt-styles"); return l && l.sheet; }, null, { timeout: 8000 }).catch(() => {});
+  await wait(300);
+  await checkContrast("0-host-lobby", host);
 
   const phones = [];
   global.__dump = async () => { await host.screenshot({ path: path.join(SHOTS, "err-host.png") }); for (const ph of phones) await ph.p.screenshot({ path: path.join(SHOTS, "err-" + ph.name + ".png") }); };
