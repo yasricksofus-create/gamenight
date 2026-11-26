@@ -69,7 +69,8 @@ window.ARN = (function () {
 .arn-banner{position:fixed;left:50%;top:18%;transform:translateX(-50%);background:#2a1030;border:2px solid var(--gold);color:#fff;font-weight:800;font-size:1.6rem;padding:14px 26px;border-radius:14px;z-index:40;animation:arnBan 2.2s ease forwards;text-align:center;max-width:90vw}
 @keyframes arnBan{0%{opacity:0;transform:translate(-50%,10px)}10%,80%{opacity:1;transform:translate(-50%,0)}100%{opacity:0}}
 /* ===== skin shared with the phone (images in games/gachamax/ui/, made with PixelLab) ===== */
-.arn h2,.arn h3,.arn-btn,.arn-banner,#arn-round{font-family:"Pixelify Sans",system-ui,sans-serif;letter-spacing:.02em}
+.arn h2,.arn h3,.arn-btn,.arn-banner,#arn-round{font-family:"Press Start 2P",monospace;font-weight:400;letter-spacing:0;line-height:1.5}
+.arn h2{font-size:1.1rem}.arn h3{font-size:.85rem}.arn-btn{font-size:.7rem}.arn-banner{font-size:1rem}
 .arn-card{background:none;border:22px solid transparent;border-image:url("/games/gachamax/ui/panel.png") 22 fill round;border-radius:0;padding:2px 4px 6px;image-rendering:pixelated}
 .arn-card h2,.arn-card h3{color:#f3d58a;text-shadow:0 2px 0 #0b0914}
 .arn-btn,.arn-btn.gold,.arn-btn.alt{background:none;border:9px solid transparent;border-radius:0;border-image:url("/games/gachamax/ui/btn-alt.png") 9 10 fill stretch;padding:0 8px;min-height:22px;color:#fff;text-shadow:0 1px 0 #1a0b24;image-rendering:pixelated}
@@ -84,7 +85,7 @@ window.ARN = (function () {
 .arn-battle{background:#0b0914 url("/games/gachamax/ui/dungeon-bg.png") center bottom/auto 240px repeat;image-rendering:pixelated;padding:10px;border:2px solid #000;box-shadow:0 0 0 2px #6b4a1f}`;
     document.head.appendChild(st);
     const lk = document.createElement("link");
-    lk.rel = "stylesheet"; lk.href = "https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&display=swap";
+    lk.rel = "stylesheet"; lk.href = "https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap";
     document.head.appendChild(lk);
   }
   return { esc, art, miss, family, upgrade, play };

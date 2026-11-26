@@ -27,7 +27,7 @@
   if (!document.getElementById("gm-font")) {
     const lk = document.createElement("link");
     lk.id = "gm-font"; lk.rel = "stylesheet";
-    lk.href = "https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&display=swap";
+    lk.href = "https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap";
     document.head.appendChild(lk);
   }
 
@@ -68,7 +68,7 @@
 .gm-toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#2a1030;border:1px solid var(--bad);color:#fff;padding:10px 14px;border-radius:10px;z-index:50;max-width:90vw;font-weight:600}
 .gm-pulls{display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:6px}
 .gm-pull{border-radius:10px;padding:6px;text-align:center;font-size:.75rem;background:var(--panel2);border:2px solid var(--line);animation:gmIn .35s ease both}
-.gm-rar{font:700 .8rem "Pixelify Sans",system-ui,sans-serif;text-shadow:0 1px 0 #000}
+.gm-rar{font:400 .58rem/1.6 "Press Start 2P",monospace;text-shadow:0 1px 0 #000}
 .gm-rar.r-mythique,.gm-rar.r-celeste,.gm-rar.r-secret{animation:gmGlow 1.6s ease-in-out infinite alternate}
 @keyframes gmGlow{from{text-shadow:0 1px 0 #000}to{text-shadow:0 1px 0 #000,0 0 8px currentColor}}
 .gm-pull{border-radius:4px;background:#14121f}
@@ -77,19 +77,19 @@
 .gm-help{font-size:.75rem;color:var(--mut)}.gm-help summary{cursor:pointer;color:#f3d58a}.gm-help div{margin-top:2px}
 .gm-hint{font-size:.82rem;color:var(--mut);margin:4px 0 0;padding-left:16px}
 /* ===== big reveal for Mythique and better ===== */
-.gm-reveal{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;background:#05040a;overflow:hidden;cursor:pointer;animation:rvIn .4s ease both;font-family:"Pixelify Sans",system-ui,sans-serif}
+.gm-reveal{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;background:#05040a;overflow:hidden;cursor:pointer;animation:rvIn .4s ease both;font-family:"Press Start 2P",monospace}
 .gm-rays{position:absolute;left:50%;top:45%;width:240vmax;height:240vmax;margin:-120vmax 0 0 -120vmax;background:repeating-conic-gradient(from 0deg,var(--c) 0deg 7deg,transparent 7deg 22deg);opacity:0;animation:rvRays 8s linear .9s infinite,rvRayIn .6s ease .9s forwards;mask:radial-gradient(circle,#000 0,transparent 55%);-webkit-mask:radial-gradient(circle,#000 0,transparent 55%)}
 .gm-orb{position:absolute;left:50%;top:45%;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;background:radial-gradient(circle,#fff,var(--c) 45%,transparent 70%);animation:rvOrb .9s ease-in forwards}
 .gm-flash{position:absolute;inset:0;background:#fff;opacity:0;animation:rvFlash .5s ease-out .85s}
 .gm-rv-in{position:relative;text-align:center;color:#fff;opacity:0;animation:rvFade .3s ease 1s forwards}
-.gm-rv-tier{font-size:2.6rem;font-weight:700;color:var(--c);letter-spacing:.12em;text-shadow:0 0 18px var(--c),0 3px 0 #000;animation:rvSlam .5s cubic-bezier(.2,1.6,.4,1) 1s both}
+.gm-rv-tier{font-size:1.5rem;font-weight:400;color:var(--c);letter-spacing:.12em;text-shadow:0 0 18px var(--c),0 3px 0 #000;animation:rvSlam .5s cubic-bezier(.2,1.6,.4,1) 1s both}
 .gm-rv-art{margin:14px auto;width:144px;height:144px;display:flex;align-items:flex-end;justify-content:center;animation:rvArt 1.2s ease 1.2s both;filter:drop-shadow(0 0 12px var(--c))}
 .gm-rv-art .gm-art{width:144px!important;height:144px!important;font-size:2.4rem;border-radius:8px}
 .gm-rv-art .gm-art.gms-box{background:none!important}
 .gm-rv-name,.gm-rv-cls{position:relative;background:rgba(5,4,10,.55);display:table;margin:0 auto;padding:0 8px}
-.gm-rv-name{font-size:1.4rem;font-weight:700;text-shadow:0 2px 0 #000;animation:rvUp .5s ease 1.9s both}
-.gm-rv-cls{color:#cfc9ff;animation:rvUp .5s ease 2.05s both}
-.gm-rv-tap{margin-top:22px;font-size:.85rem;color:#a39fcc;animation:rvFade .4s ease 2.6s both, rvBlink 1.2s ease-in-out 3s infinite}
+.gm-rv-name{font-size:.85rem;line-height:1.6;font-weight:400;text-shadow:0 2px 0 #000;animation:rvUp .5s ease 1.9s both}
+.gm-rv-cls{color:#cfc9ff;font-size:.6rem;line-height:1.8;animation:rvUp .5s ease 2.05s both}
+.gm-rv-tap{margin-top:22px;font-size:.55rem;color:#a39fcc;animation:rvFade .4s ease 2.6s both, rvBlink 1.2s ease-in-out 3s infinite}
 .gm-star{position:absolute;top:-10px;width:3px;height:3px;background:#fff;box-shadow:0 0 6px var(--c);animation:rvStar linear infinite}
 .gm-reveal.r-secret .gm-rays{animation:rvRays 8s linear .9s infinite,rvRayIn .6s ease .9s forwards,rvHue 2s linear infinite}
 .gm-reveal.r-secret .gm-rv-tier{animation:rvSlam .5s cubic-bezier(.2,1.6,.4,1) 1s both,rvHue 2s linear infinite}
@@ -116,7 +116,11 @@
 .gm-ov .gm-card{max-width:420px;width:100%}
 /* ===== skin: stone panels, gold buttons, pixel icons ===== */
 .gm{font-family:system-ui,sans-serif}
-.gm h3,.gm-tabs button,.gm-res span,.gm-btn,.gm-tap{font-family:"Pixelify Sans",system-ui,sans-serif;letter-spacing:.02em}
+.gm h3,.gm-tabs button,.gm-res span,.gm-btn,.gm-tap{font-family:"Press Start 2P",monospace;font-weight:400;letter-spacing:0}
+.gm h3{font-size:.78rem;line-height:1.5}
+.gm-res span{font-size:.62rem}
+.gm-tabs button{font-size:.5rem!important}
+.gm-btn{font-size:.62rem;line-height:1.5}
 .gm-ic{width:22px;height:22px;object-fit:contain;vertical-align:-5px;image-rendering:auto}
 .gm-ic.big{width:33px;height:33px;image-rendering:pixelated;vertical-align:middle}
 .gm-card{background:none;border:22px solid transparent;border-image:url("${ui("panel.png")}") 22 fill round;border-radius:0;padding:2px 2px 4px;image-rendering:pixelated}
@@ -130,7 +134,7 @@
 .gm-btn,.gm-btn.alt,.gm-btn.gold{background:none;border:9px solid transparent;border-radius:0;border-image:url("${ui("btn-gold.png")}") 9 10 fill stretch;padding:0 6px;min-height:22px;color:#2a1606;text-shadow:0 1px 0 #f7e097;image-rendering:pixelated}
 .gm-btn.alt{border-image-source:url("${ui("btn-alt.png")}");color:#fff;text-shadow:0 1px 0 #1a0b24}
 .gm-btn:not(:disabled):active{transform:translateY(1px)}
-.gm-tap{background:none;border:10px solid transparent;border-radius:0;border-image:url("${ui("btn-red.png")}") 9 10 fill stretch;box-shadow:none;padding:12px;font-size:1.5rem;text-shadow:0 2px 0 #3a0a12;image-rendering:pixelated;display:flex;align-items:center;justify-content:center;gap:10px}
+.gm-tap{background:none;border:10px solid transparent;border-radius:0;border-image:url("${ui("btn-red.png")}") 9 10 fill stretch;box-shadow:none;padding:12px;font-size:1rem;text-shadow:0 2px 0 #3a0a12;image-rendering:pixelated;display:flex;align-items:center;justify-content:center;gap:10px}
 .gm-tap:active{transform:translateY(2px);box-shadow:none}
 .gm-bar{height:16px;border:4px solid transparent;border-radius:0;border-image:url("${ui("bar-frame.png")}") 4 fill stretch;background:none;image-rendering:pixelated}
 .gm-bar>i{background:repeating-linear-gradient(90deg,transparent 0 9px,rgba(0,0,0,.35) 9px 10px),linear-gradient(180deg,#ff8a7a,#d8434e 60%,#a12d3a)}
@@ -158,11 +162,11 @@
 .gm-thp{position:absolute;left:6px;top:20px;width:46%;height:14px;border:4px solid transparent;border-image:url("${ui("bar-frame.png")}") 4 fill stretch;image-rendering:pixelated}
 .gm-thp>i{display:block;height:100%;background:repeating-linear-gradient(90deg,transparent 0 9px,rgba(0,0,0,.35) 9px 10px),linear-gradient(180deg,#9ef08a,#4fbf6a 60%,#2f7d44);transition:width .25s}
 .gm-thp.low>i{background:repeating-linear-gradient(90deg,transparent 0 9px,rgba(0,0,0,.35) 9px 10px),linear-gradient(180deg,#ffd27a,#e0902f 60%,#a85d1c)}
-.gm-thp>span{position:absolute;left:0;right:0;top:-17px;white-space:nowrap;font:700 10px "Pixelify Sans",system-ui,sans-serif;color:#fff;text-shadow:0 1px 0 #000}
+.gm-thp>span{position:absolute;left:0;right:0;top:-17px;white-space:nowrap;font:400 8px "Press Start 2P",monospace;color:#fff;text-shadow:0 1px 0 #000}
 .gm-pop.hurt{color:#ff7a7a}.gm-pop.heal{color:#7dff8a}
 @keyframes gmFoeHit{0%{transform:none}35%{transform:translateX(5px);filter:brightness(2.2)}100%{transform:none}}
-.gm-pop{position:absolute;font:700 15px "Pixelify Sans",system-ui,sans-serif;color:#fff;text-shadow:0 2px 0 #000,1px 0 0 #000,-1px 0 0 #000;animation:gmPop .8s ease-out forwards;pointer-events:none;z-index:3}
-.gm-pop.tap{color:#ffd54a;font-size:18px}
+.gm-pop{position:absolute;font:400 11px "Press Start 2P",monospace;color:#fff;text-shadow:0 2px 0 #000,1px 0 0 #000,-1px 0 0 #000;animation:gmPop .8s ease-out forwards;pointer-events:none;z-index:3}
+.gm-pop.tap{color:#ffd54a;font-size:13px}
 @keyframes gmPop{from{transform:translateY(0);opacity:1}to{transform:translateY(-28px);opacity:0}}
 @media (prefers-reduced-motion:reduce){.gm-hero,.gm-foe{transition:none}.gm-foe.hit img,.gm-pop{animation-duration:.01s}}
 `;
