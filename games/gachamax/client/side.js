@@ -97,6 +97,7 @@
     if (d.info) info = d.info;
     if (d.pull) { pullResult = d.pull; tab = "gacha"; }
     if (d.offline) showOffline(d.offline);
+    if (typing() && !d.pull) return; // keep the keyboard open; the next refresh will redraw
     render();
   });
   socket.on("gm:error", ({ message }) => toast(message));
@@ -115,8 +116,17 @@
 
   // ---------- render ----------
   const TABS = [["donjon", "⚔️ Donjon"], ["equipe", "🛡️ Équipe"], ["mine", "⛏️ Mine"], ["forge", "🔨 Forge"], ["gacha", "✨ Gacha"], ["defis", "📅 Défis"]];
+  // Text fields (hero name, rename…) must survive the automatic refresh every 5 s:
+  // while the player is typing we don't redraw, and otherwise we put back what was typed.
+  const typing = () => { const a = document.activeElement; return !!(a && root.contains(a) && a.tagName === "INPUT" && a.type !== "checkbox"); };
   function render() {
     if (!V || !R) return;
+    const typed = {};
+    root.querySelectorAll("input[id]").forEach((i) => { if (i.type !== "checkbox") typed[i.id] = i.value; });
+    draw();
+    Object.keys(typed).forEach((id) => { const i = root.querySelector("#" + id); if (i && !i.value) i.value = typed[id]; });
+  }
+  function draw() {
     const top = `<div class="gm-res"><span>💰 ${fmt(V.gold)}</span><span style="color:var(--orb)">🔮 ${V.orbs} Orbes</span><span>🏔️ Étage ${V.dungeon.floor}</span></div>`;
     if (!V.units.length || createOpen) { root.innerHTML = `<div class="gm">${top}${createView()}</div>`; bindCreate(); return; }
     const tabs = `<div class="gm-tabs">${TABS.map(([id, label]) => `<button data-tab="${id}" class="${tab === id ? "on" : ""}">${label}</button>`).join("")}</div>`;
