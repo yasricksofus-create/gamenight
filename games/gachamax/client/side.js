@@ -106,6 +106,13 @@
 @keyframes rvStar{to{transform:translateY(110vh)}}
 @keyframes rvHue{to{filter:hue-rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.gm-reveal *{animation-duration:.01s!important;animation-delay:0s!important}}
+.gm-mini{padding:4px 5px 6px}
+.gm-mini-top{display:flex;justify-content:space-between;gap:4px;margin-bottom:4px;white-space:nowrap}
+.gm-mini-top .gm-ic{width:16px;height:16px;vertical-align:-3px}
+.gm-mini .gm-stage{height:120px;margin:0 0 4px}
+.gm-mini .gm-bar{margin:2px 0 4px}
+.gm-mini .gm-tap{padding:6px;font-size:.75rem!important;margin-top:4px}
+.gm-mini .gm-tap .gm-ic{width:22px;height:22px}
 .gm-rates{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));white-space:nowrap;gap:2px 8px;font-size:.8rem;margin:6px 0}
 @keyframes gmIn{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
 .gm-classes{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px}
@@ -239,6 +246,14 @@
   function draw() {
     const top = `<div class="gm-res"><span>${ic("or")} ${fmt(V.gold)}</span><span style="color:var(--orb)">${ic("orbe")} ${V.orbs} Orbes</span><span>${ic("etage")} Étage ${V.dungeon.floor}</span></div>`;
     if (!V.units.length || createOpen) { root.innerHTML = `<div class="gm">${top}${createView()}</div>`; bindCreate(); return; }
+    if (mini()) { // small floating window over another game: just the fight
+      root.innerHTML = miniView();
+      const ms = root.querySelector("#gm-stage-slot");
+      if (ms) ms.replaceWith(sceneEl());
+      if (window.GMSprite) GMSprite.upgrade(root);
+      bind();
+      return;
+    }
     const tabs = `<div class="gm-tabs">${TABS.map(([id, label]) => `<button data-tab="${id}" class="${tab === id ? "on" : ""}">${ic(id)}${label}</button>`).join("")}</div>`;
     const body = { donjon: donjonView, equipe: equipeView, mine: mineView, forge: forgeView, gacha: gachaView, defis: defisView }[tab]();
     root.innerHTML = `<div class="gm">${top}${tabs}${body}</div>`;
@@ -357,7 +372,7 @@
   // the team attacks in turn, one hero at a time, at the real damage rate
   let strikeAt = 0;
   setInterval(() => {
-    if (!V || !R || tab !== "donjon" || document.hidden || !V.dungeon.dps) return;
+    if (!V || !R || !onDonjon() || document.hidden || !V.dungeon.dps) return;
     const n = Math.max(1, V.team.length), every = (R.DUNGEON.roundSeconds * 1000) / n;
     if (Date.now() - strikeAt < every) return;
     strikeAt = Date.now();
@@ -365,7 +380,7 @@
   }, 100);
   let foeAt = 0;
   setInterval(() => {
-    if (!V || !R || tab !== "donjon" || document.hidden || !V.dungeon.dps) return;
+    if (!V || !R || !onDonjon() || document.hidden || !V.dungeon.dps) return;
     if (Date.now() - foeAt < R.DUNGEON.roundSeconds * 1000) return;
     foeAt = Date.now() + 350; // a little out of step with the team
     foeStrike();
@@ -378,6 +393,23 @@
   }
 
   // ----- dungeon -----
+  // ----- small floating window (the drawer's "Réduire" mode) -----
+  const mini = () => !!(window.SIDE && window.SIDE.mode === "mini");
+  const onDonjon = () => tab === "donjon" || mini();
+  window.addEventListener("gn:side-mode", () => render());
+  function miniView() {
+    const d = V.dungeon;
+    const team = V.team.map((id) => V.units.find((u) => u.id === id)).filter(Boolean);
+    const hpPct = Math.max(0, Math.min(100, (d.monster.cur / d.monster.hp) * 100));
+    return `<div class="gm gm-mini">
+      <div class="gm-mini-top"><span>${ic("etage")} ${d.farming ? "Entraîn. " + d.fighting : "Étage " + d.floor}</span><span>${ic("or")} ${fmt(V.gold)}</span><span>${ic("orbe")} ${V.orbs}</span></div>
+      <div id="gm-stage-slot"></div>
+      <div class="gm-row" style="justify-content:space-between;gap:4px"><b>${esc(d.monster.name)}</b><span class="gm-mut" id="gm-mhp">${fmt(d.monster.cur)} / ${fmt(d.monster.hp)}</span></div>
+      <div class="gm-bar"><i id="gm-mbar" style="width:${hpPct}%"></i></div>
+      ${d.blocked ? `<p style="color:var(--bad);margin:4px 0 0">${ic("ko")} Gardien trop fort : entraînement</p>` : ""}
+      ${team.length ? `<button class="gm-tap" id="gm-tap">${ic("donjon")} Frapper !</button>` : "<p>Ajoute des persos à ton équipe.</p>"}
+    </div>`;
+  }
   function donjonView() {
     const d = V.dungeon;
     const team = V.team.map((id) => V.units.find((u) => u.id === id)).filter(Boolean);
@@ -612,7 +644,7 @@
   }, 400);
   setInterval(() => { if (!document.hidden) send("sync"); }, 5000);
   setInterval(() => {
-    if (!V || tab !== "donjon") return;
+    if (!V || !onDonjon()) return;
     const d = V.dungeon, el = document.getElementById("gm-mbar"), txt = document.getElementById("gm-mhp");
     if (!el || !d.dps) return;
     let cur = d.monster.cur - d.dps * ((Date.now() - lastAt) / 1000);

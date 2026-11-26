@@ -4,12 +4,19 @@
 // game. The side game runs in its own small page (/side.html, in an iframe), so it
 // never touches the main game's code or styles.
 //
+// Two sizes: the big drawer (88 % of the screen) and a small floating window
+// ("Réduire") that stays over the main game, can be dragged, and keeps playing.
+// The side page is told its size by a message {gnSide:"mode", mode:"mini"|"full"}
+// so it can draw a compact view; a side game that ignores it still works (just small).
+//
 // Rule: the drawer must never make you miss the main game. We watch the main game
 // area (#game-root): when new buttons appear there (= the game waits for you), the
-// drawer shows "Le jeu t'attend !" and closes by itself.
+// big drawer shows "Le jeu t'attend !" and shrinks to the small window by itself.
 (function () {
   let games = [];
   let current = null;      // open game id
+  let mode = "full";       // "full" (big drawer) or "mini" (small floating window)
+  const POS_KEY = "gn_side_mini_pos";
   const frames = {};       // id -> iframe (kept alive: no reload when reopened)
 
   function css() {
@@ -25,7 +32,16 @@
 .sd-alert{display:none;margin:0 10px 8px;padding:10px;border-radius:10px;background:#ffd54a;color:#1a1030;font:700 15px system-ui,sans-serif;text-align:center}
 .sd-alert.on{display:block;animation:sdp .5s ease 2}
 @keyframes sdp{50%{transform:scale(1.04)}}
-.sd-panel iframe{flex:1;border:0;width:100%;background:#0d0b18}`;
+.sd-panel iframe{flex:1;border:0;width:100%;background:#0d0b18}
+.sd-head .sd-mini-btn{background:#3a3566}
+/* small floating window */
+.sd-panel.mini{left:auto;top:auto;right:10px;bottom:calc(84px + env(safe-area-inset-bottom,0px));width:236px;height:286px;border-radius:12px;transform:none;transition:none;border:2px solid #6b4a1f;box-shadow:0 8px 28px rgba(0,0,0,.65)}
+.sd-panel.mini .sd-head{padding:3px 4px 3px 8px;font-size:12px;cursor:grab;touch-action:none;user-select:none;background:#1b1930;border-radius:10px 10px 0 0}
+.sd-panel.mini .sd-head .t{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sd-panel.mini .sd-head button{font-size:12px;padding:4px 9px}
+.sd-panel.mini .sd-alert{margin:0;border-radius:0;font-size:11px;padding:4px}
+.sd-panel.mini.ping{animation:sdping .45s ease 3}
+@keyframes sdping{50%{border-color:#ffd54a;box-shadow:0 0 0 4px rgba(255,213,74,.5),0 8px 28px rgba(0,0,0,.65)}}`;
     document.head.appendChild(st);
   }
 
@@ -47,11 +63,13 @@
     panel = document.createElement("div");
     panel.className = "sd-panel";
     panel.setAttribute("aria-hidden", "true");
-    panel.innerHTML = '<div class="sd-head"><span class="t"></span><button type="button" class="sd-close">Revenir au jeu ↓</button></div><div class="sd-alert" role="alert">Le jeu t\'attend !</div>';
+    panel.innerHTML = '<div class="sd-head"><span class="t"></span><button type="button" class="sd-mini-btn">Réduire</button><button type="button" class="sd-close">Revenir au jeu ↓</button></div><div class="sd-alert" role="alert">Le jeu t\'attend !</div>';
     title = panel.querySelector(".t");
     alertEl = panel.querySelector(".sd-alert");
     panel.querySelector(".sd-close").onclick = close;
+    panel.querySelector(".sd-mini-btn").onclick = () => setMode(mode === "mini" ? "full" : "mini");
     document.body.appendChild(panel);
+    drag(panel.querySelector(".sd-head"));
   }
 
   function open(id) {
@@ -68,16 +86,61 @@
       panel.appendChild(f);
     }
     frames[id].style.display = "";
+    frames[id].onload = () => tellMode();
     alertEl.classList.remove("on");
     panel.classList.add("open");
     panel.setAttribute("aria-hidden", "false");
+    setMode("full");
     snapshot = buttonsSignature();
   }
   function close() {
     current = null;
-    panel.classList.remove("open");
+    panel.classList.remove("open", "mini");
+    panel.style.left = panel.style.top = panel.style.right = panel.style.bottom = "";
     panel.setAttribute("aria-hidden", "true");
   }
+  // big drawer <-> small window (the iframe stays: the game keeps running)
+  function setMode(m) {
+    mode = m;
+    panel.classList.toggle("mini", m === "mini");
+    panel.querySelector(".sd-mini-btn").textContent = m === "mini" ? "⤢" : "Réduire";
+    panel.querySelector(".sd-mini-btn").title = m === "mini" ? "Agrandir" : "Réduire en petite fenêtre";
+    panel.querySelector(".sd-close").textContent = m === "mini" ? "✕" : "Revenir au jeu ↓";
+    alertEl.classList.remove("on");
+    if (m === "mini") placeMini(); else { panel.style.left = panel.style.top = panel.style.right = panel.style.bottom = ""; }
+    tellMode();
+  }
+  function tellMode() {
+    const f = current && frames[current];
+    if (f && f.contentWindow) try { f.contentWindow.postMessage({ gnSide: "mode", mode }, location.origin); } catch (e) {}
+  }
+  // ---- the small window can be dragged by its title bar; its place is remembered ----
+  function placeMini(pos) {
+    if (!pos) { try { pos = JSON.parse(localStorage.getItem(POS_KEY) || "null"); } catch (e) { pos = null; } }
+    if (!pos) { panel.style.left = panel.style.top = panel.style.right = panel.style.bottom = ""; return; }
+    const w = panel.offsetWidth || 236, h = panel.offsetHeight || 286;
+    const x = Math.max(0, Math.min(window.innerWidth - w, pos.x)), y = Math.max(0, Math.min(window.innerHeight - h, pos.y));
+    panel.style.left = x + "px"; panel.style.top = y + "px"; panel.style.right = "auto"; panel.style.bottom = "auto";
+  }
+  function drag(handle) {
+    let start = null;
+    handle.addEventListener("pointerdown", (e) => {
+      if (mode !== "mini" || e.target.closest("button")) return;
+      const r = panel.getBoundingClientRect();
+      start = { dx: e.clientX - r.left, dy: e.clientY - r.top };
+      handle.setPointerCapture(e.pointerId);
+    });
+    handle.addEventListener("pointermove", (e) => { if (start) placeMini({ x: e.clientX - start.dx, y: e.clientY - start.dy }); });
+    const end = () => {
+      if (!start) return;
+      start = null;
+      const r = panel.getBoundingClientRect();
+      try { localStorage.setItem(POS_KEY, JSON.stringify({ x: r.left, y: r.top })); } catch (e) {}
+    };
+    handle.addEventListener("pointerup", end);
+    handle.addEventListener("pointercancel", end);
+  }
+  window.addEventListener("resize", () => { if (current && mode === "mini") placeMini(); });
   // the side page can ask to close itself
   window.addEventListener("message", (e) => {
     if (e.origin === location.origin && e.data && e.data.gnSide === "close") close();
@@ -102,9 +165,14 @@
     const sig = buttonsSignature();
     if (sig && sig !== snapshot) {
       snapshot = sig;
-      alertEl.classList.add("on");
       if (navigator.vibrate) try { navigator.vibrate(120); } catch (e) {}
-      setTimeout(() => { if (current) close(); }, 1300);
+      if (mode === "full") {
+        // big drawer: warn, then shrink to the small window (the game goes on)
+        alertEl.classList.add("on");
+        setTimeout(() => { if (current && mode === "full") setMode("mini"); }, 1300);
+      } else {
+        panel.classList.remove("ping"); void panel.offsetWidth; panel.classList.add("ping");
+      }
     } else snapshot = sig;
   }
   function watch() {
