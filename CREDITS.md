@@ -13,3 +13,7 @@ Auteurs : Stephen Challener (Redshrike), Johannes Sjölund (wulax), Luke Mehl, b
 Dr. Jamgo, Benjamin K. Smith (BenCreating), Eliza Wyatt (ElizaWy), JaidynReiman, Evert,
 TheraHedwig, MuffinElZangano, Durrani, Manuel Riecke (MrBeast), Matthew Krohn (makrohn),
 Pierre Vigier (pvigier).
+
+## Gacha MAX — interface
+
+Icônes, cadres, boutons et barres de `games/gachamax/ui/` : images générées avec PixelLab (pixellab.ai) pour ce projet.
