@@ -70,6 +70,8 @@ window.ARN = (function () {
 @keyframes arnBan{0%{opacity:0;transform:translate(-50%,10px)}10%,80%{opacity:1;transform:translate(-50%,0)}100%{opacity:0}}
 /* ===== skin shared with the phone (images in games/gachamax/ui/, made with PixelLab) ===== */
 .arn h2,.arn h3,.arn-btn,.arn-banner,#arn-round{font-family:"Press Start 2P",monospace;font-weight:400;letter-spacing:0;line-height:1.5}
+.arn,.arn *{font-family:"Press Start 2P",monospace!important;font-weight:400!important}
+.arn{font-size:.75rem;line-height:1.8}
 .arn h2{font-size:1.1rem}.arn h3{font-size:.85rem}.arn-btn{font-size:.7rem}.arn-banner{font-size:1rem}
 .arn-card{background:none;border:22px solid transparent;border-image:url("/games/gachamax/ui/panel.png") 22 fill round;border-radius:0;padding:2px 4px 6px;image-rendering:pixelated}
 .arn-card h2,.arn-card h3{color:#f3d58a;text-shadow:0 2px 0 #0b0914}

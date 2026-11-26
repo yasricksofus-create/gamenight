@@ -74,8 +74,8 @@
 .gm-pull{border-radius:4px;background:#14121f}
 .gm-ev{display:flex;gap:10px;align-items:center;padding:8px;margin-bottom:8px;border:2px solid #6b4a1f;background:linear-gradient(90deg,rgba(224,176,74,.18),rgba(20,18,31,.6));box-shadow:0 2px 0 #000}
 .gm-ev.secret{border-color:#cfd8ff;background:linear-gradient(90deg,rgba(255,255,255,.14),rgba(20,18,31,.6))}
-.gm-help{font-size:.75rem;color:var(--mut)}.gm-help summary{cursor:pointer;color:#f3d58a}.gm-help div{margin-top:2px}
-.gm-hint{font-size:.82rem;color:var(--mut);margin:4px 0 0;padding-left:16px}
+.gm-help{font-size:.55rem;color:var(--mut)}.gm-help summary{cursor:pointer;color:#f3d58a}.gm-help div{margin-top:2px}
+.gm-hint{font-size:.55rem;color:var(--mut);margin:4px 0 0;padding-left:16px}
 /* ===== big reveal for Mythique and better ===== */
 .gm-reveal{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;background:#05040a;overflow:hidden;cursor:pointer;animation:rvIn .4s ease both;font-family:"Press Start 2P",monospace}
 .gm-rays{position:absolute;left:50%;top:45%;width:240vmax;height:240vmax;margin:-120vmax 0 0 -120vmax;background:repeating-conic-gradient(from 0deg,var(--c) 0deg 7deg,transparent 7deg 22deg);opacity:0;animation:rvRays 8s linear .9s infinite,rvRayIn .6s ease .9s forwards;mask:radial-gradient(circle,#000 0,transparent 55%);-webkit-mask:radial-gradient(circle,#000 0,transparent 55%)}
@@ -106,7 +106,7 @@
 @keyframes rvStar{to{transform:translateY(110vh)}}
 @keyframes rvHue{to{filter:hue-rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.gm-reveal *{animation-duration:.01s!important;animation-delay:0s!important}}
-.gm-rates{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));white-space:nowrap;gap:2px 8px;font-size:.8rem;margin:6px 0}
+.gm-rates{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));white-space:nowrap;gap:2px 8px;font-size:.8rem;margin:6px 0}
 @keyframes gmIn{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
 .gm-classes{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px}
 .gm-classes button{text-align:left;font:inherit;font-size:.8rem;padding:8px;border-radius:10px;border:2px solid var(--line);background:var(--panel2);color:var(--fg);cursor:pointer}
@@ -116,7 +116,13 @@
 .gm-ov .gm-card{max-width:420px;width:100%}
 /* ===== skin: stone panels, gold buttons, pixel icons ===== */
 .gm{font-family:system-ui,sans-serif}
-.gm h3,.gm-tabs button,.gm-res span,.gm-btn,.gm-tap{font-family:"Press Start 2P",monospace;font-weight:400;letter-spacing:0}
+/* the whole game in the pixel font (it is wide: smaller sizes, more line height) */
+.gm,.gm *,.gm-ov,.gm-ov *{font-family:"Press Start 2P",monospace!important;font-weight:400!important;letter-spacing:0}
+.gm{font-size:.58rem;line-height:1.8}
+.gm *:not(h3):not(.gm-tap):not(.gm-pop):not(.gm-rar):not(.gm-tabs button):not(.gm-btn):not(.gm-res span){font-size:inherit!important}
+.gm h3{font-size:.72rem!important}
+.gm b,.gm strong{color:#fff}
+.gm input,.gm select{font-size:.6rem}
 .gm h3{font-size:.78rem;line-height:1.5}
 .gm-res span{font-size:.62rem}
 .gm-tabs button{font-size:.5rem!important}
