@@ -103,6 +103,24 @@
 .gm-classes button{border-radius:4px;background:#14121f}
 .gm-classes button.on{border-color:#e0b04a;background:#262147}
 .gm-ov .gm-card{max-width:420px}
+/* ===== dungeon scene: the team (left) hits the monster (right) ===== */
+.gm-stage{position:relative;height:120px;margin:2px 0 8px;background:#0b0914 center bottom/auto 120px repeat-x;image-rendering:pixelated;overflow:hidden;border:2px solid #000;box-shadow:0 0 0 1px #6b4a1f}
+.gm-heroes{position:absolute;left:6px;bottom:12px;display:flex;align-items:flex-end}
+.gm-hero{position:relative;width:46px;height:48px;margin-right:-6px;transition:transform .12s ease-out}
+.gm-hero:nth-child(even){bottom:-4px}
+.gm-hero.lunge{transform:translateX(16px)}
+.gm-hero img,.gm-hero .gms{position:absolute;left:0;bottom:0;width:48px;height:48px;image-rendering:pixelated}
+.gm-hero .gm-ph{position:absolute;left:8px;bottom:0;width:30px;height:38px;border-radius:4px;display:flex;align-items:center;justify-content:center;font:700 12px system-ui;color:#0d0b18;box-shadow:0 2px 0 #000}
+.gm-foe{position:absolute;right:10px;bottom:12px;transition:opacity .35s,transform .35s}
+.gm-foe img{display:block;image-rendering:pixelated}
+.gm-foe.boss img{width:auto;height:72px}
+.gm-foe.hit img{animation:gmFoeHit .22s}
+.gm-foe.dead{opacity:0;transform:translateY(10px)}
+@keyframes gmFoeHit{0%{transform:none}35%{transform:translateX(5px);filter:brightness(2.2)}100%{transform:none}}
+.gm-pop{position:absolute;font:700 15px "Pixelify Sans",system-ui,sans-serif;color:#fff;text-shadow:0 2px 0 #000,1px 0 0 #000,-1px 0 0 #000;animation:gmPop .8s ease-out forwards;pointer-events:none;z-index:3}
+.gm-pop.tap{color:#ffd54a;font-size:18px}
+@keyframes gmPop{from{transform:translateY(0);opacity:1}to{transform:translateY(-28px);opacity:0}}
+@media (prefers-reduced-motion:reduce){.gm-hero,.gm-foe{transition:none}.gm-foe.hit img,.gm-pop{animation-duration:.01s}}
 `;
   document.head.appendChild(st);
 
@@ -170,6 +188,8 @@
     const tabs = `<div class="gm-tabs">${TABS.map(([id, label]) => `<button data-tab="${id}" class="${tab === id ? "on" : ""}">${ic(id)}${label}</button>`).join("")}</div>`;
     const body = { donjon: donjonView, equipe: equipeView, mine: mineView, forge: forgeView, gacha: gachaView, defis: defisView }[tab]();
     root.innerHTML = `<div class="gm">${top}${tabs}${body}</div>`;
+    const slot = root.querySelector("#gm-stage-slot");
+    if (slot) slot.replaceWith(sceneEl());
     if (window.GMSprite) GMSprite.upgrade(root);
     root.querySelectorAll("[data-tab]").forEach((b) => { b.onclick = () => { tab = b.dataset.tab; pullResult = tab === "gacha" ? pullResult : null; render(); }; });
     bind();
@@ -195,6 +215,76 @@
     if (c) c.onclick = () => { createOpen = false; render(); };
   }
 
+  // ----- dungeon scene (kept between redraws so the animations don't restart) -----
+  const scene = { el: null, teamKey: "", foeName: "", turn: 0, lastCur: null };
+  const foeFile = (name) => "monster-" + name.replace(/^Gardien : /, "").split(" ")[0].toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "") + ".png";
+  function heroHtml(u) {
+    const file = u.art ? u.art : "class-" + R.familyOf(u.cls) + ".png";
+    const initials = (u.className || "?").split(/[\s-]+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
+    const ph = `<span class="gm-ph" style="background:${R.classColor(u.cls)}">${esc(initials)}</span>`;
+    return `<span class="gm-hero" data-uid="${esc(u.id)}" title="${esc(u.name)}"><img src="/games/gachamax/sprites/${encodeURIComponent(file)}" alt="" style="transform:scaleX(-1)"
+      data-gms="${esc(file)}" data-size="48" data-flip="1" onerror="this.outerHTML=this.dataset.ph" data-ph='${ph.replace(/'/g, "&#39;")}'></span>`;
+  }
+  function sceneEl() {
+    const d = V.dungeon;
+    const team = V.team.map((id) => V.units.find((u) => u.id === id)).filter(Boolean);
+    if (!scene.el) {
+      scene.el = document.createElement("div");
+      scene.el.className = "gm-stage";
+      scene.el.style.backgroundImage = `url("${ui("dungeon-bg.png")}")`;
+      scene.el.innerHTML = '<div class="gm-heroes"></div><div class="gm-foe"><img alt=""></div>';
+    }
+    const key = team.map((u) => u.id + ":" + u.cls).join(",");
+    if (key !== scene.teamKey) {
+      scene.teamKey = key;
+      scene.el.querySelector(".gm-heroes").innerHTML = team.map(heroHtml).join("");
+    }
+    if (d.monster.name !== scene.foeName) {
+      scene.foeName = d.monster.name;
+      const foe = scene.el.querySelector(".gm-foe");
+      foe.classList.toggle("boss", /^Gardien/.test(d.monster.name));
+      foe.querySelector("img").src = ui(foeFile(d.monster.name));
+    }
+    return scene.el;
+  }
+  const dmgText = (n) => (n < 10 ? (Math.round(n * 10) / 10).toString().replace(".", ",") : fmt(n));
+  function pop(text, cls) {
+    if (!scene.el || !scene.el.isConnected) return;
+    const foe = scene.el.querySelector(".gm-foe");
+    const p = document.createElement("span");
+    p.className = "gm-pop " + (cls || "");
+    p.textContent = text;
+    p.style.right = (20 + Math.random() * 24) + "px";
+    p.style.bottom = (50 + Math.random() * 20) + "px";
+    scene.el.appendChild(p);
+    setTimeout(() => p.remove(), 850);
+    foe.classList.remove("hit"); void foe.offsetWidth; foe.classList.add("hit");
+  }
+  function heroStrike(text, cls) {
+    if (!scene.el || !scene.el.isConnected) return;
+    const heroes = scene.el.querySelectorAll(".gm-hero");
+    if (!heroes.length) return;
+    const h = heroes[scene.turn++ % heroes.length];
+    h.classList.add("lunge");
+    if (window.GMSprite) GMSprite.play(h, "attack");
+    setTimeout(() => { h.classList.remove("lunge"); pop(text, cls); }, 140);
+  }
+  // the team attacks in turn, one hero at a time, at the real damage rate
+  let strikeAt = 0;
+  setInterval(() => {
+    if (!V || !R || tab !== "donjon" || document.hidden || !V.dungeon.dps) return;
+    const n = Math.max(1, V.team.length), every = (R.DUNGEON.roundSeconds * 1000) / n;
+    if (Date.now() - strikeAt < every) return;
+    strikeAt = Date.now();
+    heroStrike(dmgText(V.dungeon.dps * R.DUNGEON.roundSeconds / n));
+  }, 100);
+  function foeDown() {
+    if (!scene.el) return;
+    const foe = scene.el.querySelector(".gm-foe");
+    foe.classList.add("dead");
+    setTimeout(() => foe.classList.remove("dead"), 450);
+  }
+
   // ----- dungeon -----
   function donjonView() {
     const d = V.dungeon;
@@ -202,6 +292,7 @@
     const hpPct = Math.max(0, Math.min(100, (d.monster.cur / d.monster.hp) * 100));
     return `<div class="gm-card">
       <h3>${d.farming ? "Entraînement à l'étage " + d.fighting : "Étage " + d.floor} <span class="gm-mut">(record : ${d.best})</span></h3>
+      <div id="gm-stage-slot"></div>
       <div class="gm-row" style="justify-content:space-between"><b>${esc(d.monster.name)}</b><span class="gm-mut" id="gm-mhp">${fmt(d.monster.cur)} / ${fmt(d.monster.hp)} PV</span></div>
       <div class="gm-bar"><i id="gm-mbar" style="width:${hpPct}%"></i></div>
       <p class="gm-mut">${d.perFloor > 1 ? `Monstre ${Math.min(d.kills + 1, d.perFloor)} / ${d.perFloor} · ` : ""}${d.dps} dégâts/s · un tap = ${d.tapDamage} dégâts</p>
@@ -336,7 +427,7 @@
     const $ = (sel) => root.querySelector(sel);
     const all = (sel, fn) => root.querySelectorAll(sel).forEach((el) => fn(el));
     const tapBtn = $("#gm-tap");
-    if (tapBtn) tapBtn.addEventListener("pointerdown", (e) => { e.preventDefault(); pendingTaps++; tapBtn.style.filter = "brightness(1.3)"; setTimeout(() => { tapBtn.style.filter = ""; }, 80); });
+    if (tapBtn) tapBtn.addEventListener("pointerdown", (e) => { e.preventDefault(); pendingTaps++; heroStrike(dmgText(V.dungeon.tapDamage), "tap"); tapBtn.style.filter = "brightness(1.3)"; setTimeout(() => { tapBtn.style.filter = ""; }, 80); });
     const nb = $("#gm-new"); if (nb) nb.onclick = () => { createOpen = true; render(); };
     all("[data-team]", (b) => { b.onclick = () => {
       const id = b.dataset.team;
@@ -368,6 +459,8 @@
     if (!el || !d.dps) return;
     let cur = d.monster.cur - d.dps * ((Date.now() - lastAt) / 1000);
     while (cur < 0) cur += d.monster.hp; // the next monster
+    if (scene.lastCur != null && cur > scene.lastCur + d.monster.hp * 0.2) foeDown();
+    scene.lastCur = cur;
     el.style.width = Math.max(0, Math.min(100, (cur / d.monster.hp) * 100)) + "%";
     if (txt) txt.textContent = fmt(cur) + " / " + fmt(d.monster.hp) + " PV";
   }, 200);

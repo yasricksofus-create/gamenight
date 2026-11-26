@@ -90,7 +90,7 @@
     return `<div class="arn" style="padding-top:44px">
       <div class="arn-row" style="justify-content:space-between;margin-bottom:10px;padding-right:150px"><b id="arn-round">Tour ${b.round}</b>
       ${isRaid ? `<span>Bonus du soutien : <b id="arn-bonus">+${Math.round(b.bonus[0] * 100)} %</b></span>` : ""}</div>
-      <div class="arn-row" style="align-items:flex-start;flex-wrap:nowrap;gap:24px">${side(s0, isRaid ? "Les héros" : "Camp bleu")}${isRaid ? `<div style="flex:0 0 36%">${s1.map(unitBox).join("")}</div>` : side(s1, "Camp rouge")}</div>
+      <div class="arn-row arn-battle" style="align-items:flex-start;flex-wrap:nowrap;gap:24px">${side(s0, isRaid ? "Les héros" : "Camp bleu")}${isRaid ? `<div style="flex:0 0 36%">${s1.map(unitBox).join("")}</div>` : side(s1, "Camp rouge")}</div>
       <p class="arn-mut" id="arn-log" style="min-height:1.4em;font-size:1.05rem;margin-top:10px"></p></div>`;
   }
   function resultView() {

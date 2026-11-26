@@ -414,7 +414,8 @@
   // 6. Dungeon (incremental): monsters, rewards, mini-bosses
   // ======================================================================
   const DUNGEON = { perFloor: 5, roundSeconds: 1.2, bossEvery: 10, bossMaxRounds: 30, tapShare: 0.25 };
-  const MONSTER_NAMES = ["Gobelin", "Slime", "Squelette", "Loup sombre", "Chauve-souris", "Golem de boue", "Spectre", "Orc", "Basilic", "Liche"];
+  // names match the pictures in games/gachamax/ui/monster-<first word>.png
+  const MONSTER_NAMES = ["Gobelin", "Goule", "Squelette géant", "Ondin", "Minotaure", "Bourreau", "Démon", "Barbare", "Troll", "Chaman"];
   function monster(floor) {
     const n = Math.max(1, floor);
     const boss = n % DUNGEON.bossEvery === 0;

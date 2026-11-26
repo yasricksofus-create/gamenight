@@ -67,8 +67,25 @@ window.ARN = (function () {
 .arn-pop.crit{color:#ffd54a;font-size:1.7rem}.arn-pop.heal{color:#5fd36a}.arn-pop.miss{color:#a39fcc;font-size:1rem}
 @keyframes arnPop{from{transform:translateY(0);opacity:1}to{transform:translateY(-34px);opacity:0}}
 .arn-banner{position:fixed;left:50%;top:18%;transform:translateX(-50%);background:#2a1030;border:2px solid var(--gold);color:#fff;font-weight:800;font-size:1.6rem;padding:14px 26px;border-radius:14px;z-index:40;animation:arnBan 2.2s ease forwards;text-align:center;max-width:90vw}
-@keyframes arnBan{0%{opacity:0;transform:translate(-50%,10px)}10%,80%{opacity:1;transform:translate(-50%,0)}100%{opacity:0}}`;
+@keyframes arnBan{0%{opacity:0;transform:translate(-50%,10px)}10%,80%{opacity:1;transform:translate(-50%,0)}100%{opacity:0}}
+/* ===== skin shared with the phone (images in games/gachamax/ui/, made with PixelLab) ===== */
+.arn h2,.arn h3,.arn-btn,.arn-banner,#arn-round{font-family:"Pixelify Sans",system-ui,sans-serif;letter-spacing:.02em}
+.arn-card{background:none;border:22px solid transparent;border-image:url("/games/gachamax/ui/panel.png") 22 fill round;border-radius:0;padding:2px 4px 6px;image-rendering:pixelated}
+.arn-card h2,.arn-card h3{color:#f3d58a;text-shadow:0 2px 0 #0b0914}
+.arn-btn,.arn-btn.gold,.arn-btn.alt{background:none;border:9px solid transparent;border-radius:0;border-image:url("/games/gachamax/ui/btn-alt.png") 9 10 fill stretch;padding:0 8px;min-height:22px;color:#fff;text-shadow:0 1px 0 #1a0b24;image-rendering:pixelated}
+.arn-btn.gold{border-image-source:url("/games/gachamax/ui/btn-gold.png");color:#2a1606;text-shadow:0 1px 0 #f7e097}
+.arn-btn.on{outline:none;filter:brightness(1.25)}
+.arn-bar{height:14px;border:4px solid transparent;border-radius:0;border-image:url("/games/gachamax/ui/bar-frame.png") 4 fill stretch;background:none;image-rendering:pixelated}
+.arn-bar>i{background:repeating-linear-gradient(90deg,transparent 0 9px,rgba(0,0,0,.35) 9px 10px),linear-gradient(180deg,#9ef08a,#4fbf6a 60%,#2f7d44)}
+.arn-bar.boss>i{background:repeating-linear-gradient(90deg,transparent 0 9px,rgba(0,0,0,.35) 9px 10px),linear-gradient(180deg,#ff8a7a,#d8434e 60%,#a12d3a)}
+.arn-unit{background:#14121f;border:2px solid #2c2850;border-radius:4px;box-shadow:0 2px 0 #000}
+.arn-unit.act{border-color:#e0b04a;box-shadow:0 0 0 2px #6b4a1f,0 0 18px rgba(224,176,74,.45)}
+.arn-banner{border-radius:0;border:10px solid transparent;border-image:url("/games/gachamax/ui/btn-gold.png") 9 10 fill stretch;color:#2a1606;text-shadow:0 1px 0 #f7e097;background:none}
+.arn-battle{background:#0b0914 url("/games/gachamax/ui/dungeon-bg.png") center bottom/auto 240px repeat;image-rendering:pixelated;padding:10px;border:2px solid #000;box-shadow:0 0 0 2px #6b4a1f}`;
     document.head.appendChild(st);
+    const lk = document.createElement("link");
+    lk.rel = "stylesheet"; lk.href = "https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&display=swap";
+    document.head.appendChild(lk);
   }
   return { esc, art, miss, family, upgrade, play };
 })();
