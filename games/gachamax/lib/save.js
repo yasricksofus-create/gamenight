@@ -17,7 +17,7 @@ function grantUnit(s, e, now) {
   const t = R.rarityOf(e.rarity);
   const owned = s.gacha.find((g) => g.rosterId === e.id);
   if (owned) { s.fragments[e.id] = (s.fragments[e.id] || 0) + t.frag; return { dup: true, frag: t.frag }; }
-  s.gacha.push({ id: uid(s, "g"), rosterId: e.id, awaken: 0, weaponId: null });
+  s.gacha.push({ id: uid(s, "g"), rosterId: e.id, awaken: 0, weaponId: null, level: 1, xp: 0 });
   return { dup: false };
 }
 // The Secret unit of a running event: `pct` % chance to get it (boss, pull, forge…).
@@ -54,6 +54,11 @@ function normalize(s, now) {
   if (!s || typeof s !== "object") return e;
   for (const k of Object.keys(e)) if (s[k] === undefined || s[k] === null) s[k] = e[k];
   for (const k of ["mats", "dungeon", "mine", "daily", "stats", "tap", "forge"]) s[k] = Object.assign({}, e[k], s[k]);
+  // gacha units used to have a fixed level: they keep it and now level up from there
+  s.gacha.forEach((g) => {
+    if (g.level == null) { const e = rosterById(g.rosterId); g.level = e ? R.rarityOf(e.rarity).level : 1; }
+    if (g.xp == null) g.xp = 0;
+  });
   s.v = SAVE_VERSION;
   return s;
 }
@@ -70,7 +75,7 @@ function unitSources(s) {
   s.gacha.forEach((g) => {
     const e = rosterById(g.rosterId);
     if (!e) return;
-    out.push({ id: g.id, name: e.name, cls: e.cls, stats: R.gachaStats(e, g.awaken), level: R.rarityOf(e.rarity).level,
+    out.push({ id: g.id, name: e.name, cls: e.cls, stats: R.gachaStats(e, g.awaken, g.level || 1), level: g.level || 1,
       kind: "gacha", rarity: e.rarity, awaken: g.awaken, rosterId: e.id, weapon: weaponOf(s, g.weaponId), weaponId: g.weaponId, art: e.art || null });
   });
   return out;
@@ -110,14 +115,25 @@ function fight(s, secs, now, gains) {
   const D = s.dungeon;
   const { r, done } = rngOf(s);
   let guard = 0, retreatLogged = false;
+  const levelOf = (id) => { const c = s.chars.find((x) => x.id === id); if (c) return { u: c, max: R.MAX_LEVEL, gacha: false };
+    const g = s.gacha.find((x) => x.id === id); return g ? { u: g, max: R.gachaMaxLevel(g.awaken), gacha: true } : null; };
+  const growing = () => s.team.map(levelOf).filter((x) => x && x.u.level < x.max);
   const heal = (maxHp, amount) => { D.thp = R.clamp(D.thp + amount, 0, maxHp); };
   while (secs > 1e-9 && guard++ < 20000) {
     const bossFloor = D.floor % R.DUNGEON.bossEvery === 0;
-    if (bossFloor && !D.farming && D.recheck) {
+    // the guardian is (re)checked when something changed, and every minute of training
+    if (bossFloor && D.farming && (D.farmSecs || 0) >= 60) { D.farmSecs = 0; D.recheck = true; }
+    if (bossFloor && D.recheck) {
       const chk = R.bossCheck(teamUnits(s), R.monster(D.floor));
       D.recheck = false;
-      if (!chk.ok) { D.farming = true; D.blocked = chk.reason; D.mhp = null; addLog(s, `Le gardien de l'étage ${D.floor} est trop fort : ${chk.reason}`, now); }
-      else { D.blocked = null; }
+      if (!chk.ok) {
+        if (!D.farming || D.blocked !== chk.reason) addLog(s, `Le gardien de l'étage ${D.floor} est trop fort : ${chk.reason}`, now);
+        D.farming = true; D.blocked = chk.reason; D.mhp = null;
+      } else {
+        if (D.farming) { D.farming = false; D.mhp = null; addLog(s, `Ton équipe est prête : elle affronte le gardien de l'étage ${D.floor} !`, now); }
+        D.blocked = null;
+        D.thp = null; // the guardian waits until the team is rested
+      }
     }
     const floor = D.farming ? Math.max(1, D.floor - 1) : D.floor;
     const m = R.monster(floor);
@@ -134,15 +150,17 @@ function fight(s, secs, now, gains) {
     // the team falls before this monster (or before the time is up)
     if (tDown < Math.min(tFirst, secs)) {
       secs -= tDown;
-      D.mhp -= dps * tDown;
+      if (D.farming) D.farmSecs = (D.farmSecs || 0) + tDown;
       D.thp = sus.maxHp; D.mhp = null; D.kills = 0; D.retreats = (D.retreats || 0) + 1;
-      if (!D.farming && D.floor > 1) { D.floor--; D.recheck = true; }
+      if (!D.farming && bossFloor) { D.farming = true; D.blocked = "Ton équipe tombe avant lui : plus de défense, de PV ou un soigneur."; D.farmSecs = 0; }
+      else if (!D.farming && D.floor > 1) { D.floor--; D.recheck = true; }
       if (gains) gains.retreats = (gains.retreats || 0) + 1;
       if (!retreatLogged) { retreatLogged = true; addLog(s, `Ton équipe est à bout de forces : elle recule à l'étage ${D.farming ? floor : D.floor} pour se soigner.`, now); }
       continue;
     }
-    if (tFirst > secs) { D.mhp -= dps * secs; heal(sus.maxHp, -loss * secs); secs = 0; break; }
+    if (tFirst > secs) { D.mhp -= dps * secs; heal(sus.maxHp, -loss * secs); if (D.farming) D.farmSecs = (D.farmSecs || 0) + secs; secs = 0; break; }
     secs -= tFirst;
+    if (D.farming) D.farmSecs = (D.farmSecs || 0) + tFirst;
     heal(sus.maxHp, -loss * tFirst);
     const full = m.hp / dps;
     const rw = R.killRewards(floor, units);
@@ -151,12 +169,14 @@ function fight(s, secs, now, gains) {
     let more = Math.floor(secs / full);
     if (!D.farming) more = Math.min(more, perFloor - D.kills - 1);
     if (loss > 0) more = Math.min(more, Math.floor(D.thp / (loss * full)));
-    s.chars.filter((c) => s.team.includes(c.id) && c.level < R.MAX_LEVEL).forEach((c) => {
-      more = Math.min(more, Math.max(0, Math.ceil((R.xpToNext(c.level) - c.xp) / rw.xp) - 1));
+    growing().forEach(({ u }) => {
+      more = Math.min(more, Math.max(0, Math.ceil((R.xpToNext(u.level) - u.xp) / rw.xp) - 1));
     });
+    if (D.farming) more = Math.min(more, Math.max(0, Math.floor((60 - (D.farmSecs || 0)) / full))); // recheck every minute
     more = Math.max(0, Math.min(more, 100000));
     const k = 1 + more;
     secs -= more * full;
+    if (D.farming) D.farmSecs = (D.farmSecs || 0) + more * full;
     heal(sus.maxHp, -loss * full * more);
     D.mhp = m.hp;
     s.gold += rw.gold * k;
@@ -164,11 +184,12 @@ function fight(s, secs, now, gains) {
     if (gains) { gains.gold += rw.gold * k; gains.kills += k; }
     bumpDaily(s, "kills", k, now);
     let leveled = false;
-    s.chars.filter((c) => s.team.includes(c.id)).forEach((c) => {
-      const ups = R.giveXp(c, rw.xp * k, r);
-      ups.forEach((u) => { leveled = true; if (gains) gains.levels++; addLog(s, `${c.name} passe niveau ${u.level} !`, now); });
+    s.team.map(levelOf).filter(Boolean).forEach(({ u, max, gacha }) => {
+      const ups = gacha ? R.giveXpGacha(u, rw.xp * k, max) : R.giveXp(u, rw.xp * k, r);
+      const name = gacha ? (rosterById(u.rosterId) || {}).name : u.name;
+      ups.forEach((x) => { leveled = true; if (gains) gains.levels++; addLog(s, `${name} passe niveau ${x.level} !`, now); });
     });
-    if (leveled && D.farming) { D.farming = false; D.recheck = true; }
+    if (leveled && D.farming) D.recheck = true;
     if (!D.farming) {
       D.kills += k;
       if (D.kills >= perFloor) {
@@ -244,9 +265,11 @@ function view(s, now) {
   const units = src.map((u) => {
     const unit = R.makeUnit(u);
     const ch = u.kind === "created" ? s.chars.find((c) => c.id === u.id) : null;
+    const g = u.kind === "gacha" ? s.gacha.find((x) => x.id === u.id) : null;
     return Object.assign({}, u, {
       className: unit.className, weaponType: unit.weaponType, weaponName: unit.weapon.name, might: unit.weapon.might,
-      xp: ch ? ch.xp : null, xpNext: ch ? R.xpToNext(ch.level) : null,
+      xp: ch ? ch.xp : g ? g.xp : null, xpNext: ch || g ? R.xpToNext(u.level) : null,
+      maxLevel: ch ? R.MAX_LEVEL : g ? R.gachaMaxLevel(g.awaken) : null,
       canPromote: ch ? R.canPromote(ch) : false, promos: ch && R.canPromote(ch) ? R.CLASSES[ch.cls].promo : [],
       inTeam: s.team.includes(u.id), mining: s.mine.miners.includes(u.id),
       fragments: u.rosterId ? (s.fragments[u.rosterId] || 0) : 0,

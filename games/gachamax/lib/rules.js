@@ -168,6 +168,14 @@
     if (ch.level >= MAX_LEVEL) ch.xp = 0;
     return ups;
   }
+  // XP for a gacha unit ({ level, xp }): its stats come from its level, nothing to roll
+  function giveXpGacha(g, amount, maxLevel) {
+    const ups = [];
+    g.xp = (g.xp || 0) + amount;
+    while (g.level < maxLevel && g.xp >= xpToNext(g.level)) { g.xp -= xpToNext(g.level); g.level++; ups.push({ level: g.level }); }
+    if (g.level >= maxLevel) g.xp = 0;
+    return ups;
+  }
   function canPromote(ch) { return ch.kind === "created" && ch.level >= MAX_LEVEL && !!CLASSES[ch.cls]; }
   function promote(ch, to) {
     if (!canPromote(ch) || !CLASSES[ch.cls].promo.includes(to)) return false;
@@ -181,13 +189,15 @@
   // duplicate and the chance (in %) to get that tier in one pull. Stats are fixed.
   // "secret" is never pulled normally: only during an event that announces it (drops).
   const RARITIES = [
-    { id: "commun",     name: "Commun",     color: "#b9bdc9", level: 8,  bonus: 0, frag: 1,  rate: 62 },
-    { id: "rare",       name: "Rare",       color: "#4fa8ff", level: 11, bonus: 1, frag: 2,  rate: 28 },
-    { id: "epique",     name: "Épique",     color: "#b067ff", level: 14, bonus: 1, frag: 4,  rate: 7.5 },
-    { id: "legendaire", name: "Légendaire", color: "#ffb43a", level: 18, bonus: 2, frag: 8,  rate: 2 },
-    { id: "mythique",   name: "Mythique",   color: "#ff4f6d", level: 20, bonus: 3, frag: 15, rate: 0.4 },
-    { id: "celeste",    name: "Céleste",    color: "#7ff3ff", level: 20, bonus: 5, frag: 25, rate: 0.1 },
-    { id: "secret",     name: "Secret",     color: "#ffffff", level: 20, bonus: 6, frag: 40, rate: 0 },
+    // level: only used to convert old saves (gacha units used to have a fixed level)
+    // mult: all stats x mult (on top of the class and level) -> higher tiers are stronger at the same level
+    { id: "commun",     name: "Commun",     color: "#b9bdc9", level: 8,  bonus: 0, mult: 1,    frag: 1,  rate: 62 },
+    { id: "rare",       name: "Rare",       color: "#4fa8ff", level: 11, bonus: 1, mult: 1.06, frag: 2,  rate: 28 },
+    { id: "epique",     name: "Épique",     color: "#b067ff", level: 14, bonus: 1, mult: 1.12, frag: 4,  rate: 7.5 },
+    { id: "legendaire", name: "Légendaire", color: "#ffb43a", level: 18, bonus: 2, mult: 1.2,  frag: 8,  rate: 2 },
+    { id: "mythique",   name: "Mythique",   color: "#ff4f6d", level: 20, bonus: 3, mult: 1.3,  frag: 15, rate: 0.4 },
+    { id: "celeste",    name: "Céleste",    color: "#7ff3ff", level: 20, bonus: 5, mult: 1.42, frag: 25, rate: 0.1 },
+    { id: "secret",     name: "Secret",     color: "#ffffff", level: 20, bonus: 6, mult: 1.5,  frag: 40, rate: 0 },
   ];
   const RARITY = {};
   RARITIES.forEach((t, i) => { RARITY[t.id] = Object.assign({ rank: i }, t); });
@@ -202,16 +212,20 @@
     const baseCls = CLASSES[info.tier === 1 ? cls : info.from];
     const out = {};
     STATS.forEach((s) => {
+      // gacha units can go past level 20 (awakening): they keep growing
       let v = baseCls.base[s] + (baseCls.growth[s] / 100) * (Math.min(level, MAX_LEVEL) - 1);
-      if (info.tier === 2) v += (info.bonus[s] || 0) + (info.growth[s] / 100) * 4; // a few promoted levels
+      if (info.tier === 2) v += (info.bonus[s] || 0) + (info.growth[s] / 100) * (4 + Math.max(0, level - MAX_LEVEL)); // a few promoted levels
+      else v += (baseCls.growth[s] / 100) * Math.max(0, level - MAX_LEVEL);
       out[s] = Math.round(v);
     });
     return out;
   }
-  function gachaStats(entry, awaken) {
+  // Gacha units level up too: level 1 to 20, +5 levels per awakening (max 45).
+  const gachaMaxLevel = (awaken) => MAX_LEVEL + 5 * (awaken || 0);
+  function gachaStats(entry, awaken, level) {
     const r = rarityOf(entry.rarity);
-    const st = averageStats(entry.cls, r.level);
-    const mult = 1 + 0.05 * (awaken || 0);
+    const st = averageStats(entry.cls, level || r.level);
+    const mult = r.mult * (1 + 0.05 * (awaken || 0));
     STATS.forEach((s) => { st[s] = Math.round((st[s] + r.bonus + ((entry.bonus || {})[s] || 0)) * mult); });
     return st;
   }
@@ -430,7 +444,7 @@
   // 6. Dungeon (incremental): monsters, rewards, mini-bosses
   // ======================================================================
   const DUNGEON = { perFloor: 5, roundSeconds: 1.2, bossEvery: 10, bossMaxRounds: 30, tapShare: 0.25,
-    foePower: 0.7, healPower: 0.3, restOnFloor: 0.3 }; // monster damage factor, heal factor, HP regained per new floor
+    foePower: 0.35, healPower: 0.3, restOnFloor: 0.3 }; // monster damage factor, heal factor, HP regained per new floor
   // names match the pictures in games/gachamax/ui/monster-<first word>.png
   const MONSTER_NAMES = ["Gobelin", "Goule", "Squelette géant", "Ondin", "Minotaure", "Bourreau", "Démon", "Barbare", "Troll", "Chaman"];
   function monster(floor) {
@@ -469,11 +483,9 @@
     const dps = teamDps(team, m);
     if (dps <= 0) return { ok: false, rounds: Infinity, reason: "Ton équipe ne fait aucun dégât." };
     const rounds = m.hp / (dps * DUNGEON.roundSeconds);
-    let incoming = 0;
-    team.forEach((u) => { incoming += expectedDamage(m, u) / team.length; });
-    const heal = team.filter(isHealer).reduce((s, u) => s + u.stats.mag + u.weapon.might, 0);
-    const teamHp = team.reduce((s, u) => s + u.maxHp, 0);
-    const survive = incoming * 1.5 - heal <= 0 ? Infinity : teamHp / (incoming * 1.5 - heal);
+    // same health model as the fight (teamSustain), the team starts with full HP
+    const sus = teamSustain(team, m);
+    const survive = sus.lossPerSec <= 0 ? Infinity : sus.maxHp / (sus.lossPerSec * DUNGEON.roundSeconds);
     if (rounds > DUNGEON.bossMaxRounds) return { ok: false, rounds, reason: "Pas assez de dégâts : il faut le battre en moins de 30 tours." };
     if (survive < rounds) return { ok: false, rounds, reason: "Ton équipe tombe avant lui : plus de défense ou un soigneur." };
     return { ok: true, rounds };
@@ -592,7 +604,7 @@
   return {
     rng, clamp, round1, STATS, STAT_NAMES, WEAPONS, triangle, CLASSES, PROMOTIONS, CLASS_COLORS, CAPS, MAX_LEVEL,
     classInfo, familyOf, classColor, xpToNext, newCharacter, levelUp, giveXp, canPromote, promote,
-    RARITY, RARITIES, rarityOf, AWAKEN_COST, AWAKEN_MAX, averageStats, gachaStats,
+    RARITY, RARITIES, rarityOf, gachaMaxLevel, giveXpGacha, AWAKEN_COST, AWAKEN_MAX, averageStats, gachaStats,
     TIERS, QUALITIES, MAX_PLUS, FORGE_TYPES, forgeTypeOf, weaponStats, craftCost, upgradeCost, rollQuality,
     makeUnit, attackPreview, expectedDamage, isHealer, createBattle, step, runBattle, aliveOf,
     DUNGEON, monster, killRewards, teamDps, bossCheck, teamSustain, isHealerClass,

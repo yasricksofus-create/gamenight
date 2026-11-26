@@ -74,6 +74,38 @@
 .gm-pull{border-radius:4px;background:#14121f}
 .gm-ev{display:flex;gap:10px;align-items:center;padding:8px;margin-bottom:8px;border:2px solid #6b4a1f;background:linear-gradient(90deg,rgba(224,176,74,.18),rgba(20,18,31,.6));box-shadow:0 2px 0 #000}
 .gm-ev.secret{border-color:#cfd8ff;background:linear-gradient(90deg,rgba(255,255,255,.14),rgba(20,18,31,.6))}
+.gm-help{font-size:.75rem;color:var(--mut)}.gm-help summary{cursor:pointer;color:#f3d58a}.gm-help div{margin-top:2px}
+.gm-hint{font-size:.82rem;color:var(--mut);margin:4px 0 0;padding-left:16px}
+/* ===== big reveal for Mythique and better ===== */
+.gm-reveal{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;background:#05040a;overflow:hidden;cursor:pointer;animation:rvIn .4s ease both;font-family:"Pixelify Sans",system-ui,sans-serif}
+.gm-rays{position:absolute;left:50%;top:45%;width:240vmax;height:240vmax;margin:-120vmax 0 0 -120vmax;background:repeating-conic-gradient(from 0deg,var(--c) 0deg 7deg,transparent 7deg 22deg);opacity:0;animation:rvRays 8s linear .9s infinite,rvRayIn .6s ease .9s forwards;mask:radial-gradient(circle,#000 0,transparent 55%);-webkit-mask:radial-gradient(circle,#000 0,transparent 55%)}
+.gm-orb{position:absolute;left:50%;top:45%;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;background:radial-gradient(circle,#fff,var(--c) 45%,transparent 70%);animation:rvOrb .9s ease-in forwards}
+.gm-flash{position:absolute;inset:0;background:#fff;opacity:0;animation:rvFlash .5s ease-out .85s}
+.gm-rv-in{position:relative;text-align:center;color:#fff;opacity:0;animation:rvFade .3s ease 1s forwards}
+.gm-rv-tier{font-size:2.6rem;font-weight:700;color:var(--c);letter-spacing:.12em;text-shadow:0 0 18px var(--c),0 3px 0 #000;animation:rvSlam .5s cubic-bezier(.2,1.6,.4,1) 1s both}
+.gm-rv-art{margin:14px auto;width:144px;height:144px;display:flex;align-items:flex-end;justify-content:center;animation:rvArt 1.2s ease 1.2s both;filter:drop-shadow(0 0 12px var(--c))}
+.gm-rv-art .gm-art{width:144px!important;height:144px!important;font-size:2.4rem;border-radius:8px}
+.gm-rv-art .gm-art.gms-box{background:none!important}
+.gm-rv-name,.gm-rv-cls{position:relative;background:rgba(5,4,10,.55);display:table;margin:0 auto;padding:0 8px}
+.gm-rv-name{font-size:1.4rem;font-weight:700;text-shadow:0 2px 0 #000;animation:rvUp .5s ease 1.9s both}
+.gm-rv-cls{color:#cfc9ff;animation:rvUp .5s ease 2.05s both}
+.gm-rv-tap{margin-top:22px;font-size:.85rem;color:#a39fcc;animation:rvFade .4s ease 2.6s both, rvBlink 1.2s ease-in-out 3s infinite}
+.gm-star{position:absolute;top:-10px;width:3px;height:3px;background:#fff;box-shadow:0 0 6px var(--c);animation:rvStar linear infinite}
+.gm-reveal.r-secret .gm-rays{animation:rvRays 8s linear .9s infinite,rvRayIn .6s ease .9s forwards,rvHue 2s linear infinite}
+.gm-reveal.r-secret .gm-rv-tier{animation:rvSlam .5s cubic-bezier(.2,1.6,.4,1) 1s both,rvHue 2s linear infinite}
+@keyframes rvIn{from{opacity:0}to{opacity:1}}
+@keyframes rvFade{to{opacity:1}}
+@keyframes rvRayIn{to{opacity:.38}}
+@keyframes rvOrb{0%{transform:scale(.2)}70%{transform:scale(3)}100%{transform:scale(14);opacity:0}}
+@keyframes rvFlash{0%{opacity:.95}100%{opacity:0}}
+@keyframes rvRays{to{transform:rotate(360deg)}}
+@keyframes rvSlam{from{transform:scale(3);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes rvArt{0%{opacity:0;filter:brightness(0) drop-shadow(0 0 12px var(--c));transform:scale(.6)}50%{opacity:1;filter:brightness(4) drop-shadow(0 0 20px var(--c))}100%{opacity:1;transform:scale(1)}}
+@keyframes rvUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes rvBlink{50%{opacity:.35}}
+@keyframes rvStar{to{transform:translateY(110vh)}}
+@keyframes rvHue{to{filter:hue-rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.gm-reveal *{animation-duration:.01s!important;animation-delay:0s!important}}
 .gm-rates{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));white-space:nowrap;gap:2px 8px;font-size:.8rem;margin:6px 0}
 @keyframes gmIn{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
 .gm-classes{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px}
@@ -163,7 +195,7 @@
   socket.on("gm:state", (d) => {
     V = d.view; lastAt = Date.now();
     if (d.info) info = d.info;
-    if (d.pull) { pullResult = d.pull; tab = "gacha"; }
+    if (d.pull) { pullResult = d.pull; tab = "gacha"; reveal(d.pull); }
     if (d.offline) showOffline(d.offline);
     if (typing() && !d.pull) return; // keep the keyboard open; the next refresh will redraw
     render();
@@ -346,17 +378,66 @@
       <div class="gm-row" style="justify-content:space-between"><b>${esc(d.monster.name)}</b><span class="gm-mut" id="gm-mhp">${fmt(d.monster.cur)} / ${fmt(d.monster.hp)} PV</span></div>
       <div class="gm-bar"><i id="gm-mbar" style="width:${hpPct}%"></i></div>
       <p class="gm-mut">${d.perFloor > 1 ? `Monstre ${Math.min(d.kills + 1, d.perFloor)} / ${d.perFloor} · ` : ""}${d.dps} dégâts/s · un tap = ${d.tapDamage} dégâts</p>
-      ${d.blocked ? `<p style="color:var(--bad);font-weight:600">${ic("ko")} Gardien de l'étage ${d.floor} : ${esc(d.blocked)}</p>` : ""}
+      ${d.blocked ? blockedHtml(d) : ""}
       ${team.length ? `<button class="gm-tap" id="gm-tap">${ic("donjon", "big")} Frapper !</button>` : '<p style="color:var(--bad)">Ajoute des personnages à ton équipe (onglet Équipe).</p>'}
     </div>
     <div class="gm-card"><h3>Équipe (${team.length}/${R.TEAM_MAX})</h3><div class="gm-units">${team.map(unitMini).join("")}</div></div>
     <div class="gm-card"><h3>Journal</h3><ul class="gm-log">${V.log.map((l) => `<li>${esc(l.text)}</li>`).join("") || "<li>Rien pour l'instant.</li>"}</ul></div>`;
   }
-  function unitMini(u) {
-    const xp = u.kind === "created" && u.xpNext ? Math.round((u.xp / u.xpNext) * 100) : 100;
-    return `<div class="gm-unit"><div class="gm-row">${unitArt(u, 48)}<div><b>${esc(u.name)}</b><br><span class="gm-mut">${esc(u.className)} · ${u.kind === "created" ? "Niv. " + u.level : stars(u.rarity)}</span></div></div>
-      ${u.kind === "created" ? `<div class="gm-bar xp"><i style="width:${xp}%"></i></div>` : ""}</div>`;
+  // Mythique, Céleste and Secret get a full-screen reveal, one after the other (tap to go on)
+  function reveal(list) {
+    const big = list.filter((p) => R.rarityOf(p.rarity).rank >= R.RARITY.mythique.rank);
+    const next = () => {
+      const p = big.shift();
+      if (!p) return;
+      const t = R.rarityOf(p.rarity);
+      const ov = document.createElement("div");
+      ov.className = "gm-reveal r-" + t.id;
+      ov.style.setProperty("--c", t.color);
+      const stars = t.rank >= R.RARITY.celeste.rank ? Array.from({ length: 28 }, () =>
+        `<i class="gm-star" style="left:${Math.random() * 100}%;animation-duration:${2 + Math.random() * 3}s;animation-delay:${Math.random() * 3}s"></i>`).join("") : "";
+      ov.innerHTML = `<div class="gm-rays"></div>${stars}<div class="gm-orb"></div><div class="gm-flash"></div>
+        <div class="gm-rv-in"><div class="gm-rv-tier">${esc(t.name.toUpperCase())}${p.secret ? " !" : ""}</div>
+        <div class="gm-rv-art">${unitArt({ cls: p.cls, art: p.art, className: R.classInfo(p.cls).name }, 144)}</div>
+        <div class="gm-rv-name">${esc(p.name)}</div><div class="gm-rv-cls">${esc(R.classInfo(p.cls).name)}${p.dup ? " · doublon : +" + p.frag + " fragments" : " · Nouveau !"}</div>
+        <div class="gm-rv-tap">Touche pour continuer</div></div>`;
+      // combat sprite (big), not the small out-of-combat one
+      ov.querySelectorAll("img[data-mini]").forEach((im) => im.removeAttribute("data-mini"));
+      document.body.appendChild(ov);
+      if (window.GMSprite) GMSprite.upgrade(ov);
+      const opened = Date.now();
+      ov.onclick = () => { if (Date.now() - opened < 1500) return; ov.remove(); next(); };
+    };
+    next();
   }
+  function blockedHtml(d) {
+    const promo = V.units.filter((u) => u.canPromote);
+    const team = V.team.map((id) => V.units.find((u) => u.id === id)).filter(Boolean);
+    const tips = [];
+    if (promo.length) tips.push(`<b style="color:var(--gold)">Promotion disponible</b> pour ${promo.map((u) => esc(u.name)).join(", ")} (onglet Équipe).`);
+    if (team.some((u) => u.level < (u.maxLevel || 20))) tips.push("Ton équipe s'entraîne à l'étage d'avant et gagne des niveaux : le gardien est réessayé chaque minute.");
+    if (!team.some((u) => R.isHealerClass(u.cls))) tips.push("Un soigneur dans l'équipe garde la barre de PV haute.");
+    if (team.length < R.TEAM_MAX) tips.push(`Ton équipe n'a que ${team.length} membre(s) sur ${R.TEAM_MAX}.`);
+    tips.push("Forge de meilleures armes (onglet Forge) et éveille tes persos du gacha.");
+    return `<p style="color:var(--bad);font-weight:600;margin-bottom:0">${ic("ko")} Gardien de l'étage ${d.floor} : ${esc(d.blocked)}</p><ul class="gm-hint">${tips.map((t) => `<li>${t}</li>`).join("")}</ul>`;
+  }
+  function unitMini(u) {
+    return `<div class="gm-unit"><div class="gm-row">${unitArt(u, 48)}<div><b>${esc(u.name)}</b><br><span class="gm-mut">${esc(u.className)} · ${lvlText(u)}</span>${u.kind === "gacha" ? "<br>" + stars(u.rarity) : ""}</div></div>
+      ${xpBar(u)}</div>`;
+  }
+  const lvlText = (u) => "Niv. " + u.level + (u.maxLevel && u.level >= u.maxLevel ? " (max)" : "");
+  const xpBar = (u) => `<div class="gm-bar xp" title="Expérience"><i style="width:${u.xpNext && u.level < (u.maxLevel || 99) ? Math.round((u.xp / u.xpNext) * 100) : 100}%"></i></div>`;
+  // what each stat does (shown under the stats of a unit)
+  const STAT_HELP = {
+    hp: "PV : la barre de vie de l'équipe au donjon (tous les PV s'additionnent).",
+    str: "Force : dégâts des épées, lances, haches et arcs.",
+    mag: "Magie : dégâts des sorts et force des soins.",
+    skl: "Technique : touche plus souvent, plus de coups critiques.",
+    spd: "Vitesse : 5 de plus que l'ennemi = frappe deux fois ; esquive plus.",
+    lck: "Chance : un peu de précision, d'esquive, et protège des critiques.",
+    def: "Défense : réduit les dégâts physiques reçus.",
+    res: "Résistance : réduit les dégâts magiques reçus.",
+  };
   // rarity tier badge (Commun … Secret)
   const stars = (rar) => { const t = R.rarityOf(rar); return `<span class="gm-rar r-${t.id}" style="color:${t.color}">${esc(t.name)}</span>`; };
 
@@ -373,11 +454,12 @@
   function unitCard(u) {
     const weapons = V.weapons.filter((w) => w.type === R.forgeTypeOf(u.weaponType));
     const s = u.stats;
-    const statHtml = R.STATS.map((k) => `<span>${R.STAT_NAMES[k].slice(0, 3)} <b>${s[k]}</b></span>`).join("");
+    const statHtml = R.STATS.map((k) => `<span title="${esc(STAT_HELP[k])}">${R.STAT_NAMES[k].slice(0, 3)} <b>${s[k]}</b></span>`).join("");
     return `<div class="gm-unit ${u.inTeam ? "team" : ""}">
-      <div class="gm-row">${unitArt(u)}<div><b>${esc(u.name)}</b><br><span class="gm-mut">${esc(u.className)}</span><br>${u.kind === "created" ? "Niv. " + u.level : stars(u.rarity) + (u.awaken ? " · Éveil " + u.awaken : "")}</div></div>
-      ${u.kind === "created" ? `<div class="gm-bar xp"><i style="width:${u.xpNext ? Math.round((u.xp / u.xpNext) * 100) : 100}%"></i></div>` : ""}
+      <div class="gm-row">${unitArt(u)}<div><b>${esc(u.name)}</b><br><span class="gm-mut">${esc(u.className)}</span><br>${lvlText(u)}${u.kind === "gacha" ? " · " + stars(u.rarity) + (u.awaken ? " · Éveil " + u.awaken : "") : ""}</div></div>
+      ${xpBar(u)}
       <div class="gm-stats">${statHtml}</div>
+      <details class="gm-help"><summary>À quoi servent les stats ?</summary>${R.STATS.map((k) => `<div>${esc(STAT_HELP[k])}</div>`).join("")}</details>
       <span class="gm-mut">${ic("forge")} ${esc(u.weaponName)} (puiss. ${u.might})</span>
       <select class="gm-sel" data-equip="${u.id}"><option value="">Arme de base</option>${weapons.map((w) => `<option value="${w.id}" ${u.weaponId === w.id ? "selected" : ""}>${esc(w.name)} (${w.stats.might})${w.owner && w.owner !== u.id ? " — prise" : ""}</option>`).join("")}</select>
       <div class="gm-row">

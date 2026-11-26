@@ -97,11 +97,37 @@ const unit = (cls, lvl, extra) => R.makeUnit(Object.assign({ id: cls + lvl, name
     // a level-1 hero sent to floor 30 falls and steps back
     const s = SV.emptySave(OUT);
     const ch = R.newCharacter("c1", "Test", "epeiste"); s.chars.push(ch); s.team.push("c1");
-    s.dungeon.floor = 30; s.dungeon.best = 29; s.dungeon.recheck = false;
+    s.dungeon.floor = 27; s.dungeon.best = 26; s.dungeon.recheck = false;
     SV.advance(s, OUT); SV.advance(s, OUT + 120000);
-    assert.ok(s.dungeon.retreats > 0 && s.dungeon.floor < 30, "recule : étage " + s.dungeon.floor);
+    assert.ok(s.dungeon.retreats > 0 && s.dungeon.floor < 27, "recule : étage " + s.dungeon.floor);
     const v = SV.view(s, OUT + 120000).dungeon.team;
     assert.ok(v.max > 0 && v.hp >= 0 && v.hp <= v.max);
+  });
+
+  await test("guardian: a blocked team trains, is checked again every minute and gets through once strong enough", async () => {
+    const s = SV.emptySave(OUT);
+    const ch = R.newCharacter("c1", "Test", "epeiste"); s.chars.push(ch); s.team.push("c1");
+    s.dungeon.floor = 10; s.dungeon.best = 9;
+    SV.advance(s, OUT); SV.advance(s, OUT + 1000);
+    assert.ok(s.dungeon.farming && s.dungeon.blocked, "niveau 1 : bloqué au gardien");
+    // the hero grows (as if promoted / well equipped): the next check lets him through
+    ch.level = 20; Object.assign(ch.stats, { hp: 60, str: 30, skl: 25, spd: 25, def: 20, res: 15 });
+    SV.advance(s, OUT + 3 * 60000);
+    assert.ok(s.dungeon.best >= 10, "le gardien est battu : record " + s.dungeon.best);
+  });
+
+  await test("gacha units gain levels in the team (and their max level grows with awakening)", async () => {
+    const s = SV.emptySave(OUT);
+    s.gacha.push({ id: "gg", rosterId: "g301", awaken: 0, weaponId: null, level: 1, xp: 0 }); s.team.push("gg");
+    const before = SV.unitSources(s)[0].stats;
+    SV.advance(s, OUT); SV.advance(s, OUT + 20 * 60000);
+    assert.ok(s.gacha[0].level > 1, "niveau " + s.gacha[0].level);
+    const after = SV.unitSources(s)[0].stats;
+    assert.ok(after.hp >= before.hp && after.str > before.str, "les stats montent");
+    assert.strictEqual(R.gachaMaxLevel(2), 30);
+    // an old save (no level) keeps its former power level
+    const old = SV.normalize({ gacha: [{ id: "x", rosterId: "g501", awaken: 0, weaponId: null }] }, OUT);
+    assert.strictEqual(old.gacha[0].level, R.RARITY.legendaire.level);
   });
 
   await test("duplicates give fragments; awakening uses them", async () => {
