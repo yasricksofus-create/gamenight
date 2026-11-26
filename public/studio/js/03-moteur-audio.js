@@ -176,6 +176,7 @@ function couperSons() {
       else if (typeof source.triggerRelease === "function") source.triggerRelease();
     } catch (e) { /* un son déjà arrêté : rien à faire */ }
   });
+  arreterClips(chaines);
 }
 
 

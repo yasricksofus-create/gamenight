@@ -43,6 +43,8 @@ function changerBpm(valeur) {
   Tone.Transport.bpm.value = bpm;
   if (bus) bus.delay.delayTime.value = tempsDelay();
   document.getElementById("champ-bpm").value = bpm;
+  // La forme d'onde des clips audio dépend du tempo : on la redessine
+  if (projet.arrangement.some(estClip)) construirePlaylist();
 }
 
 function changerSwing(pourcentage) {

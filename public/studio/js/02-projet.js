@@ -6,7 +6,11 @@
    - patterns : pour chaque piste,
        grilles[idPiste] = 64 cases, 0 = rien, sinon la force (0.4 à 1)
        notes[idPiste]   = liste de notes { pas, note, duree, force }
-   - arrangement : les blocs de la playlist { ligne, mesure, patternId }
+   - arrangement : les blocs de la playlist, de deux sortes :
+       bloc de pattern : { ligne, mesure, patternId }
+       clip audio      : { ligne, mesure, pisteId, longueur (en mesures), mode, id }
+         (un sample joué en continu ; mode "une" = une fois, "boucle" = répété,
+          "tempo" = étiré pour remplir exactement le bloc)
    ========================================================= */
 let compteurId = 0;
 function nouvelId(prefixe) {
@@ -136,12 +140,22 @@ function couleurPattern(id) {
 // Un pattern occupe au moins 1 mesure dans la playlist ; s'il est plus court, il y est rejoué
 function mesuresDe(pattern) { return Math.max(1, Math.ceil(unitesDe(pattern) / UNITES_PAR_MESURE)); }
 
+// Un bloc de la playlist est-il un clip audio (et pas un pattern) ?
+const estClip = b => Boolean(b && b.pisteId);
+
+// Longueur d'un bloc en mesures (0 si son pattern ou sa piste n'existe plus)
+function mesuresBloc(b) {
+  if (estClip(b)) return pisteParId(b.pisteId) ? b.longueur : 0;
+  const pat = patternParId(b.patternId);
+  return pat ? mesuresDe(pat) : 0;
+}
+
 // Fin du morceau, en unités (0 si la playlist est vide)
 function finMorceau() {
   let fin = 0;
   projet.arrangement.forEach(b => {
-    const pat = patternParId(b.patternId);
-    if (pat) fin = Math.max(fin, (b.mesure + mesuresDe(pat)) * UNITES_PAR_MESURE);
+    const m = mesuresBloc(b);
+    if (m) fin = Math.max(fin, (b.mesure + m) * UNITES_PAR_MESURE);
   });
   return fin;
 }

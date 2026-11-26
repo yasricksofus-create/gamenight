@@ -16,10 +16,43 @@ function changerMode(mode) {
   construirePatterns();
 }
 
+/* Ce que le clic dans la grille pose : "" = le pattern sélectionné,
+   sinon l'id d'une piste de sample (on pose alors un clip audio). */
+let aPoser = "";
+let clipChoisi = null;   // le clip audio sélectionné (barre d'options au-dessus de la grille)
+
+function construireChoixAPoser() {
+  const choix = document.getElementById("pl-a-poser");
+  if (!choix) return;
+  const samples = projet.pistes.filter(p => p.type === "sample");
+  if (aPoser && !samples.some(p => p.id === aPoser)) aPoser = "";
+  choix.innerHTML = "";
+  const opt = (valeur, texte) => { const o = document.createElement("option"); o.value = valeur; o.textContent = texte; choix.appendChild(o); };
+  opt("", "PATTERN " + patternActif().nom);
+  samples.forEach(p => opt(p.id, "♪ " + nomPiste(p)));
+  choix.value = aPoser;
+}
+
+function construireBarreClip() {
+  const barre = document.getElementById("pl-clip-barre");
+  if (!barre) return;
+  if (clipChoisi && !projet.arrangement.includes(clipChoisi)) clipChoisi = null;
+  const piste = clipChoisi && pisteParId(clipChoisi.pisteId);
+  barre.hidden = !piste;
+  if (!piste) return;
+  document.getElementById("pl-clip-nom").textContent = "♪ " + nomPiste(piste);
+  document.querySelectorAll("[data-mode-clip]").forEach(b => b.classList.toggle("actif", b.dataset.modeClip === clipChoisi.mode));
+  document.getElementById("pl-clip-longueur").textContent = clipChoisi.longueur + " MES.";
+  const naturel = mesuresNaturelles(piste);
+  document.getElementById("pl-clip-info").textContent = naturel ? `son : ${naturel.toFixed(2)} mesure(s) à ${projet.bpm} BPM` : "";
+}
+
 function construirePlaylist() {
   document.getElementById("mode-pattern").classList.toggle("actif", projet.mode === "pattern");
   document.getElementById("mode-morceau").classList.toggle("actif", projet.mode === "morceau");
   document.getElementById("pl-pattern-choisi").textContent = patternActif().nom;
+  construireChoixAPoser();
+  construireBarreClip();
 
   const largeur = zoomPlaylist;
   const nbMesures = Math.max(32, finMorceau() / UNITES_PAR_MESURE + 8, projet.boucle.fin + 4);
@@ -55,6 +88,7 @@ function construirePlaylist() {
     grille.appendChild(ligne);
   }
   projet.arrangement.forEach(bloc => {
+    if (estClip(bloc)) { dessinerClip(grille, bloc, largeur); return; }
     const pattern = patternParId(bloc.patternId);
     if (!pattern) return;
     const div = document.createElement("div");
@@ -87,13 +121,89 @@ function construirePlaylist() {
   if (!projet.arrangement.length) {
     const vide = document.createElement("div");
     vide.className = "pl-vide";
-    vide.textContent = `PLAYLIST VIDE · CLIQUE DANS LA GRILLE POUR POSER LE PATTERN ${patternActif().nom}`;
+    const piste = aPoser && pisteParId(aPoser);
+    vide.textContent = piste ? `PLAYLIST VIDE · CLIQUE DANS LA GRILLE POUR POSER LE SAMPLE ${nomPiste(piste)}`
+      : `PLAYLIST VIDE · CLIQUE DANS LA GRILLE POUR POSER LE PATTERN ${patternActif().nom}`;
     grille.appendChild(vide);
   }
   const tete = document.createElement("div");
   tete.className = "pl-tete";
   tete.id = "pl-tete";
   grille.appendChild(tete);
+}
+
+/* Un clip audio dans la grille : sa forme d'onde, son nom, son mode,
+   et une poignée sur le bord droit pour changer sa longueur. */
+function dessinerClip(grille, bloc, largeur) {
+  const piste = pisteParId(bloc.pisteId);
+  if (!piste) return;
+  const g = glissePlaylist;
+  const deplace = g && g.bloc === bloc && g.bouge && !g.redim;
+  const position = deplace ? g.cible : bloc;
+  const div = document.createElement("div");
+  div.className = "pl-bloc pl-clip" + (deplace ? " deplace" : "") + (bloc === clipChoisi ? " choisi" : "");
+  const l = bloc.longueur * largeur - 2, h = HAUTEUR_LIGNE_PL - 4;
+  div.style.left = (position.mesure * largeur + 1) + "px";
+  div.style.top = (position.ligne * HAUTEUR_LIGNE_PL + 2) + "px";
+  div.style.width = l + "px";
+  div.style.height = h + "px";
+  div.style.setProperty("--couleur-bloc", piste.couleur);
+  div.dataset.index = projet.arrangement.indexOf(bloc);
+  div.title = `Sample ${nomPiste(piste)} · ${bloc.longueur} mesure(s) · ${MODES_CLIP[bloc.mode].nom}\nClic : options · glisser : déplacer · bord droit : longueur · clic droit : retirer`;
+  div.innerHTML = formeOndeClip(piste, bloc, l, h);
+  const nom = document.createElement("span");
+  nom.className = "pl-bloc-nom";
+  nom.textContent = (bloc.mode === "boucle" ? "↻ " : bloc.mode === "tempo" ? "⇔ " : "♪ ") + nomPiste(piste);
+  div.appendChild(nom);
+  const poignee = document.createElement("div");
+  poignee.className = "pl-poignee";
+  div.appendChild(poignee);
+  grille.appendChild(div);
+}
+
+// Forme d'onde (les "pics" du son), calculée une fois puis gardée en mémoire
+const cachePics = new Map();
+function picsSample(piste, n) {
+  const buffer = bufferPour(piste);
+  if (!buffer || !buffer.loaded) return [];
+  const cle = [piste.sampleId, piste.inverse, piste.debut, piste.fin, n].join("|");
+  if (cachePics.has(cle)) return cachePics.get(cle);
+  const donnees = buffer.getChannelData(0);
+  const debut = Math.floor(piste.debut * donnees.length), fin = Math.max(debut + 1, Math.floor(piste.fin * donnees.length));
+  const pas = (fin - debut) / n, pics = [];
+  for (let i = 0; i < n; i++) {
+    let max = 0;
+    const a = Math.floor(debut + i * pas), b = Math.floor(debut + (i + 1) * pas);
+    for (let k = a; k < b; k += Math.max(1, Math.floor((b - a) / 64))) max = Math.max(max, Math.abs(donnees[k]));
+    pics.push(max);
+  }
+  const plusFort = Math.max(0.01, ...pics);
+  const resultat = pics.map(p => p / plusFort);
+  if (cachePics.size > 200) cachePics.clear();
+  cachePics.set(cle, resultat);
+  return resultat;
+}
+
+function formeOndeClip(piste, bloc, largeur, hauteur) {
+  const naturel = mesuresNaturelles(piste);
+  if (!naturel) return "";
+  // Largeur occupée par UN passage du son dans le bloc
+  const unPassage = bloc.mode === "tempo" ? largeur : Math.max(4, naturel / bloc.longueur * largeur);
+  const passages = bloc.mode === "boucle" ? Math.ceil(largeur / unPassage) : 1;
+  const n = Math.max(8, Math.min(300, Math.round(unPassage / 2)));
+  const pics = picsSample(piste, n);
+  const milieu = hauteur / 2 + 3, demi = hauteur / 2 - 5;
+  let traits = "";
+  for (let r = 0; r < passages; r++) {
+    pics.forEach((p, i) => {
+      const x = r * unPassage + i * unPassage / n;
+      if (x > largeur) return;
+      const hp = Math.max(0.8, p * demi);
+      traits += `<rect x="${x.toFixed(1)}" y="${(milieu - hp).toFixed(1)}" width="${Math.max(0.8, unPassage / n - 0.4).toFixed(1)}" height="${(hp * 2).toFixed(1)}"/>`;
+    });
+    if (r > 0) traits += `<rect class="pl-raccord" x="${(r * unPassage).toFixed(1)}" y="0" width="1" height="${hauteur}"/>`;
+  }
+  return `<svg class="pl-apercu" width="${largeur}" height="${hauteur}" viewBox="0 0 ${largeur} ${hauteur}" aria-hidden="true">${traits}</svg>`;
 }
 
 /* Aperçu d'un pattern dans son bloc de playlist (petit dessin SVG) :
@@ -157,8 +267,8 @@ function construireEtiquettesLignes() {
 function eclairerBlocs(uM) {
   document.querySelectorAll(".pl-bloc").forEach(div => {
     const bloc = projet.arrangement[Number(div.dataset.index)];
-    const pattern = bloc && patternParId(bloc.patternId);
-    const dedans = pattern && uM >= bloc.mesure * UNITES_PAR_MESURE && uM < (bloc.mesure + mesuresDe(pattern)) * UNITES_PAR_MESURE;
+    const m = bloc ? mesuresBloc(bloc) : 0;
+    const dedans = m && uM >= bloc.mesure * UNITES_PAR_MESURE && uM < (bloc.mesure + m) * UNITES_PAR_MESURE;
     div.classList.toggle("joue", Boolean(dedans));
   });
 }
@@ -216,22 +326,71 @@ function basculerBoucle() {
 
 function blocSur(ligne, mesure) {
   return projet.arrangement.find(b => {
-    const pat = patternParId(b.patternId);
-    return pat && b.ligne === ligne && mesure >= b.mesure && mesure < b.mesure + mesuresDe(pat);
+    const m = mesuresBloc(b);
+    return m && b.ligne === ligne && mesure >= b.mesure && mesure < b.mesure + m;
   });
 }
 
-// Pose un bloc ; ceux qu'il recouvrirait sur la même ligne sont retirés
-function poserBloc(ligne, mesure, patternId, ignorer) {
-  const pattern = patternParId(patternId);
-  const longueur = mesuresDe(pattern);
+// Retire les blocs qui recouvrent la zone [mesure, mesure + longueur[ sur une ligne
+function libererZone(ligne, mesure, longueur, garder) {
   projet.arrangement = projet.arrangement.filter(b => {
-    if (b === ignorer || b.ligne !== ligne) return true;
-    const pat = patternParId(b.patternId);
-    const finB = b.mesure + (pat ? mesuresDe(pat) : 1);
+    if (b === garder || b.ligne !== ligne) return true;
+    const finB = b.mesure + (mesuresBloc(b) || 1);
     return finB <= mesure || b.mesure >= mesure + longueur;
   });
-  projet.arrangement.push({ ligne, mesure, patternId });
+}
+
+/* Pose un bloc à partir d'un "modèle" (un bloc existant, ou { patternId } / { pisteId, … }) ;
+   ceux qu'il recouvrirait sur la même ligne sont retirés. */
+function poserBloc(ligne, mesure, modele, ignorer) {
+  libererZone(ligne, mesure, mesuresBloc(modele) || 1, ignorer);
+  const bloc = estClip(modele)
+    ? { ligne, mesure, pisteId: modele.pisteId, longueur: modele.longueur, mode: modele.mode || "une", id: nouvelId("clip") }
+    : { ligne, mesure, patternId: modele.patternId };
+  projet.arrangement.push(bloc);
+  return bloc;
+}
+
+// Un nouveau clip prend la durée de son sample (arrondie à la mesure au-dessus)
+function nouveauClip(piste) {
+  const naturel = mesuresNaturelles(piste);
+  return { pisteId: piste.id, longueur: Math.min(LONGUEUR_CLIP_MAX, Math.max(1, Math.ceil(naturel - 0.02))), mode: "une" };
+}
+
+function modeleAPoser() {
+  const piste = aPoser && pisteParId(aPoser);
+  return piste ? nouveauClip(piste) : { patternId: patternActif().id };
+}
+
+function changerModeClip(mode) {
+  if (!clipChoisi || !MODES_CLIP[mode]) return;
+  clipChoisi.mode = mode;
+  // CALÉ TEMPO : on prend le nombre de mesures le plus proche, pour étirer le moins possible
+  if (mode === "tempo") {
+    const piste = pisteParId(clipChoisi.pisteId);
+    const longueur = Math.max(1, Math.round(mesuresNaturelles(piste)));
+    libererZone(clipChoisi.ligne, clipChoisi.mesure, longueur, clipChoisi);
+    clipChoisi.longueur = longueur;
+  }
+  afficherMessage(MODES_CLIP[mode].aide, false, 6000);
+  construirePlaylist();
+  noterChangement(false);
+}
+
+function changerLongueurClip(longueur) {
+  if (!clipChoisi) return;
+  longueur = Math.max(1, Math.min(LONGUEUR_CLIP_MAX, Math.round(longueur)));
+  libererZone(clipChoisi.ligne, clipChoisi.mesure, longueur, clipChoisi);
+  clipChoisi.longueur = longueur;
+  construirePlaylist();
+  noterChangement(false);
+}
+
+// Pour entendre un clip, il faut être en mode MORCEAU
+function passerEnMorceauPourClip() {
+  if (projet.mode === "morceau") return;
+  changerMode("morceau");
+  afficherMessage("Lecture passée en mode MORCEAU : les clips audio ne jouent que dans le morceau.", false, 5000);
 }
 
 let glissePlaylist = null;
@@ -256,12 +415,20 @@ function activerPlaylist() {
       return;
     }
     if (e.pointerType === "mouse" && e.button !== 0) return;
-    glissePlaylist = { bloc, depart: ici, x: e.clientX, y: e.clientY, bouge: false, souris: e.pointerType === "mouse" };
-    if (bloc && glissePlaylist.souris) grille.setPointerCapture(e.pointerId);
+    // Poignée du bord droit d'un clip : on change sa longueur
+    const redim = e.target.closest(".pl-poignee") ? projet.arrangement[Number(e.target.closest(".pl-bloc").dataset.index)] : null;
+    glissePlaylist = { bloc: redim || bloc, redim: Boolean(redim), depart: ici, x: e.clientX, y: e.clientY, bouge: false, souris: e.pointerType === "mouse" };
+    if ((bloc || redim) && (glissePlaylist.souris || redim)) grille.setPointerCapture(e.pointerId);
   });
 
   grille.addEventListener("pointermove", e => {
     const g = glissePlaylist;
+    if (g && g.redim) {
+      const rect = grille.getBoundingClientRect();
+      const longueur = Math.max(1, Math.min(LONGUEUR_CLIP_MAX, Math.round((e.clientX - rect.left) / zoomPlaylist - g.bloc.mesure)));
+      if (longueur !== g.bloc.longueur) { g.bloc.longueur = longueur; g.bouge = true; construirePlaylist(); }
+      return;
+    }
     if (!g || !g.bloc || !g.souris) return;
     const ici = position(e);
     const cible = {
@@ -277,22 +444,59 @@ function activerPlaylist() {
     glissePlaylist = null;
     if (!g) return;
     const ici = position(e);
-    if (g.bouge && g.cible) {
+    if (g.redim) {
+      if (!g.bouge) { clipChoisi = g.bloc; construirePlaylist(); return; }
+      libererZone(g.bloc.ligne, g.bloc.mesure, g.bloc.longueur, g.bloc);
+      clipChoisi = g.bloc;
+    } else if (g.bouge && g.cible) {
       const copie = e.ctrlKey || e.altKey || e.metaKey;
-      poserBloc(g.cible.ligne, g.cible.mesure, g.bloc.patternId, copie ? null : g.bloc);
+      const nouveau = poserBloc(g.cible.ligne, g.cible.mesure, g.bloc, copie ? null : g.bloc);
       if (!copie) projet.arrangement.splice(projet.arrangement.indexOf(g.bloc), 1);
+      if (estClip(nouveau)) clipChoisi = nouveau;
     } else {
       if (Math.abs(e.clientX - g.x) > 8 || Math.abs(e.clientY - g.y) > 8) { construirePlaylist(); return; }   // défilement
       if (ici.ligne < 0 || ici.ligne >= NB_LIGNES_PLAYLIST) return;
       const bloc = blocSur(ici.ligne, ici.mesure);
+      if (bloc && estClip(bloc)) {
+        // Clic sur un clip : on le sélectionne (ses options s'affichent au-dessus)
+        clipChoisi = clipChoisi === bloc ? null : bloc;
+        construirePlaylist();
+        return;
+      }
       if (bloc) projet.arrangement.splice(projet.arrangement.indexOf(bloc), 1);
-      else poserBloc(ici.ligne, ici.mesure, patternActif().id, null);
+      else {
+        const nouveau = poserBloc(ici.ligne, ici.mesure, modeleAPoser(), null);
+        if (estClip(nouveau)) { clipChoisi = nouveau; passerEnMorceauPourClip(); }
+      }
     }
     construirePlaylist();
     noterChangement(false);
   });
 
   grille.addEventListener("pointercancel", () => { glissePlaylist = null; construirePlaylist(); });
+
+  document.getElementById("pl-a-poser").addEventListener("change", e => {
+    aPoser = e.target.value;
+    const piste = aPoser && pisteParId(aPoser);
+    if (piste) afficherMessage(`Clique dans la grille pour poser le sample ${nomPiste(piste)} : il jouera en continu, sur toute sa durée.`, false, 5000);
+    construirePlaylist();
+  });
+  document.querySelectorAll("[data-mode-clip]").forEach(b => b.addEventListener("click", () => changerModeClip(b.dataset.modeClip)));
+  document.getElementById("pl-clip-moins").addEventListener("click", () => clipChoisi && changerLongueurClip(clipChoisi.longueur - 1));
+  document.getElementById("pl-clip-plus").addEventListener("click", () => clipChoisi && changerLongueurClip(clipChoisi.longueur + 1));
+  document.getElementById("pl-clip-ajuster").addEventListener("click", () => {
+    if (!clipChoisi) return;
+    const piste = pisteParId(clipChoisi.pisteId);
+    changerLongueurClip(Math.ceil(mesuresNaturelles(piste) - 0.02));
+  });
+  document.getElementById("pl-clip-suppr").addEventListener("click", () => {
+    if (!clipChoisi) return;
+    projet.arrangement.splice(projet.arrangement.indexOf(clipChoisi), 1);
+    clipChoisi = null;
+    construirePlaylist();
+    noterChangement(false);
+  });
+  document.getElementById("pl-clip-fermer").addEventListener("click", () => { clipChoisi = null; construirePlaylist(); });
 
   document.getElementById("pl-zoom-moins").addEventListener("click", () => { zoomPlaylist = Math.max(16, zoomPlaylist - 8); construirePlaylist(); });
   document.getElementById("pl-zoom-plus").addEventListener("click", () => { zoomPlaylist = Math.min(120, zoomPlaylist + 8); construirePlaylist(); });

@@ -90,9 +90,9 @@ function blocsQuiSeChevauchent() {
   const resultat = [];
   projet.arrangement.forEach((a, i) => projet.arrangement.forEach((b, j) => {
     if (i >= j || a.ligne !== b.ligne) return;
-    const pa = patternParId(a.patternId), pb = patternParId(b.patternId);
-    if (!pa || !pb) return;
-    if (a.mesure < b.mesure + mesuresDe(pb) && b.mesure < a.mesure + mesuresDe(pa)) resultat.push([a, b]);
+    const ma = mesuresBloc(a), mb = mesuresBloc(b);
+    if (!ma || !mb) return;
+    if (a.mesure < b.mesure + mb && b.mesure < a.mesure + ma) resultat.push([a, b]);
   }));
   return resultat;
 }
@@ -123,6 +123,7 @@ function supprimerPiste(idPiste) {
   if (index < 0) return;
   debrancherPiste(idPiste);
   projet.pistes.splice(index, 1);
+  projet.arrangement = projet.arrangement.filter(b => b.pisteId !== idPiste);   // ses clips audio partent avec elle
   projet.patterns.forEach(p => {
     delete p.grilles[idPiste]; delete p.notes[idPiste];
     if (p.probas) delete p.probas[idPiste];

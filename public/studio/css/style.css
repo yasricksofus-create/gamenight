@@ -899,3 +899,26 @@ body.glisse-fenetre, body.glisse-fenetre * { user-select: none !important; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition: none !important; }
 }
+
+/* ---------- Clips audio de la playlist (v6.1) ---------- */
+.pl-poser { display: inline-flex; align-items: center; gap: 6px; }
+.pl-poser select { max-width: 170px; }
+.pl-clip .pl-apercu { fill: color-mix(in srgb, var(--couleur-bloc) 45%, #fff); opacity: 0.85; }
+.pl-clip .pl-raccord { fill: #fff; opacity: 0.5; }
+.pl-clip.choisi { outline: 2px solid #fff; outline-offset: -1px; z-index: 3; }
+.pl-poignee {
+  position: absolute; right: 0; top: 0; bottom: 0; width: 8px; cursor: ew-resize;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--couleur-bloc) 70%, #fff));
+  opacity: 0.6;
+}
+.pl-clip:hover .pl-poignee, .pl-clip.choisi .pl-poignee { opacity: 1; }
+.pl-clip-barre {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; margin-bottom: 6px;
+  border: 1px solid var(--cyan); background: rgba(0, 229, 255, 0.06);
+}
+.pl-clip-barre[hidden] { display: none; }
+.pl-clip-nom { color: var(--cyan); font-weight: bold; letter-spacing: 1px; margin-right: 6px; }
+.pl-clip-valeur { min-width: 54px; text-align: center; font-weight: bold; }
+.pl-clip-info { opacity: 0.7; font-size: 11px; margin-left: auto; }
+.pl-clip-barre button.actif { background: var(--cyan); color: #05050a; }
+@media (max-width: 700px) { .pl-poignee { width: 16px; } }

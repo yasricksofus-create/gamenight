@@ -129,12 +129,109 @@ function remettreReglages() {
 
 // Mode MORCEAU : chaque bloc de la playlist présent à cette unité joue son pattern
 function jouerMorceau(uM, temps, chaine) {
+  jouerClips(uM, temps, chaine);
   projet.arrangement.forEach(bloc => {
+    if (estClip(bloc)) return;
     const pattern = patternParId(bloc.patternId);
     if (!pattern) return;
     const relatif = uM - bloc.mesure * UNITES_PAR_MESURE;
     if (relatif >= 0 && relatif < mesuresDe(pattern) * UNITES_PAR_MESURE) jouerUnite(pattern, relatif % unitesDe(pattern), temps, chaine);
   });
+}
+
+/* ---------- Clips audio (samples joués en continu dans la playlist) ----------
+   Un clip n'est pas rejoué à chaque pas : il est lancé UNE fois, au début de son
+   bloc, avec sa durée exacte. Si la lecture démarre au milieu d'un clip (boucle,
+   reprise après PAUSE, export d'une zone), on le lance au bon endroit du son.
+   Chaque clip a son propre lecteur, branché sur la chaîne de sa piste : le mixeur
+   (volume, EQ, effets, sidechain) s'applique donc aussi aux clips. */
+const etatsClips = new WeakMap();   // une mémoire par chaîne (lecture normale, export…)
+
+function etatClips(chaine) {
+  let etat = etatsClips.get(chaine);
+  if (!etat) { etat = { derniere: -2, lecteurs: new Map() }; etatsClips.set(chaine, etat); }
+  return etat;
+}
+
+// Durée utile d'un sample (entre début et fin réglés au mixeur), en secondes du fichier
+function dureeUtileSample(piste) {
+  const buffer = bufferPour(piste);
+  if (!buffer || !buffer.loaded) return 0;
+  return Math.max(0.01, (piste.fin - piste.debut) * buffer.duration);
+}
+
+// Durée naturelle d'un clip, en mesures (avec le pitch de la piste)
+function mesuresNaturelles(piste) {
+  const secondes = dureeUtileSample(piste) / Math.pow(2, piste.pitch / 12);
+  return secondes / (UNITES_PAR_MESURE * dureeUnite());
+}
+
+function jouerClips(uM, temps, chaine) {
+  const etat = etatClips(chaine);
+  const saut = uM !== etat.derniere + 1;   // départ, reprise ou retour au début de la boucle
+  etat.derniere = uM;
+  if (saut || uM % UNITES_PAR_MESURE === 0) oublierClipsRetires(etat, temps);
+  projet.arrangement.forEach(bloc => {
+    if (!estClip(bloc)) return;
+    const debutU = bloc.mesure * UNITES_PAR_MESURE, finU = debutU + bloc.longueur * UNITES_PAR_MESURE;
+    if (uM < debutU || uM >= finU || (uM !== debutU && !saut)) return;
+    const piste = pisteParId(bloc.pisteId), c = chaine[bloc.pisteId];
+    if (!piste || !c) return;
+    sansPlanter(() => lancerClip(bloc, piste, c, etat, temps, (uM - debutU) * dureeUnite(), (finU - uM) * dureeUnite()));
+  });
+}
+
+function lancerClip(bloc, piste, c, etat, temps, ecoule, restant) {
+  const buffer = bufferPour(piste);
+  if (!buffer || !buffer.loaded) return;
+  // Le lecteur est refait si la chaîne de la piste a été reconstruite
+  let memo = etat.lecteurs.get(bloc.id);
+  if (!memo || memo.entree !== c.eq) {
+    if (memo) memo.lecteur.dispose();
+    // Même "contexte audio" que la piste : pendant un export, ce n'est pas celui des haut-parleurs
+    const lecteur = new Tone.Player({ context: c.eq.context, fadeIn: 0.005, fadeOut: 0.02 });
+    lecteur.connect(c.eq);
+    memo = { lecteur, entree: c.eq };
+    etat.lecteurs.set(bloc.id, memo);
+  }
+  const lecteur = memo.lecteur;
+  lecteur.buffer = buffer;
+  const debutS = Math.min(piste.debut, piste.fin - 0.01) * buffer.duration;
+  const utile = dureeUtileSample(piste);
+  const dureeBloc = bloc.longueur * UNITES_PAR_MESURE * dureeUnite();
+  // Vitesse de lecture : étirée en mode CALÉ TEMPO, sinon celle du pitch de la piste
+  const vitesse = bloc.mode === "tempo" ? utile / dureeBloc : Math.pow(2, piste.pitch / 12);
+  lecteur.playbackRate = vitesse;
+  const avance = ecoule * vitesse;          // où on en est dans le son, en secondes du fichier
+  // Pour Tone.Player, la durée se compte aussi en secondes du fichier
+  if (bloc.mode === "boucle") {
+    lecteur.loop = true;
+    lecteur.loopStart = debutS;
+    lecteur.loopEnd = debutS + utile;
+    lecteur.start(temps, debutS + (avance % utile), restant * vitesse);
+  } else {
+    lecteur.loop = false;
+    if (avance >= utile - 0.005) return;    // le son est déjà fini à cet endroit
+    lecteur.start(temps, debutS + avance, Math.min(restant * vitesse, utile - avance));
+  }
+}
+
+// Un clip supprimé ou déplacé pendant la lecture se tait
+function oublierClipsRetires(etat, temps) {
+  const presents = new Set(projet.arrangement.filter(estClip).map(b => b.id));
+  etat.lecteurs.forEach((memo, id) => {
+    if (presents.has(id)) return;
+    try { memo.lecteur.stop(temps); } catch (e) { /* déjà arrêté */ }
+    setTimeout(() => memo.lecteur.dispose(), 1000);
+    etat.lecteurs.delete(id);
+  });
+}
+
+// STOP / PAUSE : on coupe les clips ; à la reprise, ils repartiront au bon endroit
+function arreterClips(chaine) {
+  const etat = etatClips(chaine);
+  etat.derniere = -2;
+  etat.lecteurs.forEach(({ lecteur }) => { try { if (lecteur.state === "started") lecteur.stop(); } catch (e) { /* rien */ } });
 }
 
 // Quel pas du pattern affiché joue dans le morceau (-1 si aucun)

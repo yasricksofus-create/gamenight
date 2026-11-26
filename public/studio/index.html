@@ -270,9 +270,27 @@
       <button id="mode-morceau">MORCEAU</button>
       <button id="bouton-vider-playlist" class="secondaire">VIDER</button>
       <button id="bouton-boucle" class="secondaire" title="Rejouer en boucle une zone du morceau">BOUCLE</button>
+      <label class="pl-poser"><span class="etiquette">POSER</span>
+        <select id="pl-a-poser" title="Ce que le clic dans la grille pose : un pattern, ou un sample joué en continu (clip audio)"></select></label>
       <span class="zoom"><span class="etiquette">ZOOM</span>
         <button id="pl-zoom-moins" class="secondaire petit">−</button>
         <button id="pl-zoom-plus" class="secondaire petit">+</button></span>
+    </div>
+    <!-- Options du clip audio sélectionné -->
+    <div class="pl-clip-barre" id="pl-clip-barre" hidden>
+      <span class="pl-clip-nom" id="pl-clip-nom"></span>
+      <span class="etiquette">MODE</span>
+      <button class="secondaire petit" data-mode-clip="une" title="Joué une fois, à sa vitesse normale">UNE FOIS</button>
+      <button class="secondaire petit" data-mode-clip="boucle" title="Recommence jusqu'à la fin du bloc (nappes, ambiances)">BOUCLE</button>
+      <button class="secondaire petit" data-mode-clip="tempo" title="Étiré pour remplir le bloc : reste calé sur le BPM (boucles)">CALÉ TEMPO</button>
+      <span class="etiquette">LONGUEUR</span>
+      <button class="secondaire petit" id="pl-clip-moins">−</button>
+      <span id="pl-clip-longueur" class="pl-clip-valeur"></span>
+      <button class="secondaire petit" id="pl-clip-plus">+</button>
+      <button class="secondaire petit" id="pl-clip-ajuster" title="Longueur = durée du son">AJUSTER</button>
+      <span class="pl-clip-info" id="pl-clip-info"></span>
+      <button class="secondaire petit" id="pl-clip-suppr">RETIRER</button>
+      <button class="secondaire petit" id="pl-clip-fermer" title="Fermer">×</button>
     </div>
     <div class="pl-zone" id="pl-zone">
       <div class="pl-contenu">
@@ -283,7 +301,8 @@
         </div>
       </div>
     </div>
-    <p class="aide">Clic sur une case vide = poser le pattern sélectionné (<span id="pl-pattern-choisi">A</span>). Glisser un bloc = le déplacer (Ctrl ou Alt : le copier). Clic sur un bloc = le retirer.
+    <p class="aide">Clic sur une case vide = poser le pattern sélectionné (<span id="pl-pattern-choisi">A</span>). Glisser un bloc = le déplacer (Ctrl ou Alt : le copier). Clic sur un bloc = le retirer.<br>
+      Sons longs (boucle, nappe, voix…) : choisis le sample dans POSER, puis clique dans la grille. Le clip joue en continu ; clic dessus = ses options, bord droit = sa longueur.
       En mode MORCEAU, la lecture et l'export suivent la playlist.<br>
       Boucle : fais glisser sur les numéros de mesure (au doigt : touche le début puis la fin). Quand la boucle est allumée, l'export ne prend que cette zone.</p>
   </section>

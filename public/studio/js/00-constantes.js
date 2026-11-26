@@ -32,3 +32,11 @@ const NOTE_BASSE = 24, NOTE_HAUTE = 96;       // piano roll : de C1 à C7
 const VOLUME_MIN = -40;                        // volume minimum d'une piste (dB)
 const NOMS_NOTES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 const LETTRES = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+// Clips audio de la playlist (samples joués en continu)
+const LONGUEUR_CLIP_MAX = 128;   // en mesures
+const MODES_CLIP = {
+  une:    { nom: "UNE FOIS",   aide: "Le sample est joué une fois, à sa vitesse normale. Il s'arrête à la fin du bloc ou du son." },
+  boucle: { nom: "BOUCLE",     aide: "Le sample recommence dès qu'il est fini, jusqu'à la fin du bloc. Idéal pour une nappe ou une ambiance." },
+  tempo:  { nom: "CALÉ TEMPO", aide: "Le sample est étiré ou resserré pour remplir exactement le bloc : une boucle reste calée même si tu changes le BPM (le son devient un peu plus aigu ou plus grave)." }
+};

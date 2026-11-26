@@ -167,13 +167,23 @@ function nettoyerProjet(donnees, samplesValides) {
     return pattern;
   });
 
+  const pistesSample = new Set(pistes.filter(x => x.piste.type === "sample").map(x => x.piste.id));
   const arrangement = (Array.isArray(donnees.arrangement) ? donnees.arrangement : [])
-    .filter(b => b && idsPatterns[b.patternId])
-    .map(b => ({
-      ligne: Math.round(borner(b.ligne, 0, NB_LIGNES_PLAYLIST - 1, 0)),
-      mesure: Math.round(borner(b.mesure, 0, 255, 0)),
-      patternId: idsPatterns[b.patternId]
-    }));
+    .filter(b => b && (idsPatterns[b.patternId] || pistesSample.has(correspondance[b.pisteId])))
+    .map(b => {
+      const place = {
+        ligne: Math.round(borner(b.ligne, 0, NB_LIGNES_PLAYLIST - 1, 0)),
+        mesure: Math.round(borner(b.mesure, 0, 255, 0))
+      };
+      if (idsPatterns[b.patternId]) return Object.assign(place, { patternId: idsPatterns[b.patternId] });
+      // Clip audio (depuis la v6.1)
+      return Object.assign(place, {
+        pisteId: correspondance[b.pisteId],
+        longueur: Math.round(borner(b.longueur, 1, LONGUEUR_CLIP_MAX, 1)),
+        mode: MODES_CLIP[b.mode] ? b.mode : "une",
+        id: nouvelId("clip")
+      });
+    });
 
   return {
     app: "MAX Studio", format: 6,
