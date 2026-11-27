@@ -33,6 +33,9 @@
 .sd-alert.on{display:block;animation:sdp .5s ease 2}
 @keyframes sdp{50%{transform:scale(1.04)}}
 .sd-panel iframe{flex:1;border:0;width:100%;background:#0d0b18}
+.sd-ico{width:24px;height:24px;object-fit:contain;image-rendering:pixelated;vertical-align:-6px;margin-right:6px}
+.sd-fab button{display:inline-flex;align-items:center}
+.sd-panel.mini .sd-ico{width:18px;height:18px;vertical-align:-4px;margin-right:4px}
 .sd-head .sd-mini-btn{background:#3a3566}
 /* small floating window */
 .sd-panel.mini{left:auto;top:auto;right:10px;bottom:calc(84px + env(safe-area-inset-bottom,0px));width:236px;height:286px;border-radius:12px;transform:none;transition:none;border:2px solid #6b4a1f;box-shadow:0 8px 28px rgba(0,0,0,.65)}
@@ -53,7 +56,8 @@
     games.forEach((g) => {
       const b = document.createElement("button");
       b.type = "button";
-      b.textContent = (g.emoji ? g.emoji + " " : "") + g.name;
+      if (g.icon) { const im = document.createElement("img"); im.src = g.icon; im.alt = ""; im.className = "sd-ico"; b.appendChild(im); b.appendChild(document.createTextNode(g.name)); }
+      else b.textContent = (g.emoji ? g.emoji + " " : "") + g.name;
       b.style.background = `linear-gradient(135deg, ${g.theme.primary}, ${g.theme.secondary})`;
       b.onclick = () => open(g.id);
       fab.appendChild(b);
@@ -76,7 +80,9 @@
     const g = games.find((x) => x.id === id);
     if (!g) return;
     current = id;
-    title.textContent = (g.emoji ? g.emoji + " " : "") + g.name;
+    title.innerHTML = "";
+    if (g.icon) { const im = document.createElement("img"); im.src = g.icon; im.alt = ""; im.className = "sd-ico"; title.appendChild(im); title.appendChild(document.createTextNode(g.name)); }
+    else title.textContent = (g.emoji ? g.emoji + " " : "") + g.name;
     Object.values(frames).forEach((f) => { f.style.display = "none"; });
     if (!frames[id]) {
       const f = document.createElement("iframe");

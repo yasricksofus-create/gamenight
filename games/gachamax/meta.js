@@ -9,6 +9,9 @@ module.exports = {
   name: "Gacha MAX",
   tagline: "Entraîne tes héros pendant les autres jeux",
   emoji: "⚔️",
+  // pixel-art images (optional meta fields, used by the home page, the drawer and side.html)
+  icon: "/games/gachamax/ui/gachamax-icon.png",
+  logo: "/games/gachamax/ui/gachamax-logo.png",
   theme: { primary: "#6c78d6", secondary: "#2a2748", background: "#0d0b18", text: "#eeeaff" },
   cheats: [],
 };

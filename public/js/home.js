@@ -14,8 +14,10 @@ async function loadGames() {
       card.style.background =
         `linear-gradient(135deg, ${game.theme.primary}, ${game.theme.secondary})`;
       card.innerHTML =
-        `<span class="game-emoji">${game.emoji}</span>` +
-        `<span class="game-name">${game.name}</span>` +
+        // a game can give a pixel-art logo (meta.logo, with its name drawn in) or icon (meta.icon); otherwise its emoji
+        (game.logo ? `<img class="game-logo" src="${game.logo}" alt="${game.name}">`
+          : (game.icon ? `<img class="game-icon" src="${game.icon}" alt="">` : `<span class="game-emoji">${game.emoji}</span>`) +
+            `<span class="game-name">${game.name}</span>`) +
         `<span class="game-tagline">${game.tagline}</span>`;
       // Clicking a game = become the host of a NEW room for that game.
       // A "side" game (played alone on the phone, next to the others) opens its own page.

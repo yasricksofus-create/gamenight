@@ -125,6 +125,19 @@ body {
 .game-emoji {
   font-size: 2.4rem;
 }
+.game-logo {
+  height: 100px;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.game-icon {
+  width: 72px;
+  height: 72px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
 .game-name {
   font-size: 1.2rem;
   font-weight: bold;

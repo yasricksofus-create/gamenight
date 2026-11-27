@@ -17,6 +17,7 @@
       body.mini #side-root { padding: 0; }
       #side-root { padding: 12px; padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
       .side-msg { opacity: .8; text-align: center; padding: 30px 10px; }
+      .side-logo { display: block; height: 50px; width: auto; image-rendering: pixelated; }
     </style>
   </head>
   <body>
@@ -79,7 +80,9 @@
         fetch("/api/games/" + encodeURIComponent(gameId)).then((r) => r.ok ? r.json() : null).then((g) => {
           if (!g || g.kind !== "side") return say("Ce jeu n'existe pas.");
           document.title = g.name + " — Game Night";
-          document.getElementById("side-title").textContent = (g.emoji ? g.emoji + " " : "") + g.name;
+          const h1 = document.getElementById("side-title");
+          if (g.logo) { h1.innerHTML = ""; const im = document.createElement("img"); im.src = g.logo; im.alt = g.name; im.className = "side-logo"; h1.appendChild(im); }
+          else h1.textContent = (g.emoji ? g.emoji + " " : "") + g.name;
           if (socket.connected) start(); else socket.once("connect", start);
           // after a network cut: log in again and reopen
           socket.on("connect", () => { if (started) { GNProfile.auto(socket); setTimeout(() => socket.emit("side:open", { gameId }), 300); } });
