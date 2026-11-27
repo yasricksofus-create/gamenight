@@ -86,6 +86,8 @@
 .gm-rv-art{margin:14px auto;width:144px;height:144px;display:flex;align-items:flex-end;justify-content:center;animation:rvArt 1.2s ease 1.2s both;filter:drop-shadow(0 0 12px var(--c))}
 .gm-rv-art .gm-art{width:144px!important;height:144px!important;font-size:2.4rem;border-radius:8px}
 .gm-rv-art .gm-art.gms-box{background:none!important}
+.gm-rv-portrait{margin:14px auto;display:flex;justify-content:center;animation:rvArt 1.2s ease 1.2s both}
+.gm-rv-portrait img{height:min(256px,42vh);width:auto;image-rendering:pixelated;border:3px solid var(--c);border-radius:4px;box-shadow:0 0 18px var(--c)}
 .gm-rv-name,.gm-rv-cls{position:relative;background:rgba(5,4,10,.55);display:table;margin:0 auto;padding:0 8px}
 .gm-rv-name{font-size:.85rem;line-height:1.6;font-weight:400;text-shadow:0 2px 0 #000;animation:rvUp .5s ease 1.9s both}
 .gm-rv-cls{color:#cfc9ff;font-size:.6rem;line-height:1.8;animation:rvUp .5s ease 2.05s both}
@@ -426,9 +428,11 @@
     <div class="gm-card"><h3>Équipe (${team.length}/${R.TEAM_MAX})</h3><div class="gm-units">${team.map(unitMini).join("")}</div></div>
     <div class="gm-card"><h3>Journal</h3><ul class="gm-log">${V.log.map((l) => `<li>${esc(l.text)}</li>`).join("") || "<li>Rien pour l'instant.</li>"}</ul></div>`;
   }
-  // Mythique, Céleste and Secret get a full-screen reveal, one after the other (tap to go on)
+  // Mythique, Céleste and Secret get a full-screen reveal, one after the other (tap to go on).
+  // A character with a `portrait` (data/roster.js) gets it too, whatever its tier,
+  // and the reveal shows the portrait instead of the combat sprite.
   function reveal(list) {
-    const big = list.filter((p) => R.rarityOf(p.rarity).rank >= R.RARITY.mythique.rank);
+    const big = list.filter((p) => p.portrait || R.rarityOf(p.rarity).rank >= R.RARITY.mythique.rank);
     const next = () => {
       const p = big.shift();
       if (!p) return;
@@ -440,7 +444,9 @@
         `<i class="gm-star" style="left:${Math.random() * 100}%;animation-duration:${2 + Math.random() * 3}s;animation-delay:${Math.random() * 3}s"></i>`).join("") : "";
       ov.innerHTML = `<div class="gm-rays"></div>${stars}<div class="gm-orb"></div><div class="gm-flash"></div>
         <div class="gm-rv-in"><div class="gm-rv-tier">${esc(t.name.toUpperCase())}${p.secret ? " !" : ""}</div>
-        <div class="gm-rv-art">${unitArt({ cls: p.cls, art: p.art, className: R.classInfo(p.cls).name }, 144)}</div>
+        ${p.portrait
+          ? `<div class="gm-rv-portrait"><img src="/games/gachamax/sprites/${encodeURIComponent(p.portrait)}" alt="" onerror="this.parentNode.remove()"></div>`
+          : `<div class="gm-rv-art">${unitArt({ cls: p.cls, art: p.art, className: R.classInfo(p.cls).name }, 144)}</div>`}
         <div class="gm-rv-name">${esc(p.name)}</div><div class="gm-rv-cls">${esc(R.classInfo(p.cls).name)}${p.dup ? " · doublon : +" + p.frag + " fragments" : " · Nouveau !"}</div>
         <div class="gm-rv-tap">Touche pour continuer</div></div>`;
       // combat sprite (big), not the small out-of-combat one

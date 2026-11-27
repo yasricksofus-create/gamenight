@@ -168,11 +168,11 @@ const ACTIONS = {
         e = pool[Math.floor(r() * pool.length)];
       }
       const g = SV.grantUnit(s, e, now);
-      results.push({ rosterId: e.id, name: e.name, cls: e.cls, rarity, dup: g.dup, frag: g.frag || 0, art: e.art || null });
+      results.push({ rosterId: e.id, name: e.name, cls: e.cls, rarity, dup: g.dup, frag: g.frag || 0, art: e.art || null, portrait: e.portrait || null });
       if (!g.dup && R.rarityOf(rarity).rank >= R.RARITY.legendaire.rank) SV.addLog(s, `${R.rarityOf(rarity).name} ! ${e.name} te rejoint !`, now);
       s.stats.pulls++;
       const sec = SV.secretRoll(s, now, R.GACHA.secretPull, "invocation");
-      if (sec) results.push({ rosterId: sec.id, name: sec.name, cls: sec.cls, rarity: "secret", dup: sec.dup, art: sec.art || null, secret: true });
+      if (sec) results.push({ rosterId: sec.id, name: sec.name, cls: sec.cls, rarity: "secret", dup: sec.dup, art: sec.art || null, portrait: sec.portrait || null, secret: true });
     }
     done();
     SV.bumpDaily(s, "pull", count, now);

@@ -8,6 +8,8 @@
 //   rarity  : "commun", "rare", "epique", "legendaire", "mythique", "celeste" or "secret"
 //             (a "secret" unit is only obtainable during an event that announces it: data/events.js)
 //   bonus   : optional extra stats, e.g. { spd: 2 }
+//   portrait: optional big illustration (file in sprites/), shown full screen when the
+//             character is pulled. Style reference: sprites/references/README.txt
 // Every tier except "secret" must have at least one character.
 module.exports = [
   // ----- Secret (events only) -----
@@ -19,9 +21,10 @@ module.exports = [
   { id: "g602", name: "À nommer — Mythique (Grand chevalier)", cls: "grand_chevalier", rarity: "mythique", art: null },
   // ----- Légendaire (promoted classes) -----
   { id: "g501", name: "À nommer — Légendaire (Bretteur)", cls: "bretteur", rarity: "legendaire", art: null },
-  { id: "g502", name: "À nommer — Légendaire (Sage)", cls: "sage", rarity: "legendaire", art: null },
+  { id: "g502", name: "Liriel", cls: "sage", rarity: "legendaire", art: "liriel.png", portrait: "portrait-liriel.png" },
   { id: "g503", name: "À nommer — Légendaire (Paladin)", cls: "paladin", rarity: "legendaire", art: null },
-  { id: "g504", name: "À nommer — Légendaire (Seigneur Wyverne)", cls: "seigneur_wyverne", rarity: "legendaire", art: null },
+  // g504 was an empty "Seigneur Wyverne" slot: now Isolde (combat sprite to make -> class sprite until then)
+  { id: "g504", name: "Isolde", cls: "valkyrie", rarity: "legendaire", art: null, portrait: "portrait-isolde.png" },
   // ----- Épique -----
   { id: "g451", name: "À nommer — Épique (Épéiste)", cls: "epeiste", rarity: "epique", art: null, bonus: { spd: 2 } },
   { id: "g452", name: "À nommer — Épique (Mage)", cls: "mage", rarity: "epique", art: null, bonus: { mag: 2 } },
