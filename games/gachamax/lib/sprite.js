@@ -52,6 +52,7 @@
     const k = st.size / Math.max(sh.cell.w, sh.cell.h);
     el.style.backgroundSize = Math.round(sh._w * k) + "px " + Math.round(sh._h * k) + "px";
     el.style.backgroundPosition = -Math.round(st.frame * sh.cell.w * k) + "px " + -Math.round(anim.row * sh.cell.h * k) + "px";
+    el.style.imageRendering = k < 1 ? "auto" : "pixelated"; // shrinking pixel art: smooth looks better than dropped pixels
   }
 
   // one shared clock for every sprite on the page

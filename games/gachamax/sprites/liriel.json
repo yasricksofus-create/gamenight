@@ -1,0 +1,76 @@
+{
+ "comment": "Liriel (PixelLab, animate-with-text). One row per animation, frames left to right. Faces LEFT.",
+ "image": "liriel-sheet.png",
+ "cell": {
+  "w": 64,
+  "h": 64
+ },
+ "anims": {
+  "idle": {
+   "row": 0,
+   "durations": [
+    220,
+    220,
+    220,
+    220,
+    220
+   ],
+   "loop": true
+  },
+  "cast": {
+   "row": 1,
+   "durations": [
+    110,
+    100,
+    100,
+    100,
+    110,
+    120,
+    120,
+    120,
+    160
+   ]
+  },
+  "hurt": {
+   "row": 2,
+   "durations": [
+    90,
+    100,
+    110,
+    110,
+    140
+   ]
+  },
+  "death": {
+   "row": 3,
+   "durations": [
+    150,
+    150,
+    150,
+    150,
+    160,
+    170,
+    180,
+    200,
+    1200
+   ],
+   "hold": true
+  }
+ },
+ "mini": {
+  "image": "liriel.png",
+  "cell": {
+   "w": 64,
+   "h": 64
+  },
+  "anims": {
+   "idle": {
+    "row": 0,
+    "durations": [
+     1000
+    ],
+    "loop": true
+   }
+  }
+ }
+}

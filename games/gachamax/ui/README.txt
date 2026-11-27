@@ -3,7 +3,7 @@ IMAGES DE L'INTERFACE — GACHA MAX (games/gachamax/ui/)
 Icônes, cadres, boutons, monstres, décor : faits avec PixelLab.
 Logo : gachamax-logo.png et gachamax-icon.png (refaits avec make-logo.py).
 
-ARMES (à faire) — une icône carrée, fond transparent, 32 x 32 conseillé.
+ARMES (faites avec PixelLab le 27 nov. ; les 5 métaux sont des recolorations d'une même arme) — une icône carrée, fond transparent, 32 x 32 conseillé.
 Tant qu'une image manque, le jeu affiche le marteau (icon-forge.png).
 
 Armes forgées : weapon-<type>-<métal>.png

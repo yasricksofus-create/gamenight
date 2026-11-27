@@ -23,8 +23,8 @@ module.exports = [
   { id: "g501", name: "À nommer — Légendaire (Bretteur)", cls: "bretteur", rarity: "legendaire", art: null },
   { id: "g502", name: "Liriel", cls: "sage", rarity: "legendaire", art: "liriel.png", portrait: "portrait-liriel.png" },
   { id: "g503", name: "À nommer — Légendaire (Paladin)", cls: "paladin", rarity: "legendaire", art: null },
-  // g504 was an empty "Seigneur Wyverne" slot: now Isolde (combat sprite to make -> class sprite until then)
-  { id: "g504", name: "Isolde", cls: "valkyrie", rarity: "legendaire", art: null, portrait: "portrait-isolde.png" },
+  // g504 was an empty "Seigneur Wyverne" slot: now Isolde (chibi made with PixelLab, sheet in sprites/references/)
+  { id: "g504", name: "Isolde", cls: "valkyrie", rarity: "legendaire", art: "isolde.png", portrait: "portrait-isolde.png" },
   // ----- Épique -----
   { id: "g451", name: "À nommer — Épique (Épéiste)", cls: "epeiste", rarity: "epique", art: null, bonus: { spd: 2 } },
   { id: "g452", name: "À nommer — Épique (Mage)", cls: "mage", rarity: "epique", art: null, bonus: { mag: 2 } },

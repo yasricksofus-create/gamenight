@@ -24,7 +24,7 @@ telles quelles dans le jeu.
    - fond transparent, case de 64 x 64, perso centré avec de la marge en haut
    Dans roster.js : art: "<nom>.png"
 
-À FAIRE
-   - Isolde n'a pas encore de chibi : en attendant, le jeu affiche le sprite de
-     sa classe de base (soigneur). Faire isolde.png (64 x 64) à partir de son
-     portrait et de la planche chibi de Liriel, puis mettre art: "isolde.png".
+FAIT (27 nov.) avec PixelLab
+   - isolde.png (chibi 64 x 64) + chibi-isolde-planche.png (16 variantes)
+   - animations de combat : liriel-sheet.png + liriel.json, isolde-sheet.png + isolde.json
+     (repos, sort, dégâts, mort ; perso tourné vers la gauche ; 64 x 64)

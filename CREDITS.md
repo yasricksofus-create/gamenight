@@ -16,4 +16,4 @@ Pierre Vigier (pvigier).
 
 ## Gacha MAX — interface
 
-Icônes, cadres, boutons et barres de `games/gachamax/ui/` : images générées avec PixelLab (pixellab.ai) pour ce projet.
+Icônes, cadres, boutons, barres, monstres, décor et armes de `games/gachamax/ui/`, chibis et animations de Liriel et Isolde : images générées avec PixelLab (pixellab.ai) pour ce projet.
