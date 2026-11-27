@@ -71,7 +71,13 @@
   socket.on("kkt:toast", ({ msg }) => kktToast(msg));
   socket.on("kkt:spy", ({ name, vote, live }) => { kktBuzz(40); kktToast("🕵️ " + (live ? "Nouveau : " : "") + name + (vote ? " a voté pour " + vote : " n'a pas encore voté")); });
   socket.on("kkt:guessResult", (g) => kktShowGuess(g));
-  socket.on("kkt:plResult", (r) => kktShowPlaylistResult(r));
+  // playlist: the answer to MY last choice (shown in the decision panel)
+  let plLast = null, plTimer = null;
+  socket.on("kkt:plResult", (r) => {
+    if (r.step == null && state && state.pl) r.step = kktPlClock(state).step;
+    plLast = r; if (r.ok) kktBuzz([40, 40, 90]); else if (r.ok === false) kktBuzz(120);
+    render();
+  });
 
   // one delegated click handler (buttons are re-drawn often)
   root.addEventListener("click", (e) => {
@@ -173,12 +179,12 @@
     const key = "playing|" + s.round + "|" + s.parts.map((p) => p.hidden + p.title).join("|");
     if (skeleton(key, `<div class="kkt-stage"><div class="kkt-wrap" style="text-align:center">
       <p class="kkt-eyebrow">Manche ${s.round}/${s.total}${s.final ? " · 🔥 FINALE x2" : ""}</p>
-      ${s.playlist ? `<h1 class="kkt-title" style="font-size:2rem">💿 À qui est cette playlist ?</h1>` + kktPlaylistRow(s, true) : `<div class="kkt-row kkt-center" data-seg-start="${s.startsAt}" data-seg-len="${Math.floor(s.roundMs / n)}">
+      ${s.pl ? `<h1 class="kkt-title" style="font-size:2rem">💿 À qui est cette playlist ?</h1>` + kktPlRow(s, true) : `<div class="kkt-row kkt-center" data-seg-start="${s.startsAt}" data-seg-len="${Math.floor(s.roundMs / n)}">
       ${s.parts.map((p, i) => `<div class="kkt-now ${n > 1 ? "kkt-seg" : ""}" data-seg="${i}">${n > 1 ? `<p class="kkt-eyebrow">Extrait ${i + 1}</p>` : ""}
         ${p.hidden || !p.cover ? `<div class="kkt-vinyl" style="${n > 1 ? "width:34vw;height:34vw" : ""}"></div>` : `<img class="kkt-cover" style="${n > 1 ? "width:34vw;height:34vw" : ""}" src="${kktEsc(p.cover)}" alt="" onerror="this.style.visibility='hidden'"/>`}
         <div class="kkt-tname" style="${n > 1 ? "font-size:1.2rem" : ""}">${kktEsc(p.title)}</div><div class="kkt-tart">${kktEsc(p.artist)}</div></div>`).join("")}</div>`}
       <p class="kkt-sub" data-prestart="${s.startsAt}"></p>
-      <div class="kkt-count" data-countdown="${s.endsAt}"></div>
+      ${s.pl ? "" : `<div class="kkt-count" data-countdown="${s.endsAt}"></div>`}
       <div class="kkt-bar" data-bar-start="${s.startsAt}" data-bar-end="${s.endsAt}"><i></i></div>
       <button id="kkt-listen" class="kkt-btn ghost" hidden>▶ Écouter</button>
       ${s.settings.playback === "all" ? `<button id="kkt-mute" class="kkt-btn ghost sm" style="margin-top:6px">${phoneMuted() ? "🔇 Son coupé sur ce téléphone (réactiver)" : "📶 En 4G ? Couper le son sur ce téléphone"}</button>` : ""}
@@ -188,22 +194,26 @@
       <div id="kkt-vp"></div><div id="kkt-guess-wrap"></div></div></div>`)) {
       if (s.settings.blind && you.ownedParts.length < s.parts.length) { document.getElementById("kkt-guess-wrap").innerHTML = kktGuessBox(s.parts.length > 1, you.ownedParts); kktWireGuess(send); }
     }
-    // playlist bonus box: checked on EVERY update (the "it's your playlist" info
-    // can arrive just after the screen is built: the owner never gets the box)
-    if (s.playlist) {
-      const gw = document.getElementById("kkt-guess-wrap"), has = !!document.getElementById("kkt-plb");
-      if (!you.ownedParts.length && !has) { gw.innerHTML = kktPlaylistBonus(you); kktWirePlaylistBonus(send); }
-      else if (you.ownedParts.length && has) gw.innerHTML = `<p class="kkt-sub">💿 C'est TA playlist : vote pour quelqu'un d'autre pour brouiller les pistes !</p>`;
-    }
+    // playlist: the song timeline moves when everyone has chosen early
+    if (s.pl) root.querySelectorAll("[data-pl-start]").forEach((el) => el.setAttribute("data-pl-start", s.startsAt));
     // (the pause screen on phones is the engine's now)
     root.querySelectorAll("[data-countdown]").forEach((el) => el.setAttribute("data-countdown", s.endsAt));
     root.querySelectorAll("[data-bar-end]").forEach((el) => el.setAttribute("data-bar-end", s.endsAt));
     if (s.settings.playback === "all" && !phoneMuted() && !s.paused) {
-      const ak = s.round + "|" + s.parts.concat(s.extras || []).map((p) => p.preview).join("|") + "|" + s.startsAt;
+      const ak = s.round + "|" + (s.pl ? s.pl.previews : s.parts.map((p) => p.preview)).join("|") + "|" + s.startsAt;
       if (audioKey !== ak) {
         audioKey = ak;
         kktAudio.schedule(kktSegments(s), () => { const b = document.getElementById("kkt-listen"); if (b) b.hidden = false; });
       }
+    }
+    if (s.pl) {
+      // playlist: the panel changes with the clock (listen -> decide -> next
+      // song), so it is redrawn at the next boundary too, not only on updates
+      const pe = kktPatch("kkt-vp", kktPlPanel(s, you, me(), plLast));
+      if (pe) kktWirePlPanel(pe, send);
+      clearTimeout(plTimer);
+      if (!s.paused) plTimer = setTimeout(() => { if (state && state.phase === "playing") render(); }, Math.max(50, kktPlClock(s).next - kktNow() + 40));
+      return;
     }
     const el = kktPatch("kkt-vp", kktVotePanel(s, you, me()));
     if (el) kktWireVotePanel(el, s, you, me(), send);
@@ -239,7 +249,7 @@
       ${p.targetName ? `<p class="kkt-sub">🎭 imitait ${kktEsc(p.targetName)}</p>` : ""}
       ${p.nature ? `<p class="kkt-sub">${p.nature === "sincere" ? "💖 Vrai coup de cœur" : "🃏 Bluff"}</p>` : ""}
       ${p.note ? `<p class="kkt-note">💬 « ${kktEsc(p.note)} »</p>` : ""}
-      <p class="kkt-small">${p.found} l'ont trouvé.</p></div>`).join("") + kktPlaylistReveal(r.playlist));
+      <p class="kkt-small">${p.found} l'ont trouvé.</p></div>`).join("") + kktPlReveal(r.plround, true));
     const g = r.gains[me()];
     const why = (r.why || {})[me()] || [];
     if (g > 0 && !buzzed["gain" + key]) { buzzed["gain" + key] = 1; kktBuzz([40, 40, 90]); }

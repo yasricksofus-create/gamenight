@@ -340,7 +340,8 @@
     kktPatch("kkt-vote-info", tallyN ? `${tallyN} vote(s) des téléphones · <button class="kkt-btn sm ghost" id="kkt-apply-vote">Appliquer le vote</button>` : "Les joueurs peuvent voter depuis leur téléphone");
     // The panels are built from the list the server sends (data.js SETTINGS_UI).
     const ui = s.settingsUI || [];
-    const block = (group) => ui.filter((x) => x.group === group).map((x) => {
+    const shown = (x) => !(x.hideIn && x.hideIn.includes(st.mode)) && !(x.onlyIn && !x.onlyIn.includes(st.mode)); // per-mode settings
+    const block = (group) => ui.filter((x) => x.group === group && shown(x)).map((x) => {
       if (x.kind === "switch") return kktSwitch(x.key, st[x.key], x.label, x.desc);
       const desc = x.key === "perPlayer" ? (st.mode === "truebluff" ? x.desc : "") : (x.desc || "");
       const head = `<div><div class="lb">${kktEsc(x.label)}</div>${desc ? `<div class="ds">${kktEsc(desc)}</div>` : ""}</div>`;
@@ -399,12 +400,12 @@
     const visKey = "playing|" + s.round + "|" + s.parts.map((p) => p.hidden + p.title).join("|");
     skeleton(visKey, `<div class="kkt-stage"><div class="kkt-wrap kkt-wide" style="text-align:center">
       <p class="kkt-eyebrow">Manche ${s.round}/${s.total}${s.final ? " · 🔥 FINALE x2" : ""}${s.theme ? " · " + kktEsc(s.theme) : ""}</p>
-      ${s.playlist ? `<h1 class="kkt-title">💿 À qui est cette playlist ?</h1>` + kktPlaylistRow(s, false) : `<div class="kkt-row kkt-center" style="gap:28px" data-seg-start="${s.startsAt}" data-seg-len="${Math.floor(s.roundMs / n)}">
+      ${s.pl ? `<h1 class="kkt-title">💿 À qui est cette playlist ?</h1>` + kktPlRow(s, false) : `<div class="kkt-row kkt-center" style="gap:28px" data-seg-start="${s.startsAt}" data-seg-len="${Math.floor(s.roundMs / n)}">
         ${s.parts.map((p, i) => `<div class="kkt-now ${n > 1 ? "kkt-seg" : ""}" data-seg="${i}">${n > 1 ? `<p class="kkt-eyebrow">Extrait ${i + 1}</p>` : ""}
           ${coverHtml(p, n === 1)}<div class="kkt-tname">${kktEsc(p.title)}</div><div class="kkt-tart">${kktEsc(p.artist)}</div></div>`).join("")}
       </div>`}
       <p class="kkt-sub" data-prestart="${s.startsAt}"></p>
-      <div class="kkt-count big" data-countdown="${s.endsAt}"></div>
+      ${s.pl ? "" : `<div class="kkt-count big" data-countdown="${s.endsAt}"></div>`}
       <div class="kkt-bar" data-bar-start="${s.startsAt}" data-bar-end="${s.endsAt}"><i></i></div>
       <p id="kkt-p-status" class="kkt-sub"></p>
       <div id="kkt-p-hint"></div><div id="kkt-p-trend"></div>
@@ -414,9 +415,13 @@
     // countdown attributes may change (+15s cheat / early end) without a rebuild
     root.querySelectorAll("[data-countdown]").forEach((el) => el.setAttribute("data-countdown", s.endsAt));
     root.querySelectorAll("[data-bar-end]").forEach((el) => el.setAttribute("data-bar-end", s.endsAt));
+    // playlist: the timeline moves when everyone has chosen early; live "x/y ont choisi"
+    if (s.pl) root.querySelectorAll("[data-pl-start]").forEach((el) => {
+      el.setAttribute("data-pl-start", s.startsAt); el.setAttribute("data-pl-acted", JSON.stringify(s.pl.acted)); el.setAttribute("data-pl-g", s.pl.guessers);
+    });
 
     // audio: the shared screen ALWAYS plays (it is the speakers of the room)
-    const ak = s.round + "|" + s.parts.concat(s.extras || []).map((p) => p.preview).join("|") + "|" + s.startsAt;
+    const ak = s.round + "|" + (s.pl ? s.pl.previews : s.parts.map((p) => p.preview)).join("|") + "|" + s.startsAt;
     if (audioKey !== ak) {
       audioKey = ak;
       const round = s.round;
@@ -427,7 +432,8 @@
     }
     const pb = document.getElementById("kkt-pause"); if (pb) pb.textContent = s.paused ? "▶ Reprendre" : "⏸ Pause";
     const byId = {}; s.players.forEach((p) => (byId[p.id] = p));
-    kktPatch("kkt-p-status", `${s.votedCount}/${s.voterCount} ont voté` + (s.duo ? " · vote à 2 suspects" : "") + (s.scrambled ? " · 🌀 brouille" : ""));
+    if (s.pl) kktPatch("kkt-p-status", `🔎 ${s.pl.found}/${s.pl.guessers} ont trouvé à qui elle est`);
+    else kktPatch("kkt-p-status", `${s.votedCount}/${s.voterCount} ont voté` + (s.duo ? " · vote à 2 suspects" : "") + (s.scrambled ? " · 🌀 brouille" : ""));
     const elim = (s.eliminated || []).map((l, i) => l.map((id) => `❌ ${s.parts.length > 1 ? "Extrait " + (i + 1) + " : " : ""}ce n'est PAS ${kktEsc((byId[id] || {}).name || "?")}`).join("<br>")).filter(Boolean).join("<br>");
     kktPatch("kkt-p-hint", elim ? `<div class="kkt-banner gold">💡 ${elim}</div>` : "");
     let trend = "";
@@ -461,7 +467,7 @@
         ${p.nature ? `<p class="kkt-sub">${p.nature === "sincere" ? "💖 C'était un vrai coup de cœur" : "🃏 C'était un BLUFF"}</p>` : ""}
         ${p.note ? `<p class="kkt-note">💬 « ${kktEsc(p.note)} »</p>` : ""}
         <p class="kkt-sub">${p.found} l'ont trouvé${p.foundNames.length ? " : " + p.foundNames.map(kktEsc).join(", ") : ""}.</p>`).join("")}
-        ${kktPlaylistReveal(r.playlist)}
+        ${kktPlReveal(r.plround)}
         ${r.combos.length ? `<div class="kkt-banner gold">🔥 Combo x3 : ${r.combos.map(kktEsc).join(", ")} (+2)</div>` : ""}
         ${r.doubles.length ? `<p class="kkt-sub">✖️2 Joker double : ${r.doubles.map(kktEsc).join(", ")}</p>` : ""}
         <div id="kkt-rate"></div>
@@ -472,7 +478,9 @@
       revealKey = key;
       kktAudio.stop();
       const names = {}; s.leaderboard.forEach((l) => (names[l.id] = l.name));
-      const arrowsEnd = kktRevealArrows(document.getElementById("kkt-arrows"), r, KKT_TIMING.REVEAL_START_MS, names);
+      // playlist: no vote arrows, just the drum roll before the owner
+      const arrowsEnd = r.plround ? (kktPatch("kkt-arrows", `<p class="kkt-h2">🥁 C'était la playlist de…</p>`), KKT_TIMING.REVEAL_START_MS)
+        : kktRevealArrows(document.getElementById("kkt-arrows"), r, KKT_TIMING.REVEAL_START_MS, names);
       const drumAt = arrowsEnd + 200;
       setTimeout(() => { if (built === key) kktDrum(KKT_TIMING.DRUM_MS - 100); }, drumAt);
       setTimeout(() => {
@@ -490,7 +498,7 @@
     kktPatch("kkt-next-box", (s.nextAt
       ? `<p class="kkt-sub">Manche suivante dans <span data-countdown="${s.nextAt}"></span> · <button id="kkt-next" class="kkt-btn sm ghost">Passer</button></p>`
       : `<button id="kkt-next" class="kkt-btn">${s.last ? "Voir le classement final" : "Manche suivante"}</button>`) +
-      `<button id="kkt-replay10" class="kkt-btn sm ghost" title="R">↺ Réécouter 10 s</button>`);
+      (r.plround ? "" : `<button id="kkt-replay10" class="kkt-btn sm ghost" title="R">↺ Réécouter 10 s</button>`));
   }
 
   // ---------- ENDED: wrapped slideshow, then the final screen ----------

@@ -35,6 +35,10 @@ const SETTINGS = {
   noExplicit:  { def: false, type: "bool" },
   finalDouble: { def: true, type: "bool" },
   duo:         { def: "auto", values: ["auto", "on", "off"] },
+  // Playlist mode: rounds of 6 songs drawn from one player's playlist
+  plRounds:    { def: 10, values: [5, 10, 15, 0] },  // 0 = until no song is left
+  plSongSec:   { def: 10, values: [8, 10, 15, 20] }, // one song plays this long...
+  plDecideSec: { def: 8, values: [5, 8, 10, 15] },   // ...then everyone picks: try or pass
 };
 const JOKERS = ["double", "spy", "scramble"];
 

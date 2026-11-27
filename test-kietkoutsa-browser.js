@@ -38,10 +38,10 @@ global.fetch = async (url, opts) => {
     return new Response(JSON.stringify({ data: [fakeTrack(q), fakeTrack(q), fakeTrack(q), fakeTrack(q)] }));
   }
   if (url.includes("api.deezer.com/chart")) return new Response(JSON.stringify({ data: [fakeTrack("Top"), fakeTrack("Top")] }));
-  if (url.includes("api.deezer.com/playlist/")) { // a public playlist of 8 songs
+  if (url.includes("api.deezer.com/playlist/")) { // a public playlist of 13 songs (12 kept: a multiple of 6)
     const id = (url.match(/playlist\/(\d+)/) || [])[1];
-    return new Response(JSON.stringify({ title: "Playlist " + id, nb_tracks: 8, link: "https://www.deezer.com/playlist/" + id,
-      tracks: { data: Array.from({ length: 8 }, () => Object.assign(fakeTrack("PL" + id), { readable: true })) } }));
+    return new Response(JSON.stringify({ title: "Playlist " + id, nb_tracks: 13, link: "https://www.deezer.com/playlist/" + id,
+      tracks: { data: Array.from({ length: 13 }, () => Object.assign(fakeTrack("PL" + id), { readable: true })) } }));
   }
   if (url.includes("api.deezer.com/track/")) return new Response(JSON.stringify({ release_date: "2004-03-01" }));
   if (url.includes("dzcdn.net")) {
@@ -380,7 +380,8 @@ async function checkContrast(label, page) {
   await host.click("#start-btn");
   await host.waitForSelector("[data-mode=playlist]");
   await host.click("[data-mode=playlist]");
-  await host.click("[data-set=hints]").catch(() => {});
+  await host.click("[data-set=plSongSec][data-val='8']");
+  await host.click("[data-set=plDecideSec][data-val='5']");
   await wait(300);
   await host.click("#kkt-begin");
   for (const [i, ph] of phones.entries()) {
@@ -388,32 +389,47 @@ async function checkContrast(label, page) {
     await ph.p.fill(".kkt-pl-url", "https://www.deezer.com/fr/playlist/" + (500 + i));
     await ph.p.click(".kkt-pl-load");
   }
-  await phones[2].p.waitForFunction(() => /chargée|sons tirés/.test(document.body.innerText));
+  await phones[2].p.waitForFunction(() => /sons gardés/.test(document.body.innerText));
   await phones[2].p.screenshot({ path: path.join(SHOTS, "9-pc-playlist-submit.png") });
   await checkContrast("9-pc-playlist-submit", phones[2].p);
+  // the Spotify tutorial ("Ponder"-like scenes) opens, steps can be clicked
+  await phones[0].p.click(".kkt-pl-tuto");
+  await phones[0].p.waitForSelector(".kkt-ponder .pd-win");
+  await phones[0].p.click("[data-pd='2']");
+  await phones[0].p.waitForSelector(".kkt-ponder .pd-chip");
+  await wait(1500);
+  await phones[0].p.screenshot({ path: path.join(SHOTS, "9-phone-spotify-tuto.png") });
+  await checkContrast("9-phone-spotify-tuto", phones[0].p);
+  await phones[0].p.click(".kkt-ponder [data-close]");
   await host.waitForFunction(() => { const b = document.getElementById("kkt-start"); return b && !b.disabled; });
   await host.click("#kkt-start");
-  await host.waitForSelector(".kkt-plrow [data-seg='5']");
+  await host.waitForSelector(".kkt-plrow [data-pls='5']");
   await phones[0].p.waitForSelector(".kkt-plrow");
   await wait(1200);
   await host.screenshot({ path: path.join(SHOTS, "9-host-playlist.png") });
   await checkContrast("9-host-playlist", host);
-  // a phone that does not own this playlist: title bonus box is there
-  let guesser = null;
-  for (const ph of phones) if (await ph.p.$("#kkt-plt")) { guesser = ph; break; }
-  if (!guesser) throw new Error("playlist bonus box missing on every phone");
-  await guesser.p.fill("#kkt-plt", "pas un titre");
-  await guesser.p.click("#kkt-plt-send");
-  await guesser.p.waitForFunction(() => { const e = document.getElementById("kkt-plt-res"); return e && /Pas parmi/.test(e.textContent); }, null, { timeout: 5000 })
-    .catch(async (e) => { console.log("GUESSER (" + guesser.name + ") SEES:", (await guesser.p.innerText("body")).slice(0, 600)); throw e; });
-  await guesser.p.click("[data-dec='2000']");
-  await guesser.p.screenshot({ path: path.join(SHOTS, "9-phone-playlist.png"), fullPage: true });
-  await checkContrast("9-phone-playlist", guesser.p);
+  // after song 1 (8 s), every non-owner phone gets the decision panel
+  const guessers = [];
+  for (const ph of phones) {
+    const own = await ph.p.waitForFunction(() => document.querySelector("[data-plpass]") ? "g" : /C'est TA playlist/.test(document.body.innerText) ? "o" : null, null, { timeout: 15000 });
+    if ((await own.jsonValue()) === "g") guessers.push(ph);
+  }
+  if (guessers.length < 2) throw new Error("decision panel missing (" + guessers.length + " guessers)");
+  await guessers[0].p.screenshot({ path: path.join(SHOTS, "9-phone-playlist.png"), fullPage: true });
+  await checkContrast("9-phone-playlist", guessers[0].p);
+  // a wrong title costs a try; the others pass -> the next song starts at once
+  await guessers[0].p.fill("#kkt-plt", "pas un titre");
+  await guessers[0].p.click("[data-pltitle]");
+  await guessers[0].p.waitForFunction(() => /Pas un des titres/.test(document.body.innerText) && /Essais ●○/.test(document.body.innerText), null, { timeout: 5000 })
+    .catch(async (e) => { console.log("GUESSER SEES:", (await guessers[0].p.innerText("body")).slice(0, 600)); throw e; });
+  for (const g of guessers.slice(1)) await g.p.click("[data-plpass]");
+  await host.waitForFunction(() => /Son 2/.test((document.querySelector("[data-pl-st]") || {}).textContent || ""), null, { timeout: 4000 });
   await host.click("#kkt-drawer-btn"); await host.click("[data-cheat='skip-track']");
-  await host.waitForSelector(".kkt-plreveal");
-  await wait(600);
+  await host.waitForSelector("#kkt-owner-box.show .kkt-plreveal .kkt-pltable", { timeout: 6000 });
+  await wait(400);
   await host.screenshot({ path: path.join(SHOTS, "9-host-playlist-reveal.png"), fullPage: true });
   await checkContrast("9-host-playlist-reveal", host);
+  await guessers[0].p.waitForSelector(".kkt-plreveal", { timeout: 8000 });
   console.log("scenario 3 (playlist mode): OK");
 
   console.log(contrastLog.length ? "CONTRAST:\n" + contrastLog.join("\n") : "contrast OK");

@@ -13,6 +13,7 @@
 //   - charts()        -> trending tracks (for "suggestions" in the search UI)
 //   - refresh(track)  -> a fresh preview URL for a track (or null)
 //   - playlist(link)  -> random playable songs of a public Deezer playlist
+//   - fromSpotifyLinks(text) -> songs pasted from Spotify, found on Deezer
 //   - isAllowedUrl(u) -> true only for real Deezer / Apple media hosts
 //   - mount(app)      -> plugs the HTTP routes into the Express app
 //
@@ -180,8 +181,9 @@ async function refresh(track) {
 // message is written for the player (French). Spotify / Apple / YouTube links
 // cannot be read without an account: players copy them to Deezer first.
 const playlistCache = lru(40, 10 * 60 * 1000);
-async function playlist(input, max) {
-  max = Math.max(1, Math.min(10, max || 6));
+async function playlist(input, max, opts) {
+  max = Math.max(1, Math.min(60, max || 6));
+  opts = opts || {};
   let str = String(input || "").trim().slice(0, 300);
   if (/spotify\.com|music\.apple\.com|youtube\.com|youtu\.be/i.test(str)) {
     throw new Error("Ce lien n'est pas Deezer : copie d'abord ta playlist vers Deezer (gratuit avec TuneMyMusic).");
@@ -209,13 +211,52 @@ async function playlist(input, max) {
     playlistCache.set(id, pl);
   }
   const picks = pl.raw.slice().sort(() => Math.random() - 0.5).slice(0, max);
-  // release year of each picked song (one small request each, in parallel)
-  const years = await Promise.all(picks.map((t) => getJson("https://api.deezer.com/track/" + t.id, 4000)
+  // release year of each picked song (one small request each): only when asked
+  const years = !opts.years ? picks.map(() => null) : await Promise.all(picks.map((t) => getJson("https://api.deezer.com/track/" + t.id, 4000)
     .then((x) => { const y = parseInt(String((x && (x.release_date || (x.album && x.album.release_date))) || "").slice(0, 4), 10); return y > 1900 ? y : null; })
     .catch(() => null)));
   const tracks = picks.map((t, i) => Object.assign(fromDeezer(t), { year: years[i] })).filter(usable);
   if (tracks.length < 2) throw new Error("Pas assez de sons jouables dans cette playlist (il en faut au moins 2).");
   return { id, title: pl.title, owner: pl.owner, total: pl.total, link: pl.link, tracks };
+}
+
+// ---------- Spotify tracks pasted by a player ----------
+// In the Spotify app (computer), selecting the songs of a playlist (Ctrl+A) and
+// copying them (Ctrl+C) gives a list of song links (open.spotify.com/track/...).
+// Spotify no longer lets small apps READ playlists (Feb. 2026), so for each link
+// we ask Spotify's public "oEmbed" service (made for showing previews of a link)
+// for the song's title, then look that title up on our catalogue (Deezer) to
+// get a playable excerpt. Only the title is known: a few songs may match
+// another version or not be found; those are dropped.
+// Returns { title, total, tracks } (up to `max` tracks, random order).
+async function fromSpotifyLinks(text, max) {
+  max = Math.max(1, Math.min(60, max || 42));
+  const ids = [...new Set((String(text || "").slice(0, 200000).match(/(?:open\.spotify\.com\/(?:intl-[a-z]+\/)?track\/|spotify:track:)([A-Za-z0-9]{22})/g) || [])
+    .map((x) => x.slice(-22)))];
+  if (!ids.length) throw new Error("Aucun son Spotify trouvé : dans l'appli Spotify, sélectionne les sons (Ctrl+A), copie (Ctrl+C), puis colle ici.");
+  if (typeof fetch !== "function") throw new Error("Conversion Spotify indisponible sur ce serveur.");
+  const wanted = ids.sort(() => Math.random() - 0.5).slice(0, Math.ceil(max * 1.4)); // some will not be found
+  const out = [];
+  const norm = (x) => String(x || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\(.*?\)|\[.*?\]|-.*$/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+  const one = async (id) => {
+    try {
+      const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 5000);
+      const r = await fetch("https://open.spotify.com/oembed?url=" + encodeURIComponent("https://open.spotify.com/track/" + id), { signal: ctl.signal });
+      clearTimeout(t);
+      if (!r.ok) return;
+      const title = String((await r.json()).title || "").trim();
+      if (!title) return;
+      const found = await search(title);
+      const want = norm(title);
+      const hit = (found || []).find((x) => norm(x.title) === want) || (found || []).find((x) => norm(x.title).includes(want) || want.includes(norm(x.title)));
+      if (hit && usable(hit)) out.push(hit);
+    } catch (e) { /* skip this song */ }
+  };
+  for (let i = 0; i < wanted.length && out.length < max; i += 6) await Promise.all(wanted.slice(i, i + 6).map(one)); // 6 at a time
+  const seen = new Set();
+  const tracks = out.filter((t) => { const k = norm(t.title) + "|" + norm(t.artist); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, max);
+  if (!tracks.length) throw new Error("Aucun de ces sons n'a été retrouvé. Réessaie, ou passe par TuneMyMusic.");
+  return { title: "Ma playlist Spotify", total: ids.length, tracks };
 }
 
 // Cleans a track sent by a browser: keeps only known fields, checks the URLs.
@@ -380,4 +421,4 @@ function mount(app) {
   });
 }
 
-module.exports = { mount, search, charts, refresh, isAllowedUrl, sanitizeTrack, warm, needsRefresh, playlist };
+module.exports = { mount, search, charts, refresh, isAllowedUrl, sanitizeTrack, warm, needsRefresh, playlist, fromSpotifyLinks };

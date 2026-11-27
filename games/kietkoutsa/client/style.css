@@ -384,3 +384,72 @@ body.kkt-contrast{background:#000 !important;color:#fff}
 body.kkt-contrast .kkt-card,body.kkt-contrast .kkt-banner,body.kkt-contrast .kkt-vb{background:#111 !important;border-color:#fff !important;color:#fff}
 body.kkt-contrast .kkt-vb.on{background:#ffd54a !important;color:#000 !important}
 body.kkt-contrast .kkt-sub,body.kkt-contrast .kkt-small,body.kkt-contrast .kkt-eyebrow{color:#fff !important;opacity:1}
+/* ---------- playlist mode v2: 6 songs, decide after each ---------- */
+.kkt-plrow-wrap{margin:6px 0}
+.kkt-plslot.past{opacity:.25}
+.kkt-plslot.on{opacity:1;transform:translateY(-4px)}
+.kkt-plslot.on .kkt-plpts{background:var(--z-red)}
+.kkt-plst{font-family:var(--z-title);font-size:1.5rem;text-transform:uppercase;min-height:1.6em;margin:4px 0}
+.kkt-plst.dec{background:var(--z-hl);display:inline-block;padding:0 .3em;border:var(--z-line)}
+.kkt-plpanel{text-align:left}
+.kkt-plpanel h4{margin:12px 0 6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.kkt-pltitle{font-family:var(--z-title);font-size:1.5rem;text-transform:uppercase;margin:6px 0}
+.kkt-pltries{font-weight:600;letter-spacing:.08em}
+.kkt-plpass{width:100%;margin-top:4px}
+.kkt-plwho{display:flex;flex-wrap:wrap;gap:8px}
+.kkt-plwho .kkt-vb{display:flex;align-items:center;gap:6px;padding:6px 10px}
+.kkt-plmsg{font-weight:600;padding:4px 8px;border:2px solid var(--z-ink);background:var(--z-card)}
+.kkt-plmsg.ok{background:var(--z-hl)} .kkt-plmsg.ko{color:var(--z-bad)}
+.kkt-plh{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:14px 0 6px;font-family:var(--z-title);font-weight:400;text-transform:uppercase}
+.kkt-pl-sp{width:100%;box-sizing:border-box;font-family:var(--z-body);font-size:.85rem;resize:vertical}
+.kkt-pltable{width:100%;border-collapse:collapse;margin-top:10px;font-size:.9rem}
+.kkt-pltable th,.kkt-pltable td{border-bottom:2px solid var(--z-ink);padding:4px 6px;text-align:left;vertical-align:middle}
+.kkt-pltable th{font-family:var(--z-title);font-weight:400;text-transform:uppercase}
+/* Spotify tutorial, "Ponder" style: one small animated scene per step */
+.kkt-ponder{max-width:620px}
+.pd-text{min-height:3em;font-size:1rem}
+.pd-n{display:inline-block;background:var(--z-ink);color:var(--z-paper);font-family:var(--z-title);padding:0 .45em;margin-right:4px}
+.pd-scene{position:relative;height:230px;overflow:hidden;border:var(--z-line);background:var(--z-paper);
+  background-image:linear-gradient(rgba(21,21,21,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(21,21,21,.07) 1px,transparent 1px);background-size:20px 20px}
+.pd-win{position:absolute;left:8%;top:10%;width:62%;background:var(--z-card);border:var(--z-line);box-shadow:5px 5px 0 var(--z-ink);font-size:.78rem}
+.pd-win.in{animation:pdIn .6s ease-out both}
+.pd-bar{display:flex;gap:4px;align-items:center;padding:3px 6px;border-bottom:2px solid var(--z-ink);background:var(--z-ink);color:var(--z-paper)}
+.pd-bar i{width:7px;height:7px;background:var(--z-paper);display:inline-block}
+.pd-bar span{margin-left:6px;font-size:.7rem}
+.pd-row{padding:5px 8px;border-bottom:1px dashed var(--z-mute)}
+.pd-row b{display:inline-block;width:1.4em}
+.kkt-ponder .pd-scene .pd-win:not(.in) .pd-row{animation:pdSel .25s both;animation-delay:calc(1.2s + var(--i) * .12s)}
+.kkt-ponder .pd-scene .pd-win.all .pd-row{animation:none;background:var(--z-hl)}
+.pd-cursor{position:absolute;width:0;height:0;left:var(--x1);top:var(--y1);border-left:9px solid transparent;border-right:9px solid transparent;border-bottom:20px solid var(--z-ink);transform:rotate(-30deg);animation:pdMove 1.3s ease-in-out both}
+.pd-click{position:absolute;left:40%;top:34%;width:26px;height:26px;margin:-13px 0 0 -13px;border:3px solid var(--z-red);animation:pdRing .6s .4s ease-out both}
+.pd-keys{position:absolute;right:6%;top:38%;font-family:var(--z-title);font-size:1.4rem;display:flex;gap:6px;align-items:center;animation:pdPop .4s .7s both}
+.pd-keys kbd{background:var(--z-card);border:var(--z-line);box-shadow:3px 3px 0 var(--z-ink);padding:2px 10px;font-family:var(--z-title)}
+.pd-clip{position:absolute;right:10%;top:8%;font-size:2.2rem;animation:pdPop .4s .3s both}
+.pd-chip{position:absolute;left:30%;top:calc(22% + var(--i) * 13%);font-size:1.1rem;animation:pdFly .9s both;animation-delay:calc(1.3s + var(--i) * .15s)}
+.pd-paste{position:absolute;left:8%;top:10%;width:64%}
+.pd-ta{background:var(--z-card);border:var(--z-line);height:120px;padding:6px;font-size:.7rem;display:flex;flex-direction:column;gap:2px;overflow:hidden}
+.pd-ta span{animation:pdPop .2s both;animation-delay:calc(1s + var(--i) * .18s)}
+.pd-load{display:inline-block;margin-top:10px;background:var(--z-red);border:var(--z-line);box-shadow:4px 4px 0 var(--z-ink);padding:4px 14px;font-weight:600;text-transform:uppercase;animation:pdPress .3s 2.6s both}
+.pd-found{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
+.pd-big{font-family:var(--z-title);font-size:3rem;animation:pdPop .4s .2s both}
+.pd-gauge{width:60%;height:16px;border:var(--z-line);background:var(--z-card)}
+.pd-gauge i{display:block;height:100%;background:var(--z-good);animation:pdFill 1.6s .5s ease-out both}
+.pd-found p{margin:0;font-weight:600}
+.pd-time{display:flex;gap:4px;margin:10px 0}
+.pd-time button{flex:1;height:12px;padding:0;border:2px solid var(--z-ink);background:var(--z-card);cursor:pointer}
+.pd-time button.done{background:var(--z-ink)}
+.pd-time button.on i{display:block;height:100%;background:var(--z-red);animation:pdFill 4.2s linear both}
+@keyframes pdIn{from{transform:translateY(30px);opacity:0}to{transform:none;opacity:1}}
+@keyframes pdMove{from{left:var(--x0);top:var(--y0)}to{left:var(--x1);top:var(--y1)}}
+@keyframes pdSel{from{background:var(--z-card)}to{background:var(--z-hl)}}
+@keyframes pdRing{from{transform:scale(.3);opacity:1}to{transform:scale(1.6);opacity:0}}
+@keyframes pdPop{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}
+@keyframes pdFly{0%{opacity:0;transform:none}20%{opacity:1}100%{opacity:0;transform:translate(220px,-140px) scale(.6)}}
+@keyframes pdPress{50%{translate:3px 3px;box-shadow:1px 1px 0 var(--z-ink)}}
+@keyframes pdFill{from{width:0}to{width:var(--w,100%)}}
+.pd-gauge i{--w:90%}
+@media (prefers-reduced-motion: reduce){.kkt-ponder *{animation-duration:.01s !important;animation-delay:0s !important}}
+.kkt-plrow-wrap .kkt-plrow{gap:26px 30px}
+.kkt-plreveal .kkt-trk{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:6px 10px}
+.kkt-plreveal .kkt-trk .kkt-res{margin:0}
+@media (max-width:560px){.kkt-plrow-wrap .kkt-plrow{gap:12px 14px}}

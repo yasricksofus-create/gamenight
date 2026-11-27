@@ -7,7 +7,7 @@ const MODES = {
   usurp:     { label: "Usurpation",   emoji: "🎭", rule: "Tu reçois un joueur à imiter : mets un son qu'IL aurait mis. +1 par vote qui tombe sur lui." },
   truebluff: { label: "Vrai ou Bluff", emoji: "🃏", rule: "2 sons chacun : un vrai coup de cœur, un piège. On devine aussi sincère ou bluff." },
   mashup:    { label: "Mashup",       emoji: "🔀", rule: "Deux extraits de deux joueurs différents à la suite : trouve les deux." },
-  playlist:  { label: "Playlist",     emoji: "💿", rule: "Chacun colle sa playlist Deezer. On entend 2, puis 4, puis 6 de ses sons : trouve à qui elle est le plus tôt possible. Bonus : titres et décennie." },
+  playlist:  { label: "Playlist",     emoji: "💿", rule: "Chacun envoie sa playlist (Deezer ou Spotify). Manches de 6 sons d'une playlist : après chaque son, tente (à qui ? quel titre ?) ou passe. 2 essais par manche, plus tu trouves tôt, plus ça paye." },
 };
 
 // Themes drawn at random when "Thème imposé" is on.
@@ -74,19 +74,22 @@ const BADGES = {
 // in config.js), no screen code to touch.
 //   kind: "stepper" (number), "choice" (buttons), "switch" (on/off)
 const SETTINGS_UI = [
-  { group: "game", key: "perPlayer", kind: "stepper", label: "Morceaux par joueur", desc: "Toujours 2 en Vrai ou Bluff" },
-  { group: "game", key: "roundSec", kind: "choice", label: "Durée d'une manche", options: [[15, "15 s"], [20, "20 s"], [30, "30 s"], [45, "45 s"]], desc: "À 45 s : l'extrait (30 s) passe en entier, puis 15 s de plus pour voter" },
+  { group: "game", key: "perPlayer", hideIn: ["playlist"], kind: "stepper", label: "Morceaux par joueur", desc: "Toujours 2 en Vrai ou Bluff" },
+  { group: "game", key: "roundSec", hideIn: ["playlist"], kind: "choice", label: "Durée d'une manche", options: [[15, "15 s"], [20, "20 s"], [30, "30 s"], [45, "45 s"]], desc: "À 45 s : l'extrait (30 s) passe en entier, puis 15 s de plus pour voter" },
+  { group: "game", key: "plRounds", onlyIn: ["playlist"], kind: "choice", label: "Nombre de manches", desc: "Chaque manche = 6 sons d'une playlist", options: [[5, "5"], [10, "10"], [15, "15"], [0, "Tout"]] },
+  { group: "game", key: "plSongSec", onlyIn: ["playlist"], kind: "choice", label: "Durée d'un son", options: [[8, "8 s"], [10, "10 s"], [15, "15 s"], [20, "20 s"]] },
+  { group: "game", key: "plDecideSec", onlyIn: ["playlist"], kind: "choice", label: "Temps de décision", desc: "Après chaque son : tenter ou passer", options: [[5, "5 s"], [8, "8 s"], [10, "10 s"], [15, "15 s"]] },
   { group: "game", key: "submitSec", kind: "choice", label: "Temps pour choisir", desc: "Après : on lance avec ce qui est proposé", options: [[0, "∞"], [60, "1 min"], [120, "2 min"], [180, "3 min"]] },
   { group: "game", key: "playback", kind: "choice", label: "Qui entend la musique ?", options: [["all", "Tout le monde"], ["host", "L'écran seulement"]] },
-  { group: "game", key: "duo", kind: "choice", label: "Vote à 2 suspects", desc: "Auto = à partir de 8 participants", options: [["auto", "Auto"], ["on", "Oui"], ["off", "Non"]] },
-  { group: "opts", key: "blind", kind: "switch", label: "🙈 Mode Blind", desc: "Juste l'audio + bonus blind test (titre / artiste)" },
-  { group: "opts", key: "theme", kind: "switch", label: "🎲 Thème imposé", desc: "Un thème tiré au sort pour tout le monde" },
-  { group: "opts", key: "bets", kind: "switch", label: "🪙 Mises de confiance", desc: "Miser 1 à 3 jetons sur son vote" },
-  { group: "opts", key: "jokers", kind: "switch", label: "🃏 Jokers", desc: "Double, Espion, Brouiller (1 fois chacun)" },
-  { group: "opts", key: "hints", kind: "switch", label: "💡 Indices", desc: "Un faux suspect grisé + tendance des votes à la fin" },
-  { group: "opts", key: "speed", kind: "switch", label: "⚡ Bonus rapidité", desc: "+1 si tu trouves vite" },
-  { group: "opts", key: "finalDouble", kind: "switch", label: "🔥 Dernière manche ×2", desc: "" },
-  { group: "opts", key: "earlyEnd", kind: "switch", label: "⏩ Fin anticipée", desc: "Tout le monde a voté → 5 s puis révélation" },
+  { group: "game", key: "duo", hideIn: ["playlist"], kind: "choice", label: "Vote à 2 suspects", desc: "Auto = à partir de 8 participants", options: [["auto", "Auto"], ["on", "Oui"], ["off", "Non"]] },
+  { group: "opts", key: "blind", hideIn: ["playlist"], kind: "switch", label: "🙈 Mode Blind", desc: "Juste l'audio + bonus blind test (titre / artiste)" },
+  { group: "opts", key: "theme", hideIn: ["playlist"], kind: "switch", label: "🎲 Thème imposé", desc: "Un thème tiré au sort pour tout le monde" },
+  { group: "opts", key: "bets", hideIn: ["playlist"], kind: "switch", label: "🪙 Mises de confiance", desc: "Miser 1 à 3 jetons sur son vote" },
+  { group: "opts", key: "jokers", hideIn: ["playlist"], kind: "switch", label: "🃏 Jokers", desc: "Double, Espion, Brouiller (1 fois chacun)" },
+  { group: "opts", key: "hints", hideIn: ["playlist"], kind: "switch", label: "💡 Indices", desc: "Un faux suspect grisé + tendance des votes à la fin" },
+  { group: "opts", key: "speed", hideIn: ["playlist"], kind: "switch", label: "⚡ Bonus rapidité", desc: "+1 si tu trouves vite" },
+  { group: "opts", key: "finalDouble", hideIn: ["playlist"], kind: "switch", label: "🔥 Dernière manche ×2", desc: "" },
+  { group: "opts", key: "earlyEnd", hideIn: ["playlist"], kind: "switch", label: "⏩ Fin anticipée", desc: "Tout le monde a voté → 5 s puis révélation" },
   { group: "opts", key: "autoNext", kind: "switch", label: "🔁 Enchaînement auto", desc: "Pas besoin de cliquer entre les manches" },
   { group: "opts", key: "noExplicit", kind: "switch", label: "🚫 Pas de sons explicites", desc: "" },
   { group: "host", key: "hostPlays", kind: "switch", label: "🖥️ Le host joue aussi (depuis cet écran)", desc: "Tes choix passent par un panneau secret. Le mieux : joue depuis ton téléphone et laisse cet écran en mode TV." },

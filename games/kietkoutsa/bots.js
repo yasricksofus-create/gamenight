@@ -34,8 +34,8 @@ function fillBots(api, room, onlyId) {
   bots.forEach((id) => {
     s.subs[id] = [];
     const pl = s.settings.mode === "playlist"; // a bot's "playlist" = 6 songs of one genre mix
-    if (pl) (s.plMeta = s.plMeta || {})[id] = { title: "Playlist de " + (s.names[id] || "bot"), link: "", total: 6 };
-    for (let n = 0; n < (pl ? 6 : s.settings.perPlayer); n++) jobs.push({ id, n, p: botTrack(api, s, c++) });
+    if (pl) (s.plMeta = s.plMeta || {})[id] = { title: "Playlist de " + (s.names[id] || "bot"), link: "", total: 12, found: 12 };
+    for (let n = 0; n < (pl ? 12 : s.settings.perPlayer); n++) jobs.push({ id, n, p: botTrack(api, s, c++) });
   });
   Promise.all(jobs.map((j) => j.p)).then((tracks) => {
     if (room.gameState !== s) return;
