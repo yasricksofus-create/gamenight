@@ -141,6 +141,7 @@ const ACTIONS = {
   scrap(s, p) {
     const w = s.weapons.find((x) => x.id === p.id);
     if (!w) return "Arme inconnue.";
+    if (w.unique) return "Une arme unique ne se recycle pas.";
     s.chars.forEach((c) => { if (c.weaponId === w.id) c.weaponId = null; });
     s.gacha.forEach((g) => { if (g.weaponId === w.id) g.weaponId = null; });
     s.weapons = s.weapons.filter((x) => x !== w);

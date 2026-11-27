@@ -222,6 +222,30 @@ const unit = (cls, lvl, extra) => R.makeUnit(Object.assign({ id: cls + lvl, name
     });
   });
 
+  await test("unique weapons: rare loot, stronger than a legendary Cristal one, bonus, +1..+10, never recycled", async () => {
+    const s = SV.emptySave(OUT);
+    const ch = R.newCharacter("c1", "Test", "epeiste"); s.chars.push(ch); s.team.push("c1");
+    const w = SV.dropUnique(s, OUT, 100, "test");
+    assert.ok(w && w.unique && w.uname, "une arme unique tombe");
+    const legend = R.weaponStats({ type: w.type, tier: R.TIERS.length - 1, quality: R.QUALITIES.length - 1, plus: 0 }, w.type);
+    assert.ok(R.weaponStats(w, w.type).might > legend.might, "plus forte qu'une Cristal légendaire");
+    // the same unique never drops twice
+    for (let i = 0; i < 30; i++) SV.dropUnique(s, OUT, 100, "test");
+    const ids = s.weapons.map((x) => x.unique);
+    assert.strictEqual(new Set(ids).size, ids.length);
+    assert.strictEqual(s.weapons.length, SV.UNIQUES.length, "toutes les uniques, une fois chacune");
+    // a +stats bonus reaches the fighter
+    const fang = s.weapons.find((x) => x.unique === "croc-braise");
+    ch.weaponId = fang.id;
+    const u = R.makeUnit(SV.unitSources(s)[0]);
+    assert.strictEqual(u.stats.str, ch.stats.str + 3);
+    // the forge can improve it, it can't be recycled
+    s.gold = 1e6; s.mats = { cuivre: 999, fer: 999, argent: 999, mithril: 999, cristal: 999 };
+    assert.strictEqual(GM.ACTIONS.upgrade(s, { id: fang.id }, OUT), undefined);
+    assert.strictEqual(fang.plus, 1);
+    assert.ok(GM.ACTIONS.scrap(s, { id: fang.id }));
+  });
+
   EVENTS.splice(0, EVENTS.length, ...savedEvents);
 
   await test("tap: at most 10 per second are counted", async () => {

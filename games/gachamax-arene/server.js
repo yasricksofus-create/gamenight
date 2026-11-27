@@ -260,6 +260,8 @@ function finishBattle(api, room) {
           SV.addLog(save, `Raid gagné contre ${B.name} !`, api.now());
           const sec = SV.secretRoll(save, api.now(), R.GACHA.secretBoss, "boss de raid");
           if (sec) perPlayer[p.id].rewards.push("SECRET : " + sec.name);
+          const uw = SV.dropUnique(save, api.now(), R.UNIQUE_DROP.raid, "boss de raid " + B.name);
+          if (uw) perPlayer[p.id].rewards.push("Arme unique : " + uw.uname);
           return save;
         }).catch((e) => console.error("[arene] récompense :", e.message)));
       }

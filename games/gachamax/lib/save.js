@@ -5,6 +5,21 @@
 const R = require("./rules");
 const ROSTER = require("../data/roster");
 const EVENTS = require("../data/events");
+const UNIQUES = require("../data/uniques");
+const uniqueById = (id) => UNIQUES.find((u) => u.id === id) || null;
+// A unique weapon keeps a copy of its name and bonus (refreshed from data/uniques.js on load).
+function stampUnique(w, def) { w.uname = def.name; w.ubonus = def.bonus || {}; w.utext = def.text || ""; return w; }
+// Rare loot: `pct` % chance to get a unique weapon the player doesn't have yet.
+function dropUnique(s, now, pct, why) {
+  if (Math.random() * 100 >= pct) return null;
+  const missing = UNIQUES.filter((u) => !s.weapons.some((w) => w.unique === u.id));
+  if (!missing.length) return null;
+  const def = missing[Math.floor(Math.random() * missing.length)];
+  const w = stampUnique({ id: uid(s, "w"), type: def.type, tier: R.TIERS.length - 1, quality: R.QUALITIES.length - 1, plus: 0, unique: def.id }, def);
+  s.weapons.push(w);
+  addLog(s, `ARME UNIQUE ! ${def.name} (${why}) : ${def.text}`, now);
+  return w;
+}
 const rosterById = (id) => ROSTER.find((e) => e.id === id) || null;
 
 // ---------- gacha events (data/events.js) ----------
@@ -54,6 +69,8 @@ function normalize(s, now) {
   if (!s || typeof s !== "object") return e;
   for (const k of Object.keys(e)) if (s[k] === undefined || s[k] === null) s[k] = e[k];
   for (const k of ["mats", "dungeon", "mine", "daily", "stats", "tap", "forge"]) s[k] = Object.assign({}, e[k], s[k]);
+  // unique weapons: name and bonus follow data/uniques.js
+  s.weapons.forEach((w) => { if (w.unique) { const def = uniqueById(w.unique); if (def) stampUnique(w, def); } });
   // gacha units used to have a fixed level: they keep it and now level up from there
   s.gacha.forEach((g) => {
     if (g.level == null) { const e = rosterById(g.rosterId); g.level = e ? R.rarityOf(e.rarity).level : 1; }
@@ -196,6 +213,7 @@ function fight(s, secs, now, gains) {
         D.kills = 0;
         const cleared = D.floor;
         if (cleared % R.DUNGEON.bossEvery === 0) secretRoll(s, now, R.GACHA.secretBoss, "gardien vaincu");
+        if (cleared > D.best && cleared % R.DUNGEON.bossEvery === 0) dropUnique(s, now, R.UNIQUE_DROP.guardian, `gardien de l'étage ${cleared}`);
         if (cleared > D.best) {
           D.best = cleared;
           if (cleared % 10 === 0) { s.orbs += 10; addLog(s, `Gardien de l'étage ${cleared} vaincu ! +10 Orbes`, now); }
@@ -268,6 +286,7 @@ function view(s, now) {
     const g = u.kind === "gacha" ? s.gacha.find((x) => x.id === u.id) : null;
     return Object.assign({}, u, {
       className: unit.className, weaponType: unit.weaponType, weaponName: unit.weapon.name, might: unit.weapon.might,
+      weaponIcon: u.weapon ? (u.weapon.unique ? "weapon-" + u.weapon.unique + ".png" : "weapon-" + u.weapon.type + "-" + R.TIERS[u.weapon.tier].id + ".png") : null,
       xp: ch ? ch.xp : g ? g.xp : null, xpNext: ch || g ? R.xpToNext(u.level) : null,
       maxLevel: ch ? R.MAX_LEVEL : g ? R.gachaMaxLevel(g.awaken) : null,
       canPromote: ch ? R.canPromote(ch) : false, promos: ch && R.canPromote(ch) ? R.CLASSES[ch.cls].promo : [],
@@ -278,6 +297,7 @@ function view(s, now) {
   return {
     gold: Math.floor(s.gold), orbs: s.orbs, mats: Object.fromEntries(Object.entries(s.mats).map(([k, v]) => [k, Math.floor(v)])),
     units, team: s.team, weapons: s.weapons.map((w) => Object.assign({}, w, { name: R.weaponStats(w, w.type).name,
+      icon: w.unique ? "weapon-" + w.unique + ".png" : "weapon-" + w.type + "-" + R.TIERS[w.tier].id + ".png",
       stats: R.weaponStats(w, w.type), quality: w.quality, owner: (src.find((u) => u.weaponId === w.id) || {}).id || null })),
     forge: s.forge.job ? Object.assign({}, s.forge.job, { left: Math.max(0, s.forge.job.endsAt - now) }) : null,
     dungeon: { floor: D.floor, fighting: floor, kills: D.kills, perFloor: floor % 10 === 0 ? 1 : R.DUNGEON.perFloor,
@@ -295,4 +315,4 @@ function view(s, now) {
   };
 }
 
-module.exports = { activeEvents, grantUnit, secretRoll, emptySave, normalize, advance, fight, view, unitSources, teamUnits, rosterById, ROSTER, uid, rngOf, addLog, bumpDaily, refreshDaily, weaponOf, SAVE_VERSION };
+module.exports = { UNIQUES, dropUnique, activeEvents, grantUnit, secretRoll, emptySave, normalize, advance, fight, view, unitSources, teamUnits, rosterById, ROSTER, uid, rngOf, addLog, bumpDaily, refreshDaily, weaponOf, SAVE_VERSION };

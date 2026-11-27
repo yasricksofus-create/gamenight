@@ -248,6 +248,8 @@
     { id: "legendaire", name: "Légendaire", rate: 1, mult: 1.8, crit: 15, color: "#ffb43a" },
   ];
   const MAX_PLUS = 10;
+  const UNIQUE_MULT = 1.8 * 1.12;   // legendary quality x a little more
+  const UNIQUE_DROP = { guardian: 15, raid: 10 }; // % chance per guardian beaten (first time) / per raid won
   // The 6 types the forge makes (the dagger of the Thief and the grimoire of the
   // Shaman share the sword / tome recipes: same type families).
   const FORGE_TYPES = ["sword", "lance", "axe", "bow", "tome", "staff"];
@@ -257,6 +259,17 @@
     // w: a forged weapon {type, tier, quality, plus} or null (basic weapon)
     const t = WEAPONS[weaponType];
     if (!w) return { might: t.might - 1, hit: t.hit, crit: t.crit, name: t.name + " de base" };
+    if (w.unique) {
+      // a unique weapon: a bit above a legendary Cristal one, plus its own bonus
+      const b = w.ubonus || {};
+      return {
+        might: Math.round((t.might + 12) * UNIQUE_MULT) + w.plus,
+        hit: t.hit + 8 + (b.hit || 0),
+        crit: t.crit + 20 + (b.crit || 0),
+        stats: b.stats || null,
+        name: (w.uname || "Arme unique") + (w.plus ? " +" + w.plus : ""),
+      };
+    }
     const q = QUALITIES[w.quality];
     return {
       might: Math.round((t.might + w.tier * 3) * q.mult) + w.plus,
@@ -291,6 +304,7 @@
     const wType = info.weapon;
     const ws = weaponStats(src.weapon || null, wType);
     const stats = Object.assign({}, src.stats);
+    if (ws.stats) Object.keys(ws.stats).forEach((k) => { stats[k] = (stats[k] || 0) + ws.stats[k]; }); // unique weapon bonus
     return {
       uid: src.uid || src.id, owner: src.owner || null, name: src.name, cls: src.cls, className: info.name,
       tags: info.tags.slice(), weaponType: wType, weapon: ws,
@@ -605,7 +619,7 @@
     rng, clamp, round1, STATS, STAT_NAMES, WEAPONS, triangle, CLASSES, PROMOTIONS, CLASS_COLORS, CAPS, MAX_LEVEL,
     classInfo, familyOf, classColor, xpToNext, newCharacter, levelUp, giveXp, canPromote, promote,
     RARITY, RARITIES, rarityOf, gachaMaxLevel, giveXpGacha, AWAKEN_COST, AWAKEN_MAX, averageStats, gachaStats,
-    TIERS, QUALITIES, MAX_PLUS, FORGE_TYPES, forgeTypeOf, weaponStats, craftCost, upgradeCost, rollQuality,
+    TIERS, QUALITIES, MAX_PLUS, UNIQUE_MULT, UNIQUE_DROP, FORGE_TYPES, forgeTypeOf, weaponStats, craftCost, upgradeCost, rollQuality,
     makeUnit, attackPreview, expectedDamage, isHealer, createBattle, step, runBattle, aliveOf,
     DUNGEON, monster, killRewards, teamDps, bossCheck, teamSustain, isHealerClass,
     MATERIALS, MINE_MAX, mineRates, mineCap, mineUpgradeCost,

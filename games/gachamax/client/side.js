@@ -115,6 +115,8 @@
 .gm-mini .gm-bar{margin:2px 0 4px}
 .gm-mini .gm-tap{padding:6px;font-size:.75rem!important;margin-top:4px}
 .gm-mini .gm-tap .gm-ic{width:22px;height:22px}
+.gm-wico{object-fit:contain;image-rendering:pixelated;vertical-align:middle;margin-right:6px}
+.gm-uniq{border-color:#ff8ad8!important;box-shadow:0 0 10px rgba(255,138,216,.35),0 2px 0 #000!important}
 .gm-rates{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));white-space:nowrap;gap:2px 8px;font-size:.8rem;margin:6px 0}
 @keyframes gmIn{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
 .gm-classes{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px}
@@ -508,7 +510,7 @@
       ${xpBar(u)}
       <div class="gm-stats">${statHtml}</div>
       <details class="gm-help"><summary>À quoi servent les stats ?</summary>${R.STATS.map((k) => `<div>${esc(STAT_HELP[k])}</div>`).join("")}</details>
-      <span class="gm-mut">${ic("forge")} ${esc(u.weaponName)} (puiss. ${u.might})</span>
+      <span class="gm-mut">${u.weaponIcon ? wIcon({ icon: u.weaponIcon }, 22) : ic("forge")} ${esc(u.weaponName)} (puiss. ${u.might})</span>
       <select class="gm-sel" data-equip="${u.id}"><option value="">Arme de base</option>${weapons.map((w) => `<option value="${w.id}" ${u.weaponId === w.id ? "selected" : ""}>${esc(w.name)} (${w.stats.might})${w.owner && w.owner !== u.id ? " — prise" : ""}</option>`).join("")}</select>
       <div class="gm-row">
         <button class="gm-btn ${u.inTeam ? "" : "alt"}" data-team="${u.id}">${u.inTeam ? "✓ Équipe" : "Équipe"}</button>
@@ -562,12 +564,15 @@
         const q = R.QUALITIES[w.quality];
         const uc = w.plus < R.MAX_PLUS ? R.upgradeCost(w) : null;
         const owner = w.owner ? V.units.find((u) => u.id === w.owner) : null;
-        return `<div class="gm-unit" style="margin-bottom:6px"><div class="gm-row" style="justify-content:space-between"><b style="color:${q.color}">${esc(w.name)}</b><span class="gm-mut">${esc(q.name)}</span></div>
-          <span class="gm-mut">Puissance ${w.stats.might} · Précision ${w.stats.hit} · Critique ${w.stats.crit}${owner ? " · tenue par " + esc(owner.name) : ""}</span>
+        return `<div class="gm-unit ${w.unique ? "gm-uniq" : ""}" style="margin-bottom:6px"><div class="gm-row" style="justify-content:space-between;align-items:center">${wIcon(w)}<b style="flex:1;color:${w.unique ? "#ff8ad8" : q.color}">${esc(w.name)}</b><span class="gm-mut">${w.unique ? "Unique" : esc(q.name)}</span></div>
+          <span class="gm-mut">Puissance ${w.stats.might} · Précision ${w.stats.hit} · Critique ${w.stats.crit}${w.unique && w.utext ? " · " + esc(w.utext) : ""}${owner ? " · tenue par " + esc(owner.name) : ""}</span>
           <div class="gm-row">${uc ? `<button class="gm-btn alt" data-upgrade="${w.id}" ${canPay(uc) ? "" : "disabled"}>+1 (${costText(uc)})</button>` : "<span class='gm-mut'>+10 max</span>"}
-          <button class="gm-btn alt" data-scrap="${w.id}">Recycler</button></div></div>`;
+          ${w.unique ? "" : `<button class="gm-btn alt" data-scrap="${w.id}">Recycler</button>`}</div></div>`;
       }).join("") || '<span class="gm-mut">Aucune arme forgée. Tes héros utilisent une arme de base.</span>'}</div>`;
   }
+
+  // weapon picture: ui/weapon-<type>-<metal>.png or ui/weapon-<unique id>.png (the hammer icon until it exists)
+  const wIcon = (w, size) => `<img class="gm-wico" src="${ui(w.icon || "icon-forge.png")}" alt="" style="width:${size || 28}px;height:${size || 28}px" onerror="this.onerror=null;this.src='${ui("icon-forge.png")}'">`;
 
   // ----- gacha -----
   function gachaView() {
