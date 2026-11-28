@@ -246,9 +246,11 @@
     { id: "rare", name: "Rare", rate: 10, mult: 1.3, crit: 5, color: "#4fa8ff" },
     { id: "epique", name: "Épique", rate: 4, mult: 1.5, crit: 10, color: "#b067ff" },
     { id: "legendaire", name: "Légendaire", rate: 1, mult: 1.8, crit: 15, color: "#ffb43a" },
+    // only with a mythic component (data/forge.js) or a map chest: never rolled at the forge
+    { id: "mythique", name: "Mythique", rate: 0, mult: 2.1, crit: 20, color: "#ff4fd8" },
   ];
   const MAX_PLUS = 10;
-  const UNIQUE_MULT = 1.8 * 1.12;   // legendary quality x a little more
+  const UNIQUE_MULT = 2.1 * 1.08;   // mythic quality x a little more: always above what the forge makes
   const UNIQUE_DROP = { guardian: 15, raid: 10 }; // % chance per guardian beaten (first time) / per raid won
   // The 6 types the forge makes (the dagger of the Thief and the grimoire of the
   // Shaman share the sword / tome recipes: same type families).
@@ -270,12 +272,13 @@
         name: (w.uname || "Arme unique") + (w.plus ? " +" + w.plus : ""),
       };
     }
-    const q = QUALITIES[w.quality];
+    const q = QUALITIES[w.quality] || QUALITIES[0];
+    const m = w.bmod || {}; // weapon model + components (lib/forge.js)
     return {
-      might: Math.round((t.might + w.tier * 3) * q.mult) + w.plus,
-      hit: t.hit + w.tier * 2,
-      crit: t.crit + q.crit + (w.tier >= 3 ? 5 : 0),
-      name: TIERS[w.tier].name + " " + t.name.toLowerCase() + (w.plus ? " +" + w.plus : ""),
+      might: Math.max(1, Math.round((t.might + w.tier * 3 + (m.might || 0)) * q.mult) + w.plus),
+      hit: t.hit + w.tier * 2 + (m.hit || 0),
+      crit: Math.max(0, t.crit + q.crit + (w.tier >= 3 ? 5 : 0) + (m.crit || 0)),
+      name: (w.bname ? w.bname + " · " + TIERS[w.tier].name : TIERS[w.tier].name + " " + t.name.toLowerCase()) + (w.plus ? " +" + w.plus : ""),
     };
   }
   function craftCost(tier) {
@@ -315,7 +318,8 @@
       boss: src.boss || null, art: src.art || null,
       perks: Object.assign({ dmg: 0, heal: 0, hit: 0, crit: 0, mine: 0 }, src.perks || {}), // awakening tree (lib/tree.js)
       // class skills (ready after 1 round). A unit without a level (old code) gets the 1st only.
-      skills: src.boss || src.cls === "monster" ? [] : skillsFor(src.cls, src.level || 1).map(({ i }) => ({ id: familyOf(src.cls), i, cd: 1 })),
+      skills: src.boss || src.cls === "monster" ? [] : skillsFor(src.cls, src.level || 1).map(({ i }) => ({ id: familyOf(src.cls), i, cd: 1 }))
+        .concat(src.weaponSkill ? [{ id: "w", def: src.weaponSkill, cd: 1 }] : []), // the skill of the weapon (lib/forge.js)
       st: {},                                                          // status effects (burn, freeze…)
       weakEl: src.weakEl || [], resistEl: src.resistEl || [], immune: src.immune || [], // monsters
       affixes: src.affixes || [],
@@ -367,6 +371,26 @@
     armure:   [SK("Provocation", "taunt", 4, { fort: { def: 0.6 } }),
                SK("Riposte", "one", 3, { mult: 1.0, scale: { def: 0.8 }, lvl: 10 })],
   };
+  // 3rd and 4th skills (levels 20 and 30)
+  const MORE = {
+    epeiste:  [SK("Mille entailles", "one", 5, { mult: 0.35, hits: 5, scale: { spd: 0.25 }, lvl: 20 }), SK("Frappe du héros", "one", 6, { mult: 2.2, crit: 30, scale: { str: 0.4, skl: 0.3 }, lvl: 30 })],
+    lancier:  [SK("Rempart de lances", "taunt", 5, { fort: { def: 0.4 }, lvl: 20 }), SK("Lance céleste", "all", 5, { mult: 0.7, pierce: 30, scale: { str: 0.3 }, lvl: 30 })],
+    hachier:  [SK("Brise-crâne", "one", 4, { mult: 1.6, stun: 30, scale: { str: 0.4 }, lvl: 20 }), SK("Massacre", "all", 6, { mult: 0.8, drain: 20, scale: { str: 0.4 }, lvl: 30 })],
+    mage:     [SK("Chaîne d'éclairs", "all", 4, { mult: 0.5, el: "foudre", scale: { mag: 0.4 }, lvl: 20 }), SK("Météore", "all", 6, { mult: 0.9, el: "feu", scale: { mag: 0.5 }, lvl: 30 })],
+    soigneur: [SK("Bouclier de foi", "ward", 5, { ward: { mag: 0.5 }, lvl: 20 }), SK("Miracle", "heal", 6, { heal: { mag: 1.0, res: 0.5 }, lvl: 30 })],
+    chaman:   [SK("Malédiction", "all", 4, { mult: 0.3, el: "ombre", scale: { mag: 0.3 }, lvl: 20 }), SK("Peste", "all", 6, { mult: 0.5, el: "poison", stacks: 3, scale: { mag: 0.3 }, lvl: 30 })],
+    archer:   [SK("Flèche empoisonnée", "one", 3, { mult: 1.0, el: "poison", stacks: 2, scale: { skl: 0.4 }, lvl: 20 }), SK("Pluie d'étoiles", "all", 6, { mult: 0.8, crit: 15, scale: { skl: 0.5 }, lvl: 30 })],
+    voleur:   [SK("Pas de l'ombre", "one", 4, { mult: 1.5, el: "ombre", crit: 40, scale: { spd: 0.4 }, lvl: 20 }), SK("Danse mortelle", "all", 6, { mult: 0.6, hits: 2, scale: { spd: 0.3, lck: 0.2 }, lvl: 30 })],
+    cavalier: [SK("Piétinement", "front", 5, { mult: 0.9, stun: 25, scale: { str: 0.3, spd: 0.2 }, lvl: 20 }), SK("Charge de cavalerie", "all", 6, { mult: 0.8, scale: { str: 0.3, spd: 0.3 }, lvl: 30 })],
+    pegase:   [SK("Plongeon", "one", 4, { mult: 1.6, crit: 20, scale: { spd: 0.5 }, lvl: 20 }), SK("Tempête d'ailes", "all", 5, { mult: 0.6, el: "foudre", scale: { spd: 0.4 }, lvl: 30 })],
+    wyverne:  [SK("Morsure", "one", 4, { mult: 1.6, drain: 30, scale: { str: 0.4 }, lvl: 20 }), SK("Souffle infernal", "all", 6, { mult: 0.8, el: "feu", scale: { str: 0.3, def: 0.3 }, lvl: 30 })],
+    armure:   [SK("Forteresse", "ward", 5, { ward: { def: 0.5 }, lvl: 20 }), SK("Bélier", "one", 5, { mult: 1.8, stun: 35, scale: { def: 0.7 }, lvl: 30 })],
+  };
+  // an id per skill (its sound: games/gachamax/sounds/sk-<id>.mp3)
+  const slug = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  Object.keys(SKILLS).forEach((f) => { SKILLS[f].push(...(MORE[f] || [])); SKILLS[f].forEach((sk) => { sk.id = "c-" + slug(sk.name); }); });
+  // the definition behind a skill slot of a unit (class skill, or the skill of its weapon)
+  const skillDef = (slot) => slot.def || (SKILLS[slot.id] && SKILLS[slot.id][slot.i]);
   const skillFlat = (sk, stats) => Math.round(Object.entries(sk.scale || {}).reduce((t, [k, c]) => t + (stats[k] || 0) * c, 0));
   const skillCd = (sk, stats) => Math.max(1, sk.cd - (stats.spd >= 40 ? 2 : stats.spd >= 20 ? 1 : 0));
   const healOf = (sk, a) => Math.round(Object.entries(sk.heal || {}).reduce((t, [k, c]) => t + (a.stats[k] || 0) * c, 0) + a.weapon.might * 0.5);
@@ -377,7 +401,7 @@
     return list.map((sk, i) => ({ i, sk })).filter(({ sk }) => (info && info.tier === 2) || (level || 1) >= sk.lvl);
   }
   // text for the phone, with the numbers of THIS unit
-  const KIND_TEXT = { one: "un ennemi", all: "tous les ennemis", front: "le rang avant", back: "le rang arrière", heal: "soigne toute l'équipe", cleanse: "retire les malus de l'équipe et la soigne", buff: "bonus de dégâts à l'équipe (2 tours)", taunt: "attire les coups sur lui (2 tours)" };
+  const KIND_TEXT = { ward: "protège toute l'équipe (2 tours)", one: "un ennemi", all: "tous les ennemis", front: "le rang avant", back: "le rang arrière", heal: "soigne toute l'équipe", cleanse: "retire les malus de l'équipe et la soigne", buff: "bonus de dégâts à l'équipe (2 tours)", taunt: "attire les coups sur lui (2 tours)" };
   const pctTxt = (v) => Math.round(v * 100) + " %";
   function skillText(sk, stats, might) {
     const parts = [KIND_TEXT[sk.kind]];
@@ -392,6 +416,7 @@
     if (sk.stacks) parts.push(`${sk.stacks} doses de poison`);
     if (sk.heal) parts.push(`${Object.entries(sk.heal).map(([k, c]) => pctTxt(c) + " " + STAT_NAMES[k]).join(" + ")} (≈ ${Math.round(Object.entries(sk.heal).reduce((t, [k, c]) => t + (stats[k] || 0) * c, 0) + (might || 0) * 0.5)} PV)`);
     if (sk.buff) parts.push(`+${sk.buff + Math.floor((stats[sk.buffStat] || 0) / 2)} % (${sk.buff} + ${STAT_NAMES[sk.buffStat]}/2)`);
+    if (sk.ward) parts.push(`-${Math.min(50, Math.round(Object.entries(sk.ward).reduce((t, [k, c]) => t + (stats[k] || 0) * c, 0)))} % de dégâts subis (${Object.entries(sk.ward).map(([k, c]) => STAT_NAMES[k] + " x" + c).join(" + ")})`);
     if (sk.fort) parts.push(`-${Math.min(60, Math.round((stats.def || 0) * sk.fort.def))} % de dégâts subis (Défense x${sk.fort.def})`);
     const cd = skillCd(sk, stats);
     parts.push(`recharge ${cd} tour${cd > 1 ? "s" : ""}${cd < sk.cd ? " (Vitesse)" : ""}`);
@@ -622,12 +647,19 @@
   const BAD = ["burn", "poison", "bleed", "freeze", "chill", "stun", "curse", "shock", "mark"];
   // a class skill (also used by the ultimate, with power x1.5). slot: an entry of a.skills
   function useSkill(b, a, r, ev, power, slot) {
-    const sk = SKILLS[slot.id] && SKILLS[slot.id][slot.i];
+    const sk = skillDef(slot);
     if (!sk) return false;
     const foes = aliveOf(b, 1 - a.side), allies = aliveOf(b, a.side);
     const pw = power || 1;
+    if (sk.kind === "ward") { // "Bouclier de foi", "Forteresse": the whole team takes less damage
+      ev.push({ t: "skill", a: a.uid, name: sk.name, sid: sk.id });
+      const pct = Math.min(50, Math.round(Object.entries(sk.ward).reduce((t, [k, c]) => t + (a.stats[k] || 0) * c, 0) * pw));
+      allies.forEach((u) => { u.st.fort = 2; u.st.fortPct = Math.max(u.st.fortPct || 0, pct); ev.push({ t: "status", u: u.uid, s: "fort" }); });
+      slot.cd = skillCd(sk, a.stats);
+      return true;
+    }
     if (sk.kind === "heal" || sk.kind === "cleanse") {
-      ev.push({ t: "skill", a: a.uid, name: sk.name });
+      ev.push({ t: "skill", a: a.uid, name: sk.name, sid: sk.id });
       const base = healOf(sk, a) * pw * (1 + ((a.perks || {}).heal || 0) / 100);
       allies.forEach((u) => {
         if (sk.kind === "cleanse") { const had = BAD.filter((k) => u.st[k]); had.forEach((k) => delete u.st[k]); if (had.length) ev.push({ t: "cleanse", u: u.uid }); }
@@ -635,11 +667,11 @@
         if (amount > 0) { u.hp += amount; ev.push({ t: "heal", a: a.uid, d: u.uid, amount, hp: u.hp }); }
       });
     } else if (sk.kind === "buff") {
-      ev.push({ t: "skill", a: a.uid, name: sk.name });
+      ev.push({ t: "skill", a: a.uid, name: sk.name, sid: sk.id });
       const pct = Math.round((sk.buff + Math.floor((a.stats[sk.buffStat] || 0) / 2)) * pw);
       allies.forEach((u) => { u.st.rage = 2; u.st.ragePct = pct; ev.push({ t: "status", u: u.uid, s: "rage" }); });
     } else if (sk.kind === "taunt") {
-      ev.push({ t: "skill", a: a.uid, name: sk.name });
+      ev.push({ t: "skill", a: a.uid, name: sk.name, sid: sk.id });
       a.st.taunt = 2; a.guarding = true; ev.push({ t: "status", u: a.uid, s: "taunt" });
       if (sk.fort) { a.st.fort = 2; a.st.fortPct = Math.round(a.stats.def * sk.fort.def * pw); }
     } else {
@@ -648,7 +680,7 @@
       if (sk.kind === "all") targets = foes;
       else if (sk.kind === "front") { const f = foes.filter((u) => u.row === "front"); targets = f.length ? f : foes; }
       else { const t = chooseTarget(b, a, r, sk.kind); targets = t ? [t] : []; }
-      ev.push({ t: "skill", a: a.uid, name: sk.name });
+      ev.push({ t: "skill", a: a.uid, name: sk.name, sid: sk.id });
       // the awakening-tree style wins over the skill's own element (a frost mage's fireball is made of ice)
       const o = { skill: sk.name, el: (a.perks || {}).element || sk.el, pierce: sk.pierce, crit: sk.crit, stun: sk.stun, sure: sk.sure, stacks: sk.stacks,
         flat: skillFlat(sk, a.stats), noDouble: true };
@@ -671,12 +703,13 @@
     let best = null, bestScore = 0;
     (a.skills || []).forEach((slot) => {
       if (!any && slot.cd > 0) return;
-      const sk = SKILLS[slot.id] && SKILLS[slot.id][slot.i];
+      const sk = skillDef(slot);
       if (!sk) return;
       let score = 0;
       if (sk.kind === "heal") score = allies.some((u) => u.hp < u.maxHp * 0.6) ? 3 : 0;
       else if (sk.kind === "cleanse") score = allies.some((u) => BAD.some((k) => u.st[k])) ? 2.5 : allies.some((u) => u.hp < u.maxHp * 0.5) ? 1 : 0;
       else if (sk.kind === "buff") score = allies.some((u) => u.st.rage) ? 0 : 2;
+      else if (sk.kind === "ward") score = allies.some((u) => u.st.fort) ? 0 : allies.some((u) => u.hp < u.maxHp * 0.7) ? 2.2 : 1;
       else if (sk.kind === "taunt") score = allies.length > 1 && !a.st.taunt ? 1.5 : 0;
       else score = sk.mult * (sk.hits || 1) * (sk.kind === "all" ? foes.length : sk.kind === "front" ? Math.max(1, foes.filter((u) => u.row === "front").length) : 1);
       if (score > bestScore) { bestScore = score; best = slot; }
@@ -972,7 +1005,7 @@
   return {
     rng, clamp, round1, STATS, STAT_NAMES, WEAPONS, triangle, CLASSES, PROMOTIONS, CLASS_COLORS, CAPS, MAX_LEVEL,
     classInfo, familyOf, classColor, xpToNext, newCharacter, levelUp, giveXp, canPromote, promote,
-    SKILLS, skillsFor, skillText, skillCd, skillFlat, AFFIXES, ELEMENT_NAMES, STATUS_NAMES, elementMult, ultimate, RARITY, RARITIES, rarityOf, gachaMaxLevel, giveXpGacha, AWAKEN_COST, AWAKEN_MAX, averageStats, gachaStats,
+    SKILLS, skillDef, skillsFor, skillText, skillCd, skillFlat, AFFIXES, ELEMENT_NAMES, STATUS_NAMES, elementMult, ultimate, RARITY, RARITIES, rarityOf, gachaMaxLevel, giveXpGacha, AWAKEN_COST, AWAKEN_MAX, averageStats, gachaStats,
     TIERS, QUALITIES, MAX_PLUS, UNIQUE_MULT, UNIQUE_DROP, FORGE_TYPES, forgeTypeOf, weaponStats, craftCost, upgradeCost, rollQuality,
     makeUnit, attackPreview, expectedDamage, isHealer, createBattle, step, runBattle, aliveOf,
     DUNGEON, monster, killRewards, teamDps, bossCheck, teamSustain, isHealerClass,

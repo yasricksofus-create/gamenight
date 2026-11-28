@@ -331,8 +331,16 @@
   sst.textContent = `
 .gm-stage{height:150px!important;background-size:auto 100%!important}
 .gm-mini .gm-stage{height:128px!important}
-.gm-heroes{position:absolute;left:4px;bottom:10px;display:flex;align-items:flex-end;gap:0}
-.gm-foes{position:absolute;right:4px;bottom:10px;display:flex;align-items:flex-end;flex-direction:row-reverse;gap:2px}
+.gm-heroes{position:absolute;left:4px;bottom:10px;display:flex;align-items:flex-end;gap:0;max-width:47%}
+.gm-foes{position:absolute;right:4px;bottom:10px;display:flex;align-items:flex-end;flex-direction:row-reverse;flex-wrap:wrap-reverse;gap:2px 2px;max-width:50%}
+/* many monsters: smaller, on two rows, never over the heroes */
+.gm-stage.many .gm-ft.foe .gm-spr,.gm-stage.many .gm-ft.foe .gm-spr img{width:32px;height:32px}
+.gm-stage.many .gm-ft.foe.back{margin-bottom:0}
+.gm-stage.many .gm-ft.foe .gm-hb{width:28px}
+.gm-stage.lots .gm-ft.foe .gm-spr,.gm-stage.lots .gm-ft.foe .gm-spr img{width:26px;height:26px}
+.gm-stage.lots .gm-ft.foe .gm-hb{width:22px}
+.gm-stage.many .gm-ft.foe.boss .gm-spr,.gm-stage.many .gm-ft.foe.boss .gm-spr img{width:56px;height:56px}
+.gm-stage.many .gm-ft.foe.boss .gm-hb,.gm-stage.many .gm-ft.foe.boss .gm-shb{width:50px}
 .gm-ft{position:relative;display:flex;flex-direction:column;align-items:center;transition:transform .12s ease-out,opacity .4s}
 .gm-ft.hero{width:42px}
 .gm-ft .gm-spr{position:relative;display:block;width:44px;height:44px}
@@ -350,6 +358,20 @@
 .gm-sts{position:absolute;top:-12px;left:0;right:0;text-align:center;font-size:9px!important;line-height:1;white-space:nowrap;font-family:system-ui,"Apple Color Emoji","Segoe UI Emoji",sans-serif!important}
 .gm-skills{margin:6px 0;display:flex;flex-direction:column;gap:5px}
 .gm-skills>div{border-left:3px solid var(--gold);padding-left:6px}
+.gm-skills>div.wsk{border-color:#4fa8ff}
+.gm-models{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin:8px 0}
+.gm-model{display:flex;gap:6px;align-items:center;text-align:left;background:#14121f;border:2px solid #3a3566;border-radius:6px;padding:4px 6px;color:inherit;cursor:pointer}
+.gm-model>span{line-height:1.7;min-width:0;overflow-wrap:anywhere}
+.gm-model .gm-mut{font-size:.85em}
+.gm-model.on{border-color:#ffb43a;box-shadow:0 0 0 1px #ffb43a}
+.gm-model img,.gm-wico,.gm-cico{image-rendering:pixelated}
+.gm-comps{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+.gm-comps select{width:100%;min-width:0;max-width:100%}
+@media (min-width:900px){.gm-comps{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.gm-loot{display:flex;flex-wrap:wrap;gap:6px}
+.gm-lootit{display:inline-flex;align-items:center;gap:4px;background:#14121f;border:1px solid #3a3566;border-radius:6px;padding:2px 6px}
+.gm-cico{border:2px solid;border-radius:4px;background:#0d0b18}
+.gm-anvil img{width:34px!important;height:34px!important}
 .gm-skills>div.locked{opacity:.55;border-color:var(--line)}
 .gm-snd{display:inline-flex!important;align-items:center;gap:6px;margin-left:auto}
 .gm-sndbtn{background:none;border:0;cursor:pointer;font:16px system-ui,"Segoe UI Emoji",sans-serif!important;padding:0 2px;line-height:1;color:#ffe14a}
@@ -455,11 +477,19 @@ body.mini .gm-snd input{display:none}
     scene.el.innerHTML = `<span class="gm-round"></span><div class="gm-heroes">${E.team.map((u) => fighterHtml(u, 0)).join("")}</div>
       <div class="gm-foes">${E.foes.map((u) => fighterHtml(u, 1)).join("")}</div><div class="gm-banner"></div>`;
     if (window.GMSprite) GMSprite.upgrade(scene.el);
+    crowd();
     // jump to "now" without animations (the phone was away)
     const el = Date.now() - scene.t0;
     while (scene.idx < scene.events.length && scene.events[scene.idx].at <= el - 400) applyEvent(scene.events[scene.idx++], true);
     Object.keys(scene.units).forEach(refreshUnit);
     encInfo();
+  }
+  // many monsters (summons too): smaller pictures, two rows (CSS .many / .lots)
+  function crowd() {
+    if (!scene.el) return;
+    const n = scene.el.querySelectorAll(".gm-ft.foe").length, small = scene.el.offsetWidth && scene.el.offsetWidth < 300;
+    scene.el.classList.toggle("many", n > 3 || (small && n > 2));
+    scene.el.classList.toggle("lots", n > 5 || (small && n > 4));
   }
   const ftEl = (uid) => scene.el && scene.el.querySelector(`.gm-ft[data-uid="${CSS.escape(uid)}"]`);
   function refreshUnit(uid) {
@@ -553,7 +583,7 @@ body.mini .gm-snd input{display:none}
       case "cleanse": if (U[e.u]) { ["burn", "poison", "bleed", "freeze", "chill", "stun", "curse", "shock", "mark"].forEach((k) => delete U[e.u].st[k]); refreshUnit(e.u); } if (!silent) popAt(e.u, "Purifié", "#fff3b0"); break;
       case "skip": if (U[e.u]) { delete U[e.u].st[e.s]; refreshUnit(e.u); } if (!silent) popAt(e.u, e.s === "freeze" ? "Gelé !" : "Étourdi !", "#7fe0ff"); break;
       case "ko": if (U[e.u]) { U[e.u].alive = false; U[e.u].st = {}; refreshUnit(e.u); } if (!silent) { sfx(U[e.u] && U[e.u].side === 0 ? "ko-hero" : "ko-monster"); if (window.GMSprite) GMSprite.play(ftEl(e.u), "death"); FX("ko", ftEl(e.u)); if (U[e.u] && U[e.u].boss) FX("shake", true); } break;
-      case "skill": if (!silent) { anim(e.a, "act", 400); playOr(e.a, "cast"); FX("ring", ftEl(e.a), "#ffe14a", 24); sfx("skill", { vol: 0.8 }); banner(e.name + " !", "#fff"); } break;
+      case "skill": if (!silent) { anim(e.a, "act", 400); playOr(e.a, "cast"); FX("ring", ftEl(e.a), "#ffe14a", 24); sfx(e.sid ? "sk-" + e.sid : "skill", { vol: 0.85, fallback: "skill" }); banner(e.name + " !", "#fff"); } break;
       case "combo": if (!silent) { sfx("combo"); banner("COMBO : " + e.name + " !", "#ff8ad8", true); FX("ring", ftEl(e.d), "#ff8ad8", 40, 3); FX("burst", ftEl(e.d), ["#ff8ad8", "#ffffff", "#ffe14a"], 20); FX("flash", "#ff8ad8"); FX("shake", false); } break;
       case "ult": if (!silent) { sfx("ult", { exact: true }); banner("ULTIME !", "#ffe14a", true); FX("flash", "#ffe14a"); FX("shake", true);
         scene.el.querySelectorAll(".gm-ft.hero").forEach((h) => { FX("burst", h, window.GMFX ? GMFX.COLORS.gold : "#ffe14a", 14); FX("ring", h, "#ffe14a", 30, 3); }); const st = scene.el; st.classList.remove("ultfx"); void st.offsetWidth; st.classList.add("ultfx"); clearTimeout(st._ult); st._ult = setTimeout(() => st.classList.remove("ultfx"), 950); } break;
@@ -567,7 +597,7 @@ body.mini .gm-snd input{display:none}
       case "summon": {
         U[e.u.uid] = { hp: e.u.hp, max: e.u.maxHp, alive: true, st: {}, side: 1, name: e.u.name };
         const box = scene.el.querySelector(".gm-foes");
-        if (box) { box.insertAdjacentHTML("beforeend", fighterHtml(Object.assign({}, e.u), 1)); refreshUnit(e.u.uid); }
+        if (box) { box.insertAdjacentHTML("beforeend", fighterHtml(Object.assign({}, e.u), 1)); refreshUnit(e.u.uid); crowd(); }
         if (!silent) banner("Invocation !", "#ff6b6b");
         break;
       }
@@ -759,7 +789,8 @@ body.mini .gm-snd input{display:none}
       <div class="gm-stats">${statHtml}</div>
       ${skillsHtml(u)}
       <details class="gm-help"><summary>À quoi servent les stats ?</summary>${R.STATS.map((k) => `<div>${esc(STAT_HELP[k])}</div>`).join("")}</details>
-      <span class="gm-mut">${u.weaponIcon ? wIcon({ icon: u.weaponIcon }, 22) : ic("forge")} ${esc(u.weaponName)} (puiss. ${u.might})</span>
+      <span class="gm-mut">${u.weaponIcon ? wIcon({ icon: u.weaponIcon, tint: u.weaponTint }, 22) : ic("forge")} ${esc(u.weaponName)} (puiss. ${u.might})</span>
+      ${u.wskill ? `<div class="gm-skills"><div class="wsk"><b>${esc(u.wskill.name)}</b> <span class="gm-mut">(arme)</span><br><span class="gm-mut">${esc(u.wskill.text)}</span></div></div>` : ""}
       <select class="gm-sel" data-equip="${u.id}"><option value="">Arme de base</option>${weapons.map((w) => `<option value="${w.id}" ${u.weaponId === w.id ? "selected" : ""}>${esc(w.name)} (${w.stats.might})${w.owner && w.owner !== u.id ? " — prise" : ""}</option>`).join("")}</select>
       <div class="gm-row">
         <button class="gm-btn ${u.inTeam ? "" : "alt"}" data-team="${u.id}">${u.inTeam ? "✓ Équipe" : "Équipe"}</button>
@@ -1008,37 +1039,81 @@ body.mini .gm-snd input{display:none}
   }
 
   // ----- forge -----
-  let forgeType = "sword", forgeTier = 0;
+  // ----- forge: a MODEL (data/forge.js) + a metal + up to 3 components (loot) -----
+  let forgeType = "sword", forgeTier = 0, forgeModel = null, forgeComps = ["", "", ""];
+  const FI = () => (info && info.forge) || null;
+  const QNAME = (q) => R.QUALITIES[q] ? R.QUALITIES[q].name : "?";
+  function modelIcon(m, tier) {
+    const FD = FI();
+    return m.icon ? `<img class="gm-wico" src="${ui(m.icon)}" alt="" style="width:32px;height:32px;filter:${FD.tints[tier] || "none"}">`
+      : `<img class="gm-wico" src="${ui("weapon-" + m.type + "-" + R.TIERS[tier].id + ".png")}" alt="" style="width:32px;height:32px">`;
+  }
+  function compIcon(c, size) { return `<img class="gm-cico" src="${ui(c.icon)}" alt="" style="width:${size || 26}px;height:${size || 26}px;border-color:${FI().rarityColors[c.rarity]}">`; }
   function forgeView() {
+    const FD = FI();
+    if (!FD) return `<div class="gm-card"><h3>Forge</h3><p class="gm-mut">Chargement…</p></div>`;
     const job = V.forge;
-    const cost = R.craftCost(forgeTier);
+    const models = FD.models.filter((m) => m.type === forgeType);
+    if (!forgeModel || !models.some((m) => m.id === forgeModel)) forgeModel = models[0].id;
+    const model = models.find((m) => m.id === forgeModel);
+    const comps = forgeComps.filter(Boolean).map((id) => FD.components.find((c) => c.id === id)).filter(Boolean);
+    const base = R.craftCost(forgeTier);
+    const cost = Object.assign({}, base, { seconds: Math.round(base.seconds * (1 + 0.25 * comps.length)) });
+    // what the components give
+    const minQ = comps.reduce((m, c) => Math.max(m, FD.minQuality[c.rarity]), 0);
+    const add = { might: 0, hit: 0, crit: 0 }; let el = null; const sure = [];
+    comps.forEach((c) => { ["might", "hit", "crit"].forEach((k) => { add[k] += c.fx[k] || 0; }); if (c.fx.el) el = c.fx.el; if (c.fx.passive && !sure.includes(c.fx.passive)) sure.push(c.fx.passive); });
+    const need = {}; comps.forEach((c) => { need[c.id] = (need[c.id] || 0) + 1; });
+    const enough = Object.entries(need).every(([id, n]) => (V.comps[id] || 0) >= n);
     const smithU = V.team.map((id) => V.units.find((u) => u.id === id)).filter(Boolean)[0] || V.units[0];
-    const wFile = job ? "weapon-" + job.type + "-" + R.TIERS[job.tier].id + ".png" : null;
+    const jw = job && job.weapon;
     const sparks = [[-14, -18], [12, -22], [18, -8], [-18, -6], [4, -26]].map(([dx, dy], i) => `<i class="gm-spark" style="--dx:${dx}px;--dy:${dy}px;animation-delay:${(i * 0.03).toFixed(2)}s"></i>`).join("");
+    const jm = jw && FD.models.find((m) => m.id === jw.base);
     const scene = `<div class="gm-scene ${job ? "" : "idle"}" style="background-image:url('${ui("forge-bg.png")}')"><div class="gm-glow"></div>
       <span class="gm-tag">${ic("forge")} ${job ? "Au travail !" : "Forge au repos"}</span>
       ${smithU ? `<div class="gm-worker gm-smith" title="${esc(smithU.name)}">${unitArt(smithU, 56)}<img class="gm-tool" src="${ui("icon-forge.png")}" alt=""></div>` : ""}
-      ${wFile ? `<img class="gm-anvil" src="${ui(wFile)}" alt="">${sparks}` : ""}</div>`;
-    return `<div class="gm-card"><h3>Forge</h3>${scene}
-      ${job ? `<p>En cours : ${esc(R.TIERS[job.tier].name)} ${esc(R.WEAPONS[job.type].name)}</p><div class="gm-bar xp"><i id="gm-fbar" style="width:${Math.round((1 - job.left / job.total) * 100)}%"></i></div><p class="gm-mut" id="gm-fleft">${Math.ceil(job.left / 1000)} s</p>` : `
+      ${job ? `<span class="gm-anvil">${jm ? modelIcon(jm, job.tier) : ""}</span>${sparks}` : ""}</div>`;
+    const compOpts = (slot) => {
+      const used = {}; forgeComps.forEach((id, i) => { if (id && i !== slot) used[id] = (used[id] || 0) + 1; });
+      return `<option value="">— vide —</option>` + FD.components.filter((c) => (V.comps[c.id] || 0) - (used[c.id] || 0) > 0 || forgeComps[slot] === c.id)
+        .map((c) => `<option value="${c.id}" ${forgeComps[slot] === c.id ? "selected" : ""}>${esc(c.name)} (${esc(FD.rarityNames[c.rarity])}) x${(V.comps[c.id] || 0) - (used[c.id] || 0)}</option>`).join("");
+    };
+    const modText = (mod) => ["might", "hit", "crit"].filter((k) => mod && mod[k]).map((k) => `${mod[k] > 0 ? "+" : ""}${mod[k]} ${{ might: "puiss.", hit: "préc.", crit: "crit." }[k]}`).join(" · ");
+    const recipe = `
       <div class="gm-row"><select class="gm-sel" id="gm-ftype">${R.FORGE_TYPES.map((t) => `<option value="${t}" ${t === forgeType ? "selected" : ""}>${esc(R.WEAPONS[t].name)}</option>`).join("")}</select>
       <select class="gm-sel" id="gm-ftier">${R.TIERS.map((t, i) => `<option value="${i}" ${i === forgeTier ? "selected" : ""}>${esc(t.name)}</option>`).join("")}</select></div>
-      <p class="gm-mut">Coût : ${costText(cost)} · ${cost.seconds} s · qualité au hasard (commune → légendaire)<br>Ta meilleure Technique (${bestSkl()}) : ${Math.floor(bestSkl() / 2)} % de chance d'une qualité au-dessus.</p>
-      <button class="gm-btn gold" id="gm-craft" ${canPay(cost) ? "" : "disabled"}>Forger</button>`}</div>
+      <div class="gm-models">${models.map((m) => `<button class="gm-model ${m.id === forgeModel ? "on" : ""}" data-model="${m.id}">${modelIcon(m, forgeTier)}<span><b>${esc(m.name)}</b><br><span class="gm-mut">${esc(m.skill.name)}${modText(m.mod) ? " · " + modText(m.mod) : ""}</span></span></button>`).join("")}</div>
+      <p class="gm-mut">Compétence « ${esc(model.skill.name)} » : ${esc(R.skillText(model.skill, {}, 0).replace(/ \(\+0\)/g, ""))}</p>
+      <div class="gm-comps">${[0, 1, 2].map((i) => `<select class="gm-sel" data-cslot="${i}">${compOpts(i)}</select>`).join("")}</div>
+      <p class="gm-mut">Qualité au hasard (commune → légendaire), au moins <b style="color:${R.QUALITIES[minQ].color}">${esc(QNAME(minQ))}</b> avec ces composants.
+        ${add.might || add.hit || add.crit ? "<br>Composants : " + modText(add) : ""}${el ? `<br>Élément : <b style="color:${EL_COLOR[el]}">${EL_NAME[el]}</b>` : ""}
+        ${sure.length ? "<br>Passif sûr : " + sure.map((p) => esc(FD.passives[p])).join(", ") : ""}
+        <br>Épique : 1 passif, Légendaire : 2, Mythique : 3 (seulement avec un composant mythique).
+        <br>Coût : ${costText(cost)} · ${cost.seconds} s · Technique ${bestSkl()} : ${Math.floor(bestSkl() / 2)} % de chance d'une qualité au-dessus.</p>
+      <button class="gm-btn gold" id="gm-craft" ${canPay(cost) && enough ? "" : "disabled"}>Forger</button>`;
+    const loot = Object.entries(V.comps || {}).filter(([, n]) => n > 0).map(([id, n]) => ({ c: FD.components.find((x) => x.id === id), n })).filter((x) => x.c)
+      .sort((a, b) => FD.rarities.indexOf(b.c.rarity) - FD.rarities.indexOf(a.c.rarity));
+    return `<div class="gm-card"><h3>Forge</h3>${scene}
+      ${job ? `<p>En cours : ${esc(jw ? jw.bname + " · " + R.TIERS[job.tier].name : R.TIERS[job.tier].name)} <b style="color:${R.QUALITIES[job.quality].color}">(${esc(QNAME(job.quality))})</b></p><div class="gm-bar xp"><i id="gm-fbar" style="width:${Math.round((1 - job.left / job.total) * 100)}%"></i></div><p class="gm-mut" id="gm-fleft">${Math.ceil(job.left / 1000)} s</p>` : recipe}</div>
+      <div class="gm-card"><h3>Butin (${loot.reduce((a, x) => a + x.n, 0)})</h3>
+        <p class="gm-mut">Lâché par les monstres (rares et gardiens : mieux), les coffres des cartes, et le recyclage des armes.</p>
+        <div class="gm-loot">${loot.map(({ c, n }) => `<span class="gm-lootit" title="${esc(c.name + " (" + FD.rarityNames[c.rarity] + ") : " + c.text)}">${compIcon(c, 30)}<b>${n}</b><span style="color:${FD.rarityColors[c.rarity]}">${esc(c.name)}</span></span>`).join("") || '<span class="gm-mut">Rien pour l\'instant.</span>'}</div></div>
       <div class="gm-card"><h3>Tes armes (${V.weapons.length})</h3>
       ${V.weapons.map((w) => {
-        const q = R.QUALITIES[w.quality];
+        const q = R.QUALITIES[w.quality] || R.QUALITIES[0];
         const uc = w.plus < R.MAX_PLUS ? R.upgradeCost(w) : null;
         const owner = w.owner ? V.units.find((u) => u.id === w.owner) : null;
         return `<div class="gm-unit ${w.unique ? "gm-uniq" : ""}" style="margin-bottom:6px"><div class="gm-row" style="justify-content:space-between;align-items:center">${wIcon(w)}<b style="flex:1;color:${w.unique ? "#ff8ad8" : q.color}">${esc(w.name)}</b><span class="gm-mut">${w.unique ? "Unique" : esc(q.name)}</span></div>
-          <span class="gm-mut">Puissance ${w.stats.might} · Précision ${w.stats.hit} · Critique ${w.stats.crit}${w.unique && w.utext ? " · " + esc(w.utext) : ""}${owner ? " · tenue par " + esc(owner.name) : ""}</span>
+          <span class="gm-mut">Puissance ${w.stats.might} · Précision ${w.stats.hit} · Critique ${w.stats.crit}${w.eltext ? ` · <b style="color:${EL_COLOR[w.el]}">${esc(w.eltext)}</b>` : ""}${w.unique && w.utext ? " · " + esc(w.utext) : ""}${owner ? " · tenue par " + esc(owner.name) : ""}</span>
+          ${w.skill ? `<br><span class="gm-mut">Compétence : <b>${esc(w.skill.name)}</b></span>` : ""}
+          ${(w.ptext || []).length ? `<br><span style="color:${q.color}">Passifs : ${w.ptext.map(esc).join(" · ")}</span>` : ""}
           <div class="gm-row">${uc ? `<button class="gm-btn alt" data-upgrade="${w.id}" ${canPay(uc) ? "" : "disabled"}>+1 (${costText(uc)})</button>` : "<span class='gm-mut'>+10 max</span>"}
           ${w.unique ? "" : `<button class="gm-btn alt" data-scrap="${w.id}">Recycler</button>`}</div></div>`;
       }).join("") || '<span class="gm-mut">Aucune arme forgée. Tes héros utilisent une arme de base.</span>'}</div>`;
   }
 
   // weapon picture: ui/weapon-<type>-<metal>.png or ui/weapon-<unique id>.png (the hammer icon until it exists)
-  const wIcon = (w, size) => `<img class="gm-wico" src="${ui(w.icon || "icon-forge.png")}" alt="" style="width:${size || 28}px;height:${size || 28}px" onerror="this.onerror=null;this.src='${ui("icon-forge.png")}'">`;
+  const wIcon = (w, size) => `<img class="gm-wico" src="${ui(w.icon || "icon-forge.png")}" alt="" style="width:${size || 28}px;height:${size || 28}px${w.tint ? ";filter:" + w.tint : ""}" onerror="this.onerror=null;this.src='${ui("icon-forge.png")}'">`;
 
   // ----- gacha -----
   function gachaView() {
@@ -1130,9 +1205,11 @@ body.mini .gm-snd input{display:none}
     all("[data-tree]", (b) => { b.onclick = () => openTree(b.dataset.tree); });
     all("[data-awaken]", (b) => { b.onclick = () => send("awaken", { id: b.dataset.awaken }); });
     all("[data-mineup]", (b) => { b.onclick = () => send("mineUp", { what: b.dataset.mineup }); });
-    const ft = $("#gm-ftype"); if (ft) ft.onchange = () => { forgeType = ft.value; render(); };
+    const ft = $("#gm-ftype"); if (ft) ft.onchange = () => { forgeType = ft.value; forgeModel = null; render(); };
     const fr = $("#gm-ftier"); if (fr) fr.onchange = () => { forgeTier = Number(fr.value); render(); };
-    const cr = $("#gm-craft"); if (cr) cr.onclick = () => send("craft", { type: forgeType, tier: forgeTier });
+    all("[data-model]", (b) => { b.onclick = () => { forgeModel = b.dataset.model; render(); }; });
+    all("[data-cslot]", (sel) => { sel.onchange = () => { forgeComps[Number(sel.dataset.cslot)] = sel.value; render(); }; });
+    const cr = $("#gm-craft"); if (cr) cr.onclick = () => { send("craft", { base: forgeModel, tier: forgeTier, comps: forgeComps.filter(Boolean) }); forgeComps = ["", "", ""]; };
     all("[data-upgrade]", (b) => { b.onclick = () => send("upgrade", { id: b.dataset.upgrade }); });
     all("[data-scrap]", (b) => { b.onclick = () => { if (b.dataset.armed) send("scrap", { id: b.dataset.scrap }); else { b.dataset.armed = "1"; b.textContent = "Sûr ?"; } }; });
     all("[data-pull]", (b) => { b.onclick = () => { pullResult = null; send("pull", { count: Number(b.dataset.pull) }); }; });

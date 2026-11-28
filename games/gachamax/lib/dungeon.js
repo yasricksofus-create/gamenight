@@ -18,6 +18,8 @@
 // MAPS (end game, best floor >= 30): a run of 8 packs + a boss with modifiers
 // chosen by the player for more loot. The normal dungeon waits during a map.
 const R = require("./rules");
+const LOOT = require("./loot");
+const FORGE = require("./forge");
 
 // ---------- zones (10 floors each, they come back stronger every 50 floors) ----------
 // role: melee (front, axe), caster (back row, magic), archer (back row, bow), tank, fast
@@ -227,6 +229,16 @@ function finishEncounter(s, H, E, now, gains) {
     if (gains) { gains.gold += gold; gains.kills += E.killed.length; }
     H.bumpDaily(s, "kills", E.killed.length, now);
     if (E.killed.some((k) => k.rare)) { s.stats.rares = (s.stats.rares || 0) + 1; H.dropUnique(s, now, 1, "monstre rare"); }
+    // LOOT: components, sometimes a weapon (lib/loot.js)
+    { const { r, done } = H.rngOf(s);
+      const zone = ZONES.indexOf(zoneOf(E.floor));
+      const drop = LOOT.fightDrops(E.killed, zone, E.floor, r, map ? { map: { tier: map.tier, loot: mapLoot(map.mods) } } : null);
+      const w = drop.weapon ? LOOT.randomWeapon(H.uid(s, "w"), "fight", r, map ? map.tier : 0, E.floor) : null;
+      done();
+      giveComps(s, H, drop.comps, now, gains);
+      if (w) { s.weapons.push(w); H.addLog(s, `Arme trouvée : ${FORGE.name(w)} (${R.QUALITIES[w.quality].name}) !`, now); }
+      if (map) s.orbs += 1; // every pack of a map: +1 Orbe
+    }
     const leveled = giveXp(s, H, xp, now, gains);
     // HP: the living get a breath (+15 %), the fallen get up with 30 %
     Object.keys(E.hp).forEach((id) => {
@@ -277,19 +289,36 @@ function finishEncounter(s, H, E, now, gains) {
   }
 }
 
+// components to the inventory; the épique ones and better are announced
+function giveComps(s, H, comps, now, gains) {
+  if (!s.comps) s.comps = {};
+  Object.entries(comps).forEach(([id, n]) => {
+    s.comps[id] = (s.comps[id] || 0) + n;
+    const c = FORGE.compById[id];
+    if (gains) gains.comps = (gains.comps || 0) + n;
+    if (c && ["epique", "legendaire", "mythique"].includes(c.rarity)) H.addLog(s, `Butin : ${c.name} (${FORGE.D.RARITY_NAMES[c.rarity]}) !`, now);
+  });
+}
+// the end of a map: the CHEST (components, a sure weapon, most of the game's Orbs, the Secret unit's chance)
 function finishMap(s, H, now, won) {
   const m = s.maps.active;
   s.maps.active = null;
   s.dungeon.hp = {};
   if (!won) { H.addLog(s, `Carte palier ${m.tier} ratée : ton équipe est tombée (étape ${m.step + 1}/${MAP_PACKS + 1}).`, now); return; }
   const loot = mapLoot(m.mods);
-  const orbs = 2 + m.tier + Math.round(loot / 25);
-  s.orbs += orbs;
+  const { r, done } = H.rngOf(s);
+  const box = LOOT.chest(m.tier, loot, ZONES.indexOf(zoneOf(m.floor)), r);
+  const w = LOOT.randomWeapon(H.uid(s, "w"), "chest", r, m.tier, m.floor);
+  done();
+  s.orbs += box.orbs;
+  s.weapons.push(w);
   s.maps.done = (s.maps.done || 0) + 1;
   s.maps.best = Math.max(s.maps.best || 0, m.tier);
-  H.addLog(s, `Carte palier ${m.tier} terminée ! +${orbs} Orbes (butin +${loot} %)`, now);
+  H.addLog(s, `Carte palier ${m.tier} terminée ! Coffre : +${box.orbs} Orbes, ${FORGE.name(w)} (${R.QUALITIES[w.quality].name}) et des composants (butin +${loot} %)`, now);
+  giveComps(s, H, box.comps, now, null);
   H.dropUnique(s, now, 5 + m.tier + loot / 10, `carte palier ${m.tier}`);
-  H.secretRoll(s, now, R.GACHA.secretBoss, "carte");
+  // the harder the map, the better the chance of the Secret unit (during its event)
+  H.secretRoll(s, now, box.secretPct, `carte palier ${m.tier}`);
 }
 
 // time passes: play the encounters one after the other

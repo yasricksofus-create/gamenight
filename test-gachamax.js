@@ -248,7 +248,7 @@ const unit = (cls, lvl, extra) => R.makeUnit(Object.assign({ id: cls + lvl, name
     // skills: 1 at level 1, 2 at level 10; their power follows the stats
     assert.strictEqual(R.skillsFor("mage", 1).length, 1);
     assert.strictEqual(R.skillsFor("mage", 10).length, 2);
-    assert.strictEqual(R.skillsFor("sage", 1).length, 2, "promu : les deux");
+    assert.strictEqual(R.skillsFor("sage", 1).length, R.SKILLS.mage.length, "promu : toutes");
     const fire = R.SKILLS.mage[0];
     assert.ok(R.skillFlat(fire, { mag: 30 }) > R.skillFlat(fire, { mag: 10 }));
     assert.strictEqual(R.skillCd(fire, { spd: 25 }), fire.cd - 1, "Vitesse 20+ : -1 tour");
@@ -261,6 +261,48 @@ const unit = (cls, lvl, extra) => R.makeUnit(Object.assign({ id: cls + lvl, name
     const mine = { depth: 1, pick: 1 };
     const weak = R.mineRates(mine, [{ stats: { str: 0 }, tags: [] }]).cuivre, strong = R.mineRates(mine, [{ stats: { str: 50 }, tags: [] }]).cuivre;
     assert.ok(strong > weak);
+  });
+
+  await test("loot and forge: components, models, skills, passives by quality, map chest and orbs", async () => {
+    const LOOT = require("./games/gachamax/lib/loot"), F = SV.FORGE;
+    const t0 = OUT;
+    const s = SV.normalize(SV.emptySave(t0), t0);
+    GM.ACTIONS.create(s, { name: "Ana", cls: "epeiste" }, t0);
+    // a weapon with a mythic component: Mythique, 3 passives, the component's sure passive and element
+    s.gold = 1e7; s.mats = { cuivre: 999, fer: 999, argent: 999, mithril: 999, cristal: 999 };
+    s.comps = { etoile: 1, "ess-feu": 1, rune: 1 };
+    assert.ok(GM.ACTIONS.craft(s, { base: "katana", tier: 2, comps: ["etoile", "etoile"] }, t0), "pas 2 étoiles");
+    assert.strictEqual(GM.ACTIONS.craft(s, { base: "katana", tier: 2, comps: ["etoile", "ess-feu", "rune"] }, t0), undefined);
+    assert.deepStrictEqual(s.comps, {}, "composants utilisés");
+    SV.advance(s, t0 + 3600e3);
+    const w = s.weapons[0];
+    assert.ok(w && w.base === "katana" && w.quality === 5 && w.passives.length === 3 && w.passives.includes("crit") && w.passives.includes("pierce") && w.el === "feu");
+    // equipped: its skill and its passives reach the fight
+    assert.ok(!GM.ACTIONS.equip(s, { unitId: s.chars[0].id, weaponId: w.id }, t0));
+    const u = R.makeUnit(SV.unitSources(s)[0]);
+    assert.ok(u.skills.some((k) => k.def && k.def.name === "Iaijutsu"), "compétence de l'arme");
+    assert.strictEqual(u.perks.element, "feu");
+    assert.ok(u.perks.crit > 0 && u.perks.pierce > 0);
+    // épique 1 passive, légendaire 2
+    const r = R.rng(4);
+    assert.strictEqual(F.makeWeapon("a", "arc", 0, 3, [], r).passives.length, 1);
+    assert.strictEqual(F.makeWeapon("b", "arc", 0, 4, [], r).passives.length, 2);
+    assert.strictEqual(F.makeWeapon("c", "arc", 0, 1, ["griffe"], r).quality, 2, "un composant rare : au moins Rare");
+    // drops: a guardian always gives 2 components; maps give more
+    let normal = 0, map = 0;
+    for (let i = 0; i < 300; i++) {
+      normal += Object.values(LOOT.fightDrops([{}, {}, {}], 0, 5, r).comps).reduce((a, b) => a + b, 0);
+      map += Object.values(LOOT.fightDrops([{}, {}, {}], 0, 5, r, { map: { tier: 5, loot: 60 } }).comps).reduce((a, b) => a + b, 0);
+    }
+    assert.ok(map > normal * 1.5, `cartes ${map} > donjon ${normal}`);
+    assert.strictEqual(Object.values(LOOT.fightDrops([{ boss: true }], 0, 10, r).comps).reduce((a, b) => a + b, 0), 2);
+    // the chest: many orbs, a better Secret chance with difficulty
+    assert.ok(LOOT.chest(10, 100, 0, r).orbs > LOOT.chest(1, 0, 0, r).orbs);
+    assert.ok(LOOT.chest(10, 100, 0, r).secretPct > LOOT.chest(1, 0, 0, r).secretPct);
+    // old weapons get the classic model, old épique ones a passive
+    const old = { id: "o", type: "bow", tier: 1, quality: 3, plus: 0 };
+    F.normalize(old, r);
+    assert.ok(old.base === "arc" && old.passives.length === 1);
   });
 
   await test("offline progress is capped at 12 h", async () => {
@@ -298,8 +340,9 @@ const unit = (cls, lvl, extra) => R.makeUnit(Object.assign({ id: cls + lvl, name
     assert.strictEqual(GM.ACTIONS.craft(s, { type: "sword", tier: 0 }, t0), undefined);
     assert.ok(GM.ACTIONS.craft(s, { type: "sword", tier: 0 }, t0), "forge occupée");
     SV.advance(s, t0 + 25000);
-    assert.strictEqual(s.weapons.length, 1);
-    assert.ok(GM.ACTIONS.equip(s, { unitId: s.chars[0].id, weaponId: s.weapons[0].id }), "un mage ne prend pas d'épée");
+    const forged = s.weapons.filter((w) => w.base === "epee"); // (the dungeon may also drop a weapon meanwhile)
+    assert.strictEqual(forged.length, 1);
+    assert.ok(GM.ACTIONS.equip(s, { unitId: s.chars[0].id, weaponId: forged[0].id }), "un mage ne prend pas d'épée");
   });
 
   await test("level 20 -> promotion into one of the 2 advanced classes", async () => {
@@ -351,7 +394,7 @@ const unit = (cls, lvl, extra) => R.makeUnit(Object.assign({ id: cls + lvl, name
     const w = SV.dropUnique(s, OUT, 100, "test");
     assert.ok(w && w.unique && w.uname, "une arme unique tombe");
     const legend = R.weaponStats({ type: w.type, tier: R.TIERS.length - 1, quality: R.QUALITIES.length - 1, plus: 0 }, w.type);
-    assert.ok(R.weaponStats(w, w.type).might > legend.might, "plus forte qu'une Cristal légendaire");
+    assert.ok(R.weaponStats(w, w.type).might > legend.might, "plus forte qu'une Cristal mythique");
     // the same unique never drops twice
     for (let i = 0; i < 30; i++) SV.dropUnique(s, OUT, 100, "test");
     const ids = s.weapons.map((x) => x.unique);

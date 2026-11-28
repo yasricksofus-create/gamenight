@@ -426,12 +426,12 @@ function clean(cls, taken) {
 }
 const NUM = ["dmg", "heal", "hp", "hit", "crit", "mine", "gold", "pierce", "leech", "thorns", "armor", "dodge", "execute", "regen", "chain"];
 const FLAG = ["multi", "smite", "alwaysHit", "noCrit"];
-function bonus(taken) {
+// extra: more effects in the same format (the passives of the weapon, lib/forge.js)
+function bonus(taken, extra) {
   const b = { stats: {}, element: null, conv: null };
   NUM.forEach((k) => { b[k] = 0; });
   const elw = {};
-  (taken || []).forEach((id) => {
-    const n = byId[id];
+  (taken || []).map((id) => byId[id]).concat((extra || []).map((fx) => ({ fx, kind: "extra" }))).forEach((n) => {
     if (!n) return;
     const fx = n.fx;
     Object.entries(fx.stats || {}).forEach(([k, v]) => { b.stats[k] = (b.stats[k] || 0) + v; });
@@ -445,8 +445,8 @@ function bonus(taken) {
   Object.entries(elw).forEach(([el, w]) => { if (w >= best) { best = w; b.element = el; } });
   return b;
 }
-function apply(stats, taken) {
-  const b = bonus(taken);
+function apply(stats, taken, extra) {
+  const b = bonus(taken, extra);
   const out = Object.assign({}, stats);
   Object.entries(b.stats).forEach(([k, v]) => { out[k] = Math.max(0, (out[k] || 0) + v); });
   if (b.hp) out.hp = Math.max(1, Math.round(out.hp * (1 + b.hp / 100)));

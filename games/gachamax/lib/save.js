@@ -8,6 +8,7 @@ const EVENTS = require("../data/events");
 const UNIQUES = require("../data/uniques");
 const TREE = require("./tree");
 const DG = require("./dungeon");
+const FORGE = require("./forge");
 const uniqueById = (id) => UNIQUES.find((u) => u.id === id) || null;
 // A unique weapon keeps a copy of its name and bonus (refreshed from data/uniques.js on load).
 function stampUnique(w, def) { w.uname = def.name; w.ubonus = def.bonus || {}; w.utext = def.text || ""; return w; }
@@ -17,7 +18,7 @@ function dropUnique(s, now, pct, why) {
   const missing = UNIQUES.filter((u) => !s.weapons.some((w) => w.unique === u.id));
   if (!missing.length) return null;
   const def = missing[Math.floor(Math.random() * missing.length)];
-  const w = stampUnique({ id: uid(s, "w"), type: def.type, tier: R.TIERS.length - 1, quality: R.QUALITIES.length - 1, plus: 0, unique: def.id }, def);
+  const w = stampUnique({ id: uid(s, "w"), type: def.type, tier: R.TIERS.length - 1, quality: R.QUALITIES.findIndex((q) => q.id === "legendaire"), plus: 0, unique: def.id }, def);
   s.weapons.push(w);
   addLog(s, `ARME UNIQUE ! ${def.name} (${why}) : ${def.text}`, now);
   return w;
@@ -56,7 +57,7 @@ function emptySave(now) {
     v: SAVE_VERSION, seed: (Math.random() * 4294967296) >>> 0, t: now, createdAt: now, uidSeq: 0,
     gold: 50, orbs: 10, mats: { cuivre: 0, fer: 0, argent: 0, mithril: 0, cristal: 0 },
     chars: [], gacha: [], fragments: {}, pity: 0,
-    team: [], weapons: [], forge: { job: null },
+    team: [], weapons: [], comps: {}, forge: { job: null },
     dungeon: { floor: 1, kills: 0, best: 0, farming: false, blocked: null, recheck: true, retreats: 0, hp: {}, enc: null, ult: 0, farmSecs: 0 },
     maps: { active: null, done: 0, best: 0 },
     mine: { depth: 1, pick: 1, carts: 1, slots: 0, miners: [], secretClock: 0 },
@@ -73,6 +74,9 @@ function normalize(s, now) {
   for (const k of Object.keys(e)) if (s[k] === undefined || s[k] === null) s[k] = e[k];
   for (const k of ["mats", "dungeon", "mine", "daily", "stats", "tap", "forge", "maps"]) s[k] = Object.assign({}, e[k], s[k]);
   if (s.dungeon.enc && !(s.dungeon.enc.setup && Array.isArray(s.dungeon.enc.events))) s.dungeon.enc = null;
+  // loot: components (data/forge.js) and forged weapons with a model and passives (lib/forge.js)
+  if (!s.comps || typeof s.comps !== "object") s.comps = {};
+  { const { r, done } = rngOf(s); s.weapons.forEach((w) => FORGE.normalize(w, r)); done(); }
   delete s.dungeon.thp; delete s.dungeon.mhp;
   // unique weapons: name and bonus follow data/uniques.js
   s.weapons.forEach((w) => { if (w.unique) { const def = uniqueById(w.unique); if (def) stampUnique(w, def); } });
@@ -98,16 +102,23 @@ function addLog(s, text, now) { s.log.unshift({ at: now, text }); if (s.log.leng
 
 // ---------- every unit the player owns, in "unit source" form ----------
 function weaponOf(s, id) { return id ? s.weapons.find((w) => w.id === id) || null : null; }
+// stats = base + awakening tree + weapon passives; the weapon also gives a skill and maybe an element
+function withGear(s, baseStats, tree, cls, weaponId) {
+  const w = weaponOf(s, weaponId);
+  const t = TREE.apply(baseStats, tree, FORGE.passiveFx(w));
+  if (w && w.el && !t.perks.element) t.perks.element = w.el; // the tree's style wins over the weapon's
+  return { w, stats: t.stats, perks: t.perks, weaponSkill: FORGE.skillOf(w, R.classInfo(cls).weapon) };
+}
 function unitSources(s) {
   const out = [];
-  s.chars.forEach((c) => { const t = TREE.apply(c.stats, c.tree); out.push({ id: c.id, name: c.name, cls: c.cls, stats: t.stats, perks: t.perks, tree: c.tree || [], level: c.level,
-    kind: "created", weapon: weaponOf(s, c.weaponId), weaponId: c.weaponId, art: c.art || null }); });
-  s.gacha.forEach((g) => {
-    const e = rosterById(g.rosterId);
+  s.chars.forEach((c) => { const g = withGear(s, c.stats, c.tree, c.cls, c.weaponId); out.push({ id: c.id, name: c.name, cls: c.cls, stats: g.stats, perks: g.perks, tree: c.tree || [], level: c.level,
+    kind: "created", weapon: g.w, weaponId: c.weaponId, weaponSkill: g.weaponSkill, art: c.art || null }); });
+  s.gacha.forEach((ga) => {
+    const e = rosterById(ga.rosterId);
     if (!e) return;
-    const t = TREE.apply(R.gachaStats(e, g.awaken, g.level || 1), g.tree);
-    out.push({ id: g.id, name: e.name, cls: e.cls, stats: t.stats, perks: t.perks, tree: g.tree || [], level: g.level || 1,
-      kind: "gacha", rarity: e.rarity, awaken: g.awaken, rosterId: e.id, weapon: weaponOf(s, g.weaponId), weaponId: g.weaponId, art: e.art || null });
+    const g = withGear(s, R.gachaStats(e, ga.awaken, ga.level || 1), ga.tree, e.cls, ga.weaponId);
+    out.push({ id: ga.id, name: e.name, cls: e.cls, stats: g.stats, perks: g.perks, tree: ga.tree || [], level: ga.level || 1,
+      kind: "gacha", rarity: e.rarity, awaken: ga.awaken, rosterId: e.id, weapon: g.w, weaponId: ga.weaponId, weaponSkill: g.weaponSkill, art: e.art || null });
   });
   return out;
 }
@@ -139,7 +150,7 @@ function bumpDaily(s, id, n, now) {
 
 // ---------- dungeon: real battles, one encounter after the other (lib/dungeon.js) ----------
 const H = { teamUnits: (s) => teamUnits(s), addLog: (...a) => addLog(...a), bumpDaily: (...a) => bumpDaily(...a),
-  secretRoll: (...a) => secretRoll(...a), dropUnique: (...a) => dropUnique(...a), rosterById: (id) => rosterById(id), rngOf: (s) => rngOf(s) };
+  secretRoll: (...a) => secretRoll(...a), dropUnique: (...a) => dropUnique(...a), rosterById: (id) => rosterById(id), rngOf: (s) => rngOf(s), uid: (s, p) => uid(s, p) };
 function fight(s, secs, now, gains) { DG.fight(s, secs, now, gains, H); }
 
 // ---------- the whole world moves forward to `now` ----------
@@ -152,10 +163,12 @@ function advance(s, now) {
   // forge
   if (s.forge.job && now >= s.forge.job.endsAt) {
     const j = s.forge.job;
-    const w = { id: uid(s, "w"), type: j.type, tier: j.tier, quality: j.quality, plus: 0 };
+    // the weapon was decided when the job started (model, components, passives: lib/forge.js)
+    const w = j.weapon ? Object.assign({}, j.weapon, { id: uid(s, "w") }) : { id: uid(s, "w"), type: j.type, tier: j.tier, quality: j.quality, plus: 0 };
+    if (!j.weapon) { const { r, done } = rngOf(s); FORGE.normalize(w, r); done(); }
     s.weapons.push(w); s.forge.job = null; s.stats.forged++;
     gains.forged = w;
-    addLog(s, `Forge : ${R.weaponStats(w, j.type).name} (${R.QUALITIES[w.quality].name}) terminée !`, now);
+    addLog(s, `Forge : ${FORGE.name(w)} (${R.QUALITIES[w.quality].name}) terminée !`, now);
     bumpDaily(s, "forge", 1, now);
     secretRoll(s, now, R.GACHA.secretOther, "forge");
   }
@@ -194,8 +207,8 @@ function view(s, now) {
     const ch = u.kind === "created" ? s.chars.find((c) => c.id === u.id) : null;
     const g = u.kind === "gacha" ? s.gacha.find((x) => x.id === u.id) : null;
     return Object.assign({}, u, {
-      className: unit.className, weaponType: unit.weaponType, weaponName: unit.weapon.name, might: unit.weapon.might,
-      weaponIcon: u.weapon ? (u.weapon.unique ? "weapon-" + u.weapon.unique + ".png" : "weapon-" + u.weapon.type + "-" + R.TIERS[u.weapon.tier].id + ".png") : null,
+      className: unit.className, weaponType: unit.weaponType, weaponName: u.weapon ? FORGE.name(u.weapon) : unit.weapon.name, might: unit.weapon.might,
+      weaponIcon: u.weapon ? FORGE.look(u.weapon).icon : null, weaponTint: u.weapon ? FORGE.look(u.weapon).tint : "",
       xp: ch ? ch.xp : g ? g.xp : null, xpNext: ch || g ? R.xpToNext(u.level) : null,
       maxLevel: ch ? R.MAX_LEVEL : g ? R.gachaMaxLevel(g.awaken) : null,
       canPromote: ch ? R.canPromote(ch) : false, promos: ch && R.canPromote(ch) ? R.CLASSES[ch.cls].promo : [],
@@ -203,13 +216,15 @@ function view(s, now) {
       fragments: u.rosterId ? (s.fragments[u.rosterId] || 0) : 0,
       treePoints: TREE.points(u), treeFree: TREE.points(u) - u.tree.length, treeSector: TREE.sectorOf(u.cls), treeReset: TREE.resetCost(u.tree.length),
       treeSum: TREE.summary(u.tree),
+      wskill: u.weaponSkill ? { name: u.weaponSkill.name, text: R.skillText(u.weaponSkill, u.stats, R.weaponStats(u.weapon || null, R.classInfo(u.cls).weapon).might) } : null,
     });
   });
   return {
     gold: Math.floor(s.gold), orbs: s.orbs, mats: Object.fromEntries(Object.entries(s.mats).map(([k, v]) => [k, Math.floor(v)])),
-    units, team: s.team, weapons: s.weapons.map((w) => Object.assign({}, w, { name: R.weaponStats(w, w.type).name,
-      icon: w.unique ? "weapon-" + w.unique + ".png" : "weapon-" + w.type + "-" + R.TIERS[w.tier].id + ".png",
-      stats: R.weaponStats(w, w.type), quality: w.quality, owner: (src.find((u) => u.weaponId === w.id) || {}).id || null })),
+    units, team: s.team, comps: s.comps, weapons: s.weapons.map((w) => { const lk = FORGE.look(w), sk = FORGE.skillOf(w, w.type); return Object.assign({}, w, { name: FORGE.name(w),
+      icon: lk.icon, tint: lk.tint, stats: R.weaponStats(w, w.type), quality: w.quality, owner: (src.find((u) => u.weaponId === w.id) || {}).id || null,
+      skill: sk ? { name: sk.name, text: R.skillText(sk, {}, 0).replace(/ \(\+0\)/g, "") } : null,
+      ptext: FORGE.passiveFx(w).map((fx) => TREE.fxText(fx)), eltext: w.el ? R.ELEMENT_NAMES[w.el] : null }); }),
     forge: s.forge.job ? Object.assign({}, s.forge.job, { left: Math.max(0, s.forge.job.endsAt - now) }) : null,
     dungeon: { floor: D.floor, fighting: floor, kills: D.kills, perFloor: floor % 10 === 0 && !D.farming ? 1 : DG.PER_FLOOR,
       best: D.best, farming: D.farming, blocked: D.blocked, zone: DG.zoneOf(floor).name, ult: Math.floor(D.ult || 0), ultMax: DG.ULT_MAX,
@@ -227,4 +242,4 @@ function view(s, now) {
   };
 }
 
-module.exports = { TREE, UNIQUES, dropUnique, activeEvents, grantUnit, secretRoll, emptySave, normalize, advance, fight, view, unitSources, teamUnits, rosterById, ROSTER, uid, rngOf, addLog, bumpDaily, refreshDaily, weaponOf, SAVE_VERSION };
+module.exports = { FORGE, TREE, UNIQUES, dropUnique, activeEvents, grantUnit, secretRoll, emptySave, normalize, advance, fight, view, unitSources, teamUnits, rosterById, ROSTER, uid, rngOf, addLog, bumpDaily, refreshDaily, weaponOf, SAVE_VERSION };

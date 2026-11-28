@@ -9,7 +9,7 @@
 // can play together. Same rule as the engine: nothing plays before the first tap
 // (browsers block sound until then).
 //
-//   GMSfx.play("hit-sword", { vol: 0.8, rate: 1 })   a short effect
+//   GMSfx.play("hit-sword", { vol: 0.8, rate: 1, fallback: "skill" })   a short effect (fallback: played if the file is missing)
 //   GMSfx.ambience("amb-donjon")  /  GMSfx.ambience(null)   looping background noise
 //   GMSfx.music("music-donjon")  /  GMSfx.music(null)   looping music (Stable Audio), cross-faded
 //   GMSfx.setMusicOn(bool), GMSfx.musicOn()   music can be switched off alone
@@ -68,7 +68,7 @@
     if (now - (lastAt[name] || 0) < (o.gap || 70) || playing >= 8) return;
     lastAt[name] = now;
     load(name).then((buf) => {
-      if (!buf) return;
+      if (!buf) { if (o.fallback) play(o.fallback, Object.assign({}, o, { fallback: null })); return; } // e.g. a skill without its own sound yet
       const src = c.createBufferSource();
       src.buffer = buf;
       // a small random pitch so repeated hits do not sound copied

@@ -25,7 +25,9 @@
     }
     if (e.t === "heal" && !e.leech) return p("heal", { vol: 0.7 });
     if (e.t === "ko") return p(u(e.u).side === 0 ? "ko-hero" : "ko-monster");
-    if (e.t === "skill") return p("skill", { vol: 0.8 });
+    if (e.t === "skill") return p(e.sid ? "sk-" + e.sid : "skill", { vol: 0.85, fallback: "skill" });
+    // the start of a PvP fight (no boss): gong and crowd
+    if (e.t === "round" && e.n === 1 && !Object.values(units).some((x) => x.boss)) return p("pvp-start", { exact: true });
     if (e.t === "combo") return p("combo");
     if (e.t === "phase") return p("boss-phase", { exact: true });
     if (e.t === "shield") return p(e.up ? "shield" : e.hp <= 0 ? "shield-break" : null);
@@ -45,7 +47,7 @@
   function tvMusic() {
     if (!window.GMSfx) return setTimeout(tvMusic, 500);
     const b = S && S.battle;
-    GMSfx.music(b && !b.over ? (b.units.some((u) => u.boss) ? "music-boss" : "music-donjon") : "music-menu");
+    GMSfx.music(b && !b.over ? (b.units.some((u) => u.boss) ? "music-boss" : "music-pvp") : "music-menu"); // PvP: its own theme
   }
   socket.on("arene:events", ({ events, battle }) => {
     lastBattle = battle;

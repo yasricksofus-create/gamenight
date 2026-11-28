@@ -117,16 +117,23 @@ const ACTIONS = {
     SV.addLog(s, `Mine : ${names[what]} niveau ${s.mine[what]}`, now);
   },
   // ----- forge -----
+  // forge: a weapon MODEL (data/forge.js) + a metal + up to 3 components (loot)
   craft(s, p, now) {
     if (s.forge.job) return "La forge est occupée.";
-    if (!R.FORGE_TYPES.includes(p.type)) return "Type d'arme inconnu.";
+    const m = SV.FORGE.modelById[p.base] || (R.FORGE_TYPES.includes(p.type) ? SV.FORGE.classicOf(p.type) : null);
+    if (!m) return "Modèle d'arme inconnu.";
     const tier = Math.floor(Number(p.tier));
     if (!(tier >= 0 && tier < R.TIERS.length)) return "Métal inconnu.";
-    const cost = R.craftCost(tier);
+    const comps = (Array.isArray(p.comps) ? p.comps : []).filter((id) => SV.FORGE.compById[id]).slice(0, 3);
+    const need = {}; comps.forEach((id) => { need[id] = (need[id] || 0) + 1; });
+    if (Object.entries(need).some(([id, n]) => (s.comps[id] || 0) < n)) return "Il te manque des composants.";
+    const cost = SV.FORGE.cost(tier, comps);
     if (!pay(s, cost)) return "Pas assez de ressources.";
+    Object.entries(need).forEach(([id, n]) => { s.comps[id] -= n; if (s.comps[id] <= 0) delete s.comps[id]; });
     const { r, done } = SV.rngOf(s);
     const skill = Math.max(0, ...SV.unitSources(s).map((u) => u.stats.skl || 0)); // the best smith's Technique
-    s.forge.job = { type: p.type, tier, quality: R.rollQuality(r, skill), endsAt: now + cost.seconds * 1000, total: cost.seconds * 1000 };
+    const weapon = SV.FORGE.makeWeapon(null, m.id, tier, R.rollQuality(r, skill), comps, r);
+    s.forge.job = { type: m.type, tier, quality: weapon.quality, weapon, endsAt: now + cost.seconds * 1000, total: cost.seconds * 1000 };
     done();
   },
   upgrade(s, p, now) {
@@ -161,6 +168,9 @@ const ACTIONS = {
     s.weapons = s.weapons.filter((x) => x !== w);
     const mat = R.TIERS[w.tier].mat;
     s.mats[mat] = (s.mats[mat] || 0) + 5 + w.plus * 2; // recycled metal
+    // and scrap: Ferraille, + a Rare component from a Rare weapon and better
+    s.comps.ferraille = (s.comps.ferraille || 0) + 2 + w.tier;
+    if (w.quality >= 2) { const { r, done } = SV.rngOf(s); const id = require("./lib/loot").pickComponent(w.quality >= 4 ? "epique" : "rare", 2, r, {}); done(); s.comps[id] = (s.comps[id] || 0) + 1; }
   },
   // ----- gacha -----
   pull(s, p, now, out) {
@@ -238,7 +248,7 @@ module.exports = {
       const { s, now, gains } = await loadState(api);
       // "Pendant ton absence…" summary if the phone was away more than 2 minutes
       send(api, s, now, { offline: gains.secs > 120 ? gains : null, info: {
-        classes: Object.keys(R.CLASSES), tree: SV.TREE.data(), roster: SV.ROSTER.map((e) => ({ id: e.id, name: e.name, cls: e.cls, rarity: e.rarity, art: e.art || null })) } });
+        classes: Object.keys(R.CLASSES), tree: SV.TREE.data(), forge: SV.FORGE.info(), roster: SV.ROSTER.map((e) => ({ id: e.id, name: e.name, cls: e.cls, rarity: e.rarity, art: e.art || null })) } });
     },
     async handle(api, type, payload) {
       const { s, now } = await loadState(api);
