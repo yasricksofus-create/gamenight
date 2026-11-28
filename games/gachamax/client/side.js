@@ -65,6 +65,18 @@
 .gm-stars{color:#ffd54a;letter-spacing:1px}
 .gm-sel{font:inherit;font-size:.85rem;padding:6px;border-radius:8px;background:#0f0d1e;color:var(--fg);border:1px solid var(--line);max-width:100%}
 .gm-log{font-size:.82rem;color:var(--mut);margin:0;padding-left:16px}
+.gm-seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.gm-seg button{font:inherit;font-size:.75rem;padding:4px 8px;border:0;background:var(--panel);color:var(--mut);cursor:pointer}
+.gm-seg button.on{background:var(--acc);color:#fff}
+.gm-guard{display:flex;gap:8px;align-items:center;margin:6px 0;padding:6px 8px;border:1px dashed var(--line);border-radius:10px;font-size:.85rem}
+.gm-gimg{width:40px;height:40px;object-fit:contain;image-rendering:pixelated}
+.gm-elico{width:16px;height:16px;vertical-align:-3px;image-rendering:pixelated}
+.gm-dot{color:var(--gold);font-weight:800}
+.gm-warn{color:var(--gold);font-weight:700;margin:4px 0}
+.gm-wfilt{flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.gm-wfilt .gm-sel{flex:1;min-width:120px}
+.gm-guide div{margin:3px 0}
+.gm-rv-skip{position:absolute;top:12px;right:12px;z-index:3}
 .gm-toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#2a1030;border:1px solid var(--bad);color:#fff;padding:10px 14px;border-radius:10px;z-index:50;max-width:90vw;font-weight:600}
 .gm-pulls{display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:6px}
 .gm-pull{border-radius:10px;padding:6px;text-align:center;font-size:.75rem;background:var(--panel2);border:2px solid var(--line);animation:gmIn .35s ease both}
@@ -264,7 +276,7 @@
     const ov = document.createElement("div");
     ov.className = "gm-ov";
     ov.innerHTML = `<div class="gm-card"><h3>Pendant ton absence (${h ? h + " h " : ""}${m} min)</h3>
-      <p>${ic("donjon")} ${fmt(g.kills)} monstres battus · ${g.floors} étage(s)<br>${ic("or")} +${fmt(g.gold)} or · ${ic("mine")} +${fmt(g.ore)} minerais${g.levels ? "<br>" + ic("trophee") + " " + g.levels + " niveau(x) gagné(s)" : ""}${g.retreats ? "<br>" + ic("pv") + " ton équipe a dû reculer " + g.retreats + " fois pour se soigner" : ""}</p>
+      <p>${ic("donjon")} ${fmt(g.kills)} monstres battus · ${g.floors} étage(s)<br>${ic("or")} +${fmt(g.gold)} or · ${ic("mine")} +${fmt(g.ore)} minerais${g.levels ? "<br>" + ic("trophee") + " " + g.levels + " niveau(x) gagné(s)" : ""}${g.retreats ? "<br>" + ic("pv") + " ton équipe a dû reculer " + g.retreats + " fois pour se soigner" : ""}${g.orbs > 0 ? "<br>" + ic("orbe") + " +" + g.orbs + " Orbes" : ""}${g.maps > 0 ? " · " + g.maps + " carte(s) finie(s)" : ""}${g.comps ? "<br>" + ic("forge") + " " + fmt(g.comps) + " composant(s)" : ""}${g.weapons ? " · " + g.weapons + " arme(s) trouvée(s)" : ""}${g.forged ? "<br>" + ic("forge") + " Forge terminée : " + esc(g.forged.bname || "arme") : ""}${g.scrapped ? "<br><span class='gm-mut'>Inventaire plein : " + g.scrapped + " arme(s) commune(s) recyclée(s).</span>" : ""}</p>
       <p class="gm-mut">Les gains continuent 12 h maximum quand le jeu est fermé.</p>
       <button class="gm-btn">Super !</button></div>`;
     ov.querySelector("button").onclick = () => ov.remove();
@@ -283,6 +295,13 @@
     draw();
     Object.keys(typed).forEach((id) => { const i = root.querySelector("#" + id); if (i && !i.value) i.value = typed[id]; });
   }
+  // a small dot on a tab with something to do
+  function badge(id) {
+    const free = V.units.some((u) => u.treeFree > 0 && (u.inTeam || u.kind === "created"));
+    if (id === "equipe" && free) return ' <span class="gm-dot">★</span>';
+    if (id === "gacha" && V.orbs >= R.GACHA.cost * 10) return ' <span class="gm-dot">!</span>';
+    return "";
+  }
   function draw() {
     const snd = window.GMSfx ? `<span class="gm-snd"><button class="gm-sndbtn" id="gm-snd" title="${GMSfx.muted() ? "Remettre le son" : "Couper le son"}">${GMSfx.muted() ? "🔇" : "🔊"}</button><button class="gm-sndbtn ${GMSfx.musicOn() ? "" : "off"}" id="gm-mus" title="${GMSfx.musicOn() ? "Couper la musique" : "Remettre la musique"}">♪</button><input type="range" id="gm-vol" min="0" max="100" value="${Math.round(GMSfx.volume() * 100)}" aria-label="Volume"></span>` : "";
     const top = `<div class="gm-res"><span>${ic("or")} ${fmt(V.gold)}</span><span style="color:var(--orb)">${ic("orbe")} ${V.orbs} Orbes</span><span>${ic("etage")} Étage ${V.dungeon.floor}</span>${snd}</div>`;
@@ -295,7 +314,7 @@
       bind();
       return;
     }
-    const tabs = `<div class="gm-tabs">${TABS.map(([id, label]) => `<button data-tab="${id}" class="${tab === id ? "on" : ""}">${ic(id)}${label}</button>`).join("")}</div>`;
+    const tabs = `<div class="gm-tabs">${TABS.map(([id, label]) => `<button data-tab="${id}" class="${tab === id ? "on" : ""}">${ic(id)}${label}${badge(id)}</button>`).join("")}</div>`;
     const body = { donjon: donjonView, equipe: equipeView, mine: mineView, forge: forgeView, gacha: gachaView, defis: defisView }[tab]();
     root.innerHTML = `<div class="gm">${top}${tabs}<div class="gm-body t-${tab}">${body}</div></div>`;
     const slot = root.querySelector("#gm-stage-slot");
@@ -671,14 +690,36 @@ body.mini .gm-snd input{display:none}
       <h3>${title}</h3><p class="gm-mut" style="margin:0 0 4px">${sub}</p>
       <div id="gm-stage-slot"></div>
       <div id="gm-encinfo" class="gm-encinfo"></div>
-      ${d.blocked && !map ? blockedHtml(d) : ""}
+      ${d.blocked && !map ? blockedHtml(d) : guardianHtml(d)}
       ${team.length ? ultButton(d) : '<p style="color:var(--bad)">Ajoute des personnages à ton équipe (onglet Équipe).</p>'}
       <p class="gm-mut">Les taps et les victoires remplissent la jauge. Ultime : chaque perso lance sa compétence (x1,5) tout de suite.</p>
     </div>
     ${mapsHtml(d)}
-    <div class="gm-card"><h3>Équipe (${team.length}/${R.TEAM_MAX})</h3><div class="gm-units">${team.map(unitMini).join("")}</div></div>
-    <div class="gm-card"><h3>Journal</h3><ul class="gm-log">${V.log.map((l) => `<li>${esc(l.text)}</li>`).join("") || "<li>Rien pour l'instant.</li>"}</ul></div>`;
+    <div class="gm-card"><h3>Équipe (${team.length}/${R.TEAM_MAX})</h3>${d.treeFree > 0 ? `<p class="gm-warn">★ ${d.treeFree} point(s) d'arbre d'éveil à dépenser (onglet Équipe) !</p>` : ""}<div class="gm-units">${team.map(unitMini).join("")}</div>${guideHtml()}</div>
+    <div class="gm-card"><div class="gm-row" style="justify-content:space-between"><h3 style="margin:0">Journal</h3><span class="gm-seg"><button class="${logTab === "main" ? "on" : ""}" data-logtab="main">Important</button><button class="${logTab === "loot" ? "on" : ""}" data-logtab="loot">Butin</button></span></div>
+      <ul class="gm-log">${(logTab === "loot" ? V.lootLog || [] : V.log).map((l) => `<li><span class="gm-mut">${ago(l.at)}</span> ${esc(l.text)}</li>`).join("") || "<li>Rien pour l'instant.</li>"}</ul></div>`;
   }
+  let logTab = "main";
+  const ago = (t) => { const m = Math.floor((Date.now() - (t || Date.now())) / 60000); return m < 1 ? "à l'instant" : m < 60 ? m + " min" : Math.floor(m / 60) + " h"; };
+  // the next guardian: its picture and weak points, so the team can be prepared
+  function guardianHtml(d) {
+    const g = d.guardian;
+    if (!g || (d.maps && d.maps.active)) return "";
+    const left = g.floor - d.floor;
+    return `<div class="gm-guard"><img class="gm-gimg" src="${ui(g.img)}" alt="" onerror="this.remove()"><div><b>${left > 0 ? "Prochain gardien (étage " + g.floor + ")" : "Gardien de cet étage"}</b> : ${esc(g.name)}<br>
+      <span class="gm-mut">Faible : ${elList(g.weakEl) || "rien"}${g.resistEl.length ? " · résiste : " + elList(g.resistEl) : ""}</span></div></div>`;
+  }
+  // element guide and combos (lib/rules.js ELEMENT_GUIDE, COMBOS)
+  function guideHtml() {
+    if (!R.ELEMENT_GUIDE) return "";
+    return `<details class="gm-help gm-guide"><summary>Guide des éléments et des combos</summary>
+      ${R.ELEMENT_GUIDE.map(([el, t]) => `<div>${elIco(el)} <b style="color:${EL_COLOR[el]}">${EL_NAME[el]}</b> : ${esc(t)}</div>`).join("")}
+      <div style="margin-top:6px"><b>Combos</b> (2 persos d'éléments différents) :</div>
+      ${R.COMBOS.map(([name, a, b, t]) => `<div>${elIco(a)}+${elIco(b)} <b>${esc(name)}</b> : ${esc(t)}</div>`).join("")}
+      <div class="gm-mut" style="margin-top:6px">Le style d'un perso vient de son arbre d'éveil (ou de l'élément de son arme). Faiblesse x1,5, résistance x0,5. Un bouclier de boss se brise vite avec son élément.</div></details>`;
+  }
+  const elIco = (el) => el ? `<img class="gm-elico" src="${ui("el-" + el + ".png")}" alt="${EL_NAME[el] || el}" title="${EL_NAME[el] || el}" onerror="this.remove()">` : "";
+  const unitEl = (u) => (u.perks && u.perks.element) || null;
   function ultButton(d) {
     const full = d.ult >= d.ultMax;
     return `<button class="gm-tap ${full ? "ult" : ""}" id="gm-tap">${full ? "★ ULTIME ! ★" : `${ic("donjon")} Charger <span class="gm-ultbar"><i style="width:${Math.round((d.ult / d.ultMax) * 100)}%"></i></span>`}</button>`;
@@ -699,7 +740,8 @@ body.mini .gm-snd input{display:none}
       <div class="gm-row"><select class="gm-sel" id="gm-maptier">${M.tiers.map((x) => `<option value="${x.tier}" ${x.tier === mapTier ? "selected" : ""}>Palier ${x.tier} (étage ${x.floor})</option>`).join("")}</select></div>
       <div class="gm-mods">${Object.entries(M.mods).map(([id, m]) => `<label><input type="checkbox" data-mapmod="${id}" ${mapMods.has(id) ? "checked" : ""}> ${esc(m.name)} <span class="gm-mut">+${m.loot} %</span></label>`).join("")}</div>
       <p>Butin +${loot} % · coût ${ic("or")} ${fmt(t.cost)}</p>
-      <button class="gm-btn gold" id="gm-mapgo" ${V.gold >= t.cost ? "" : "disabled"}>Lancer la carte</button></div>`;
+      <div class="gm-row"><button class="gm-btn gold" id="gm-mapgo" ${V.gold >= t.cost ? "" : "disabled"}>Lancer la carte</button>
+      ${M.last && M.tiers[M.last.tier - 1] ? `<button class="gm-btn" id="gm-mapagain" ${V.gold >= M.tiers[M.last.tier - 1].cost ? "" : "disabled"}>↻ Relancer (palier ${M.last.tier}${M.last.mods.length ? " + " + M.last.mods.length + " modif." : ""})</button>` : ""}</div></div>`;
   }
 
   // Mythique, Céleste and Secret get a full-screen reveal, one after the other (tap to go on).
@@ -722,13 +764,16 @@ body.mini .gm-snd input{display:none}
           ? `<div class="gm-rv-portrait"><img src="/games/gachamax/sprites/${encodeURIComponent(p.portrait)}" alt="" onerror="this.parentNode.remove()"></div>`
           : `<div class="gm-rv-art">${unitArt({ cls: p.cls, art: p.art, className: R.classInfo(p.cls).name }, 144)}</div>`}
         <div class="gm-rv-name">${esc(p.name)}</div><div class="gm-rv-cls">${esc(R.classInfo(p.cls).name)}${p.dup ? " · doublon : +" + p.frag + " fragments" : " · Nouveau !"}</div>
-        <div class="gm-rv-tap">Touche pour continuer</div></div>`;
+        <div class="gm-rv-tap">Touche pour continuer</div></div>${big.length ? `<button class="gm-btn alt gm-rv-skip">Passer (${big.length + 1})</button>` : ""}`;
       // combat sprite (big), not the small out-of-combat one
       ov.querySelectorAll("img[data-mini]").forEach((im) => im.removeAttribute("data-mini"));
       document.body.appendChild(ov);
       if (window.GMSprite) GMSprite.upgrade(ov);
       const opened = Date.now();
-      ov.onclick = () => { if (Date.now() - opened < 1500) return; ov.remove(); next(); };
+      ov.onclick = (e) => {
+        if (e.target.closest(".gm-rv-skip")) { ov.remove(); big.length = 0; return; } // skip all the reveals
+        if (Date.now() - opened < 1500) return; ov.remove(); next();
+      };
     };
     next();
   }
@@ -736,17 +781,19 @@ body.mini .gm-snd input{display:none}
     const promo = V.units.filter((u) => u.canPromote);
     const team = V.team.map((id) => V.units.find((u) => u.id === id)).filter(Boolean);
     const tips = [];
+    if (d.treeFree > 0) tips.push(`<b style="color:var(--gold)">${d.treeFree} point(s) d'arbre libres</b> : chaque point rend plus fort (onglet Équipe → Arbre d'éveil).`);
     if (promo.length) tips.push(`<b style="color:var(--gold)">Promotion disponible</b> pour ${promo.map((u) => esc(u.name)).join(", ")} (onglet Équipe).`);
     if (team.some((u) => u.level < (u.maxLevel || 20))) tips.push("Ton équipe s'entraîne à l'étage d'avant : le gardien est retenté dès un niveau gagné ou après 1 min 30.");
     if (!team.some((u) => R.isHealerClass(u.cls))) tips.push("Un soigneur garde l'équipe en vie.");
     const E = V.dungeon.enc, boss = E && E.foes.find((f) => f.boss);
+    if (boss && boss.weakEl.length && !team.some((u) => boss.weakEl.includes(unitEl(u)))) tips.push(`Aucun perso de ton équipe n'a son point faible : prends un style ${elList(boss.weakEl)} dans l'arbre, ou une arme de cet élément (composants Essence à la forge).`);
     if (boss && boss.weakEl.length) tips.push(`Son point faible : ${elList(boss.weakEl)} (styles de l'arbre d'éveil). Son bouclier se brise vite avec ${elList([boss.weakEl[0]])}.`);
     if (team.length < R.TEAM_MAX) tips.push(`Ton équipe n'a que ${team.length} membre(s) sur ${R.TEAM_MAX}.`);
     tips.push("Forge de meilleures armes (onglet Forge) et éveille tes persos du gacha.");
     return `<p style="color:var(--bad);font-weight:600;margin-bottom:0">${ic("ko")} Gardien de l'étage ${d.floor} : ${esc(d.blocked)}</p><ul class="gm-hint">${tips.map((t) => `<li>${t}</li>`).join("")}</ul>`;
   }
   function unitMini(u) {
-    return `<div class="gm-unit"><div class="gm-row">${unitArt(u, 48)}<div><b>${esc(u.name)}</b><br><span class="gm-mut">${esc(u.className)} · ${lvlText(u)}</span>${u.kind === "gacha" ? "<br>" + stars(u.rarity) : ""}</div></div>
+    return `<div class="gm-unit"><div class="gm-row">${unitArt(u, 48)}<div><b>${esc(u.name)}</b> ${elIco(unitEl(u))}${u.treeFree > 0 ? ' <span class="gm-dot" title="Points d\'arbre à dépenser">★</span>' : ""}<br><span class="gm-mut">${esc(u.className)} · ${lvlText(u)}</span>${u.kind === "gacha" ? "<br>" + stars(u.rarity) : ""}</div></div>
       ${xpBar(u)}</div>`;
   }
   const lvlText = (u) => "Niv. " + u.level + (u.maxLevel && u.level >= u.maxLevel ? " (max)" : "");
@@ -787,7 +834,7 @@ body.mini .gm-snd input{display:none}
     const s = u.stats;
     const statHtml = R.STATS.map((k) => `<span title="${esc(STAT_HELP[k])}">${R.STAT_NAMES[k].slice(0, 3)} <b>${s[k]}</b></span>`).join("");
     return `<div class="gm-unit ${u.inTeam ? "team" : ""}">
-      <div class="gm-row">${unitArt(u)}<div><b>${esc(u.name)}</b><br><span class="gm-mut">${esc(u.className)}</span><br>${lvlText(u)}${u.kind === "gacha" ? " · " + stars(u.rarity) + (u.awaken ? " · Éveil " + u.awaken : "") : ""}</div></div>
+      <div class="gm-row">${unitArt(u)}<div><b>${esc(u.name)}</b> ${elIco(unitEl(u))}<br><span class="gm-mut">${esc(u.className)}${unitEl(u) ? " · " + EL_NAME[unitEl(u)] : ""}</span><br>${lvlText(u)}${u.kind === "gacha" ? " · " + stars(u.rarity) + (u.awaken ? " · Éveil " + u.awaken : "") : ""}</div></div>
       ${xpBar(u)}
       <div class="gm-stats">${statHtml}</div>
       ${skillsHtml(u)}
@@ -1101,8 +1148,13 @@ body.mini .gm-snd input{display:none}
       <div class="gm-card"><h3>Butin (${loot.reduce((a, x) => a + x.n, 0)})</h3>
         <p class="gm-mut">Lâché par les monstres (rares et gardiens : mieux), les coffres des cartes, et le recyclage des armes.</p>
         <div class="gm-loot">${loot.map(({ c, n }) => `<span class="gm-lootit" title="${esc(c.name + " (" + FD.rarityNames[c.rarity] + ") : " + c.text)}">${compIcon(c, 30)}<b>${n}</b><span style="color:${FD.rarityColors[c.rarity]}">${esc(c.name)}</span></span>`).join("") || '<span class="gm-mut">Rien pour l\'instant.</span>'}</div></div>
-      <div class="gm-card"><h3>Tes armes (${V.weapons.length})</h3>
-      ${V.weapons.map((w) => {
+      <div class="gm-card"><h3>Tes armes (${V.weapons.length}/${V.weaponMax || 120})</h3>
+      <div class="gm-row gm-wfilt"><select class="gm-sel" id="gm-wsort">${[["q", "Qualité"], ["p", "Puissance"], ["n", "Récentes"]].map(([k, l]) => `<option value="${k}" ${wSort === k ? "selected" : ""}>Tri : ${l}</option>`).join("")}</select>
+        <select class="gm-sel" id="gm-wtype"><option value="">Tous les types</option>${R.FORGE_TYPES.map((t) => `<option value="${t}" ${wType === t ? "selected" : ""}>${({ sword: "Épées", lance: "Lances", axe: "Haches", bow: "Arcs", tome: "Grimoires", staff: "Bâtons" })[t] || t}</option>`).join("")}</select>
+        <label class="gm-mut"><input type="checkbox" id="gm-wfree" ${wFree ? "checked" : ""}> libres</label></div>
+      <div class="gm-row"><button class="gm-btn alt" id="gm-scrapall" data-q="1">Recycler toutes les Communes et Peu communes libres (${scrapCount(1)})</button></div>
+      <p class="gm-mut">🔒 = verrouillée : jamais recyclée. Au-delà de ${V.weaponMax || 120} armes, les plus vieilles communes libres sont recyclées toutes seules.</p>
+      ${sortedWeapons().map((w) => {
         const q = R.QUALITIES[w.quality] || R.QUALITIES[0];
         const uc = w.plus < R.MAX_PLUS ? R.upgradeCost(w) : null;
         const owner = w.owner ? V.units.find((u) => u.id === w.owner) : null;
@@ -1111,10 +1163,26 @@ body.mini .gm-snd input{display:none}
           ${w.skill ? `<br><span class="gm-mut">Compétence : <b>${esc(w.skill.name)}</b></span>` : ""}
           ${(w.ptext || []).length ? `<br><span style="color:${q.color}">Passifs : ${w.ptext.map(esc).join(" · ")}</span>` : ""}
           <div class="gm-row">${uc ? `<button class="gm-btn alt" data-upgrade="${w.id}" ${canPay(uc) ? "" : "disabled"}>+1 (${costText(uc)})</button>` : "<span class='gm-mut'>+10 max</span>"}
-          ${w.unique ? "" : `<button class="gm-btn alt" data-scrap="${w.id}">Recycler</button>`}</div></div>`;
+          ${w.unique ? "" : `<button class="gm-btn alt" data-lock="${w.id}" title="Verrouiller">${w.locked ? "🔒" : "🔓"}</button>`}
+          ${w.unique || w.locked ? "" : `<button class="gm-btn alt" data-scrap="${w.id}">Recycler</button>`}</div></div>`;
       }).join("") || '<span class="gm-mut">Aucune arme forgée. Tes héros utilisent une arme de base.</span>'}</div>`;
   }
 
+  // weapon list: sort / filter (kept in this browser)
+  let wSort = "q", wType = "", wFree = false;
+  try { const o = JSON.parse(localStorage.getItem("gm_wlist") || "{}"); wSort = o.s || "q"; wType = o.t || ""; wFree = !!o.f; } catch (e) {}
+  const saveWList = () => { try { localStorage.setItem("gm_wlist", JSON.stringify({ s: wSort, t: wType, f: wFree })); } catch (e) {} };
+  function sortedWeapons() {
+    let list = V.weapons.slice();
+    if (wType) list = list.filter((w) => w.type === wType);
+    if (wFree) list = list.filter((w) => !w.owner);
+    const age = (w) => V.weapons.indexOf(w);
+    if (wSort === "q") list.sort((a, b) => (b.unique ? 9 : b.quality) - (a.unique ? 9 : a.quality) || b.stats.might - a.stats.might);
+    else if (wSort === "p") list.sort((a, b) => b.stats.might - a.stats.might);
+    else list.sort((a, b) => age(b) - age(a));
+    return list;
+  }
+  const scrapCount = (q) => V.weapons.filter((w) => !w.unique && !w.locked && !w.owner && w.quality <= q).length;
   // weapon picture: ui/weapon-<type>-<metal>.png or ui/weapon-<unique id>.png (the hammer icon until it exists)
   const wIcon = (w, size) => `<img class="gm-wico" src="${ui(w.icon || "icon-forge.png")}" alt="" style="width:${size || 28}px;height:${size || 28}px${w.tint ? ";filter:" + w.tint : ""}" onerror="this.onerror=null;this.src='${ui("icon-forge.png")}'">`;
 
@@ -1127,7 +1195,9 @@ body.mini .gm-snd input{display:none}
       const glow = t.rank >= R.RARITY.epique.rank ? `;box-shadow:0 0 ${6 + t.rank * 3}px ${t.color}` : "";
       return `<div class="gm-pull" style="animation-delay:${i * 0.08}s;border-color:${t.color}${glow}">${unitArt({ cls: p.cls, art: p.art, className: R.classInfo(p.cls).name }, 48)}<br>${stars(p.rarity)}<br><b>${esc(p.name)}</b>${p.dup ? `<br><span class="gm-mut">doublon : +${p.frag} fragment(s)</span>` : "<br><span style='color:var(--ok)'>Nouveau !</span>"}</div>`;
     };
-    const res = pullResult ? `<div class="gm-card"><h3>Résultat</h3><div class="gm-pulls">${pullResult.map(pullBox).join("")}</div></div>` : "";
+    const sortedPull = pullResult ? pullResult.slice().sort((a, b) => tierOf(b.rarity).rank - tierOf(a.rarity).rank) : null;
+    const news = pullResult ? pullResult.filter((p) => !p.dup).length : 0;
+    const res = pullResult ? `<div class="gm-card"><h3>Résultat${pullResult.length > 1 ? ` · ${news} nouveau(x)` : ""}</h3><div class="gm-pulls">${sortedPull.map(pullBox).join("")}</div></div>` : "";
     const fmtDay = (d) => new Date(d + "T00:00:00Z").toLocaleDateString("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" });
     const events = (V.events || []).map((ev) => {
       const secret = ev.unit.rarity === "secret";
@@ -1214,6 +1284,13 @@ body.mini .gm-snd input{display:none}
     all("[data-cslot]", (sel) => { sel.onchange = () => { forgeComps[Number(sel.dataset.cslot)] = sel.value; render(); }; });
     const cr = $("#gm-craft"); if (cr) cr.onclick = () => { send("craft", { base: forgeModel, tier: forgeTier, comps: forgeComps.filter(Boolean) }); forgeComps = ["", "", ""]; };
     all("[data-upgrade]", (b) => { b.onclick = () => send("upgrade", { id: b.dataset.upgrade }); });
+    const ws = $("#gm-wsort"); if (ws) ws.onchange = () => { wSort = ws.value; saveWList(); render(); };
+    const wt = $("#gm-wtype"); if (wt) wt.onchange = () => { wType = wt.value; saveWList(); render(); };
+    const wf = $("#gm-wfree"); if (wf) wf.onchange = () => { wFree = wf.checked; saveWList(); render(); };
+    const sa = $("#gm-scrapall"); if (sa) sa.onclick = () => { if (!scrapCount(1)) return toast("Aucune arme à recycler."); if (sa.dataset.armed) send("scrapAll", { quality: 1 }); else { sa.dataset.armed = "1"; sa.textContent = `Sûr ? ${scrapCount(1)} arme(s) recyclée(s)`; } };
+    all("[data-lock]", (b) => { b.onclick = () => send("lock", { id: b.dataset.lock }); });
+    all("[data-logtab]", (b) => { b.onclick = () => { logTab = b.dataset.logtab; render(); }; });
+    const ma = $("#gm-mapagain"); if (ma) ma.onclick = () => { const L = V.dungeon.maps.last; mapTier = L.tier; mapMods.clear(); L.mods.forEach((m) => mapMods.add(m)); send("mapStart", { tier: L.tier, mods: L.mods }); };
     all("[data-scrap]", (b) => { b.onclick = () => { if (b.dataset.armed) send("scrap", { id: b.dataset.scrap }); else { b.dataset.armed = "1"; b.textContent = "Sûr ?"; } }; });
     all("[data-pull]", (b) => { b.onclick = () => { pullResult = null; send("pull", { count: Number(b.dataset.pull) }); }; });
   }
@@ -1222,7 +1299,9 @@ body.mini .gm-snd input{display:none}
   setInterval(() => {
     if (pendingTaps > 0) { const n = Math.min(10, pendingTaps); pendingTaps -= n; send("tap", { n }); }
   }, 400);
-  setInterval(() => { if (!document.hidden) send("sync"); }, 5000);
+  const unseen = () => document.hidden || !!(window.SIDE && window.SIDE.mode === "hidden");
+  setInterval(() => { if (!unseen()) send("sync"); }, 5000);
+  window.addEventListener("gn:side-mode", () => { if (!unseen()) send("sync"); });
   setInterval(() => { // the smith's hammer while a weapon is being made
     if (!V || tab !== "forge" || !V.forge || V.forge.left - (Date.now() - lastAt) <= 0 || document.hidden) return;
     if (!document.querySelector(".gm-scene:not(.idle)")) return;

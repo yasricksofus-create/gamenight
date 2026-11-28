@@ -332,6 +332,55 @@ const unit = (cls, lvl, extra) => R.makeUnit(Object.assign({ id: cls + lvl, name
     assert.ok(s.gold < 1000);
   });
 
+  await test("QOL and fixes: map needs a team, lock / scrapAll, weapon cap, loot journal, averaged loot, guardian hint", async () => {
+    const t0 = Date.parse("2027-03-01T00:00:00Z");
+    const s = SV.normalize(SV.emptySave(t0), t0);
+    SV.grantUnit(s, SV.rosterById("g457"), t0);
+    s.dungeon.best = 40; s.gold = 1e6; s.team = [];
+    assert.ok(/équipe/.test(GM.ACTIONS.mapStart(s, { tier: 1, mods: [] }, t0)), "a map without a team is refused");
+    s.team = [s.gacha[0].id];
+    assert.ok(!GM.ACTIONS.mapStart(s, { tier: 1, mods: [] }, t0));
+    assert.deepStrictEqual(s.maps.last, { tier: 1, mods: [] });
+    assert.ok(GM.ACTIONS.team(s, { ids: [] }, t0), "the team cannot be emptied during a map");
+    GM.ACTIONS.mapQuit(s, {}, t0);
+    // lock + scrapAll
+    const r = R.rng(3);
+    for (let i = 0; i < 6; i++) s.weapons.push(SV.FORGE.makeWeapon("wq" + i, "epee", 0, i < 4 ? 0 : 3, [], r));
+    GM.ACTIONS.lock(s, { id: "wq0" });
+    assert.ok(GM.ACTIONS.scrap(s, { id: "wq0" }), "a locked weapon is not recycled");
+    GM.ACTIONS.scrapAll(s, { quality: 1 });
+    assert.deepStrictEqual(s.weapons.map((w) => w.id).sort(), ["wq0", "wq4", "wq5"]);
+    // weapon cap: old free communes are recycled
+    for (let i = 0; i < SV.WEAPON_MAX + 10; i++) s.weapons.push(SV.FORGE.makeWeapon("wc" + i, "epee", 0, 0, [], r));
+    SV.capWeapons(s, t0, null);
+    assert.strictEqual(s.weapons.length, SV.WEAPON_MAX);
+    assert.ok(s.lootLog.some((l) => /Recyclage auto/.test(l.text)), "loot messages go to the loot journal");
+    assert.ok(!s.log.some((l) => /Recyclage auto/.test(l.text)));
+    // a long absence still brings components (the averaged part)
+    const s2 = SV.normalize(SV.emptySave(t0), t0);
+    SV.grantUnit(s2, SV.rosterById("g457"), t0); s2.team = [s2.gacha[0].id]; s2.dungeon.floor = 3; s2.dungeon.best = 3;
+    const g = SV.advance(s2, t0 + 12 * 3600e3);
+    assert.ok(g.comps > 0, "components during a long absence");
+    assert.ok("orbs" in g && "weapons" in g && "maps" in g, "the offline summary knows orbs, weapons, maps");
+    // guardian info for the phone
+    const v = SV.view(s2, t0 + 12 * 3600e3);
+    assert.ok(v.dungeon.guardian && v.dungeon.guardian.floor % 10 === 0 && Array.isArray(v.dungeon.guardian.weakEl));
+    assert.ok(R.ELEMENT_GUIDE.length === 8 && R.COMBOS.length === 5);
+  });
+
+  await test("Glace: each ice unit makes the enemies aim worse", async () => {
+    const hits = (ice) => {
+      let n = 0, tot = 0;
+      for (let seed = 1; seed <= 40; seed++) {
+        const team = [unit("armure", 20), unit("armure", 20)].map((u, i) => Object.assign(u, { uid: "h" + i, perks: Object.assign({}, u.perks, ice ? { element: "glace" } : {}) }));
+        const b = R.createBattle([team, [unit("archer", 20, { side: 1 })]], { seed, maxRounds: 10 });
+        R.runBattle(b).forEach((e) => { if (e.t === "attack" && e.a === b.units.find((u) => u.side === 1).uid && !e.chain && !e.combo) { tot++; if (e.hit) n++; } });
+      }
+      return n / Math.max(1, tot);
+    };
+    assert.ok(hits(true) < hits(false), "ice should lower the enemy hit rate");
+  });
+
   await test("forge: craft, wait, the weapon appears; equip only on the right class", async () => {
     const t0 = Date.now();
     const s = SV.emptySave(t0);

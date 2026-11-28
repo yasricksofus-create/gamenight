@@ -64,7 +64,7 @@ function emptySave(now) {
     daily: { day: "", list: [], bonus: false },
     stats: { kills: 0, taps: 0, ore: 0, pulls: 0, forged: 0, raids: 0 },
     tap: { budget: 20, t: now },
-    log: [],
+    log: [], lootLog: [],
   };
 }
 // Older / damaged saves are repaired field by field (never thrown away).
@@ -76,6 +76,7 @@ function normalize(s, now) {
   if (s.dungeon.enc && !(s.dungeon.enc.setup && Array.isArray(s.dungeon.enc.events))) s.dungeon.enc = null;
   // loot: components (data/forge.js) and forged weapons with a model and passives (lib/forge.js)
   if (!s.comps || typeof s.comps !== "object") s.comps = {};
+  if (!Array.isArray(s.lootLog)) s.lootLog = [];
   { const { r, done } = rngOf(s); s.weapons.forEach((w) => FORGE.normalize(w, r)); done(); }
   delete s.dungeon.thp; delete s.dungeon.mhp;
   // unique weapons: name and bonus follow data/uniques.js
@@ -98,7 +99,33 @@ function normalize(s, now) {
 }
 const uid = (s, p) => p + (++s.uidSeq).toString(36);
 const rngOf = (s) => { const r = R.rng(s.seed); return { r, done: () => { s.seed = r.state(); } }; };
-function addLog(s, text, now) { s.log.unshift({ at: now, text }); if (s.log.length > 25) s.log.length = 25; }
+// two journals: the important things, and the loot (it would push everything else out)
+const LOOT_RE = /^(Butin :|Arme trouvée|Forge :|Recyclage auto)/;
+function addLog(s, text, now) {
+  const list = LOOT_RE.test(text) ? (s.lootLog = s.lootLog || []) : s.log;
+  list.unshift({ at: now, text }); if (list.length > 30) list.length = 30;
+}
+// unspent awakening-tree points of the team (to tell the player)
+function freePoints(s) {
+  return teamUnits(s).reduce((a, u) => { const src = unitSources(s).find((x) => x.id === u.id); return a + (src ? Math.max(0, TREE.points(src) - (src.tree || []).length) : 0); }, 0);
+}
+// too many weapons: the oldest Commune / Peu commune ones nobody holds are recycled
+const WEAPON_MAX = 120;
+function capWeapons(s, now, gains) {
+  if (s.weapons.length <= WEAPON_MAX) return;
+  const held = new Set(s.chars.map((c) => c.weaponId).concat(s.gacha.map((g) => g.weaponId)).filter(Boolean));
+  let n = 0;
+  for (const w of s.weapons.slice()) {
+    if (s.weapons.length <= WEAPON_MAX) break;
+    if (w.unique || held.has(w.id) || w.quality > 1 || w.locked) continue;
+    s.weapons = s.weapons.filter((x) => x !== w);
+    const mat = R.TIERS[w.tier].mat;
+    s.mats[mat] = (s.mats[mat] || 0) + 5 + (w.plus || 0) * 2;
+    s.comps.ferraille = (s.comps.ferraille || 0) + 2 + w.tier;
+    n++;
+  }
+  if (n) { addLog(s, `Recyclage auto : ${n} arme${n > 1 ? "s" : ""} commune${n > 1 ? "s" : ""} (inventaire plein, ${WEAPON_MAX} max)`, now); if (gains) gains.scrapped = n; }
+}
 
 // ---------- every unit the player owns, in "unit source" form ----------
 function weaponOf(s, id) { return id ? s.weapons.find((w) => w.id === id) || null : null; }
@@ -150,7 +177,7 @@ function bumpDaily(s, id, n, now) {
 
 // ---------- dungeon: real battles, one encounter after the other (lib/dungeon.js) ----------
 const H = { teamUnits: (s) => teamUnits(s), addLog: (...a) => addLog(...a), bumpDaily: (...a) => bumpDaily(...a),
-  secretRoll: (...a) => secretRoll(...a), dropUnique: (...a) => dropUnique(...a), rosterById: (id) => rosterById(id), rngOf: (s) => rngOf(s), uid: (s, p) => uid(s, p) };
+  secretRoll: (...a) => secretRoll(...a), freePoints: (s) => freePoints(s), dropUnique: (...a) => dropUnique(...a), rosterById: (id) => rosterById(id), rngOf: (s) => rngOf(s), uid: (s, p) => uid(s, p) };
 function fight(s, secs, now, gains) { DG.fight(s, secs, now, gains, H); }
 
 // ---------- the whole world moves forward to `now` ----------
@@ -160,6 +187,7 @@ function advance(s, now) {
   s.t = now;
   const secs = dt / 1000;
   const gains = { secs, gold: 0, kills: 0, floors: 0, levels: 0, ore: 0, forged: null };
+  const orbs0 = s.orbs, weapons0 = s.weapons.length, maps0 = s.maps.done || 0;
   // forge
   if (s.forge.job && now >= s.forge.job.endsAt) {
     const j = s.forge.job;
@@ -192,6 +220,9 @@ function advance(s, now) {
   }
   // dungeon
   fight(s, secs, now, gains);
+  // for the "Pendant ton absence…" summary
+  gains.orbs = s.orbs - orbs0; gains.maps = (s.maps.done || 0) - maps0; gains.weapons = Math.max(0, s.weapons.length - weapons0);
+  capWeapons(s, now, gains);
   return gains;
 }
 
@@ -228,18 +259,18 @@ function view(s, now) {
     forge: s.forge.job ? Object.assign({}, s.forge.job, { left: Math.max(0, s.forge.job.endsAt - now) }) : null,
     dungeon: { floor: D.floor, fighting: floor, kills: D.kills, perFloor: floor % 10 === 0 && !D.farming ? 1 : DG.PER_FLOOR,
       best: D.best, farming: D.farming, blocked: D.blocked, zone: DG.zoneOf(floor).name, ult: Math.floor(D.ult || 0), ultMax: DG.ULT_MAX,
-      enc: DG.encView(s, now),
+      enc: DG.encView(s, now), guardian: DG.guardianOf(D.floor), treeFree: freePoints(s),
       maps: { unlocked: D.best >= DG.MAP_UNLOCK, unlockAt: DG.MAP_UNLOCK, active: map ? Object.assign({ packs: DG.MAP_PACKS, loot: DG.mapLoot(map.mods), modNames: map.mods.map((m) => DG.MAP_MODS[m].name) }, map) : null,
-        best: s.maps.best || 0, done: s.maps.done || 0, mods: DG.MAP_MODS,
+        best: s.maps.best || 0, done: s.maps.done || 0, mods: DG.MAP_MODS, last: s.maps.last || null,
         tiers: Array.from({ length: Math.min(20, (s.maps.best || 0) + 1) }, (_, i) => ({ tier: i + 1, floor: DG.mapFloor(i + 1), cost: DG.mapCost(i + 1) })) } },
     mine: Object.assign({}, s.mine, { rates: R.mineRates(s.mine, minerUnits(s)), cap: R.mineCap(s.mine),
       costs: { pick: R.mineUpgradeCost(s.mine, "pick"), carts: R.mineUpgradeCost(s.mine, "carts"), slots: R.mineUpgradeCost(s.mine, "slots"), depth: R.mineUpgradeCost(s.mine, "depth") } }),
     pity: s.pity, fragments: s.fragments,
     events: activeEvents(now).map((ev) => { const e = rosterById(ev.unit); return { id: ev.id, name: ev.name, text: ev.text || "", end: ev.end, boost: ev.boost || 0,
-      unit: { id: e.id, name: e.name, cls: e.cls, rarity: R.rarityOf(e.rarity).id, art: e.art || null, owned: s.gacha.some((g) => g.rosterId === e.id) } }; }), daily: s.daily, stats: s.stats, log: s.log.slice(0, 12),
+      unit: { id: e.id, name: e.name, cls: e.cls, rarity: R.rarityOf(e.rarity).id, art: e.art || null, owned: s.gacha.some((g) => g.rosterId === e.id) } }; }), daily: s.daily, stats: s.stats, log: s.log.slice(0, 15), lootLog: (s.lootLog || []).slice(0, 15), weaponMax: WEAPON_MAX,
     createSlots: R.CREATE_UNLOCK.map((need, i) => ({ unlocked: D.best >= need, need, used: !!s.chars[i] })),
     now,
   };
 }
 
-module.exports = { FORGE, TREE, UNIQUES, dropUnique, activeEvents, grantUnit, secretRoll, emptySave, normalize, advance, fight, view, unitSources, teamUnits, rosterById, ROSTER, uid, rngOf, addLog, bumpDaily, refreshDaily, weaponOf, SAVE_VERSION };
+module.exports = { freePoints, capWeapons, WEAPON_MAX, FORGE, TREE, UNIQUES, dropUnique, activeEvents, grantUnit, secretRoll, emptySave, normalize, advance, fight, view, unitSources, teamUnits, rosterById, ROSTER, uid, rngOf, addLog, bumpDaily, refreshDaily, weaponOf, SAVE_VERSION };

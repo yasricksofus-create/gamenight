@@ -335,6 +335,24 @@
     if (d.resistEl && d.resistEl.includes(el)) return 0.5;
     return 1;
   }
+  // the element guide shown on the phone (what each element does, and the combos)
+  const ELEMENT_GUIDE = [
+    ["phys", "Frappe la Défense. Un coup critique fait saigner (2 tours)."],
+    ["mag", "Frappe la Résistance. Puissance x2 contre les ennemis en armure."],
+    ["feu", "Brûlure 3 tours. Frappe la Résistance."],
+    ["glace", "Peut geler (tour sauté, rare sur un boss), sinon ralentit (-15 précision). Chaque perso Glace fait viser les ennemis 5 de moins."],
+    ["foudre", "Choc 2 tours (+15 % de dégâts subis) et un éclair rebondit sur un autre ennemi."],
+    ["poison", "Frappe la Défense et en ignore la moitié. Jusqu'à 5 doses qui blessent à chaque tour : parfait contre les boss et les tanks."],
+    ["sacre", "+30 % de dégâts contre les boss."],
+    ["ombre", "Vole 8 % des dégâts en PV et maudit la cible (elle fait -15 % de dégâts)."],
+  ];
+  const COMBOS = [
+    ["Vapeur", "glace", "feu", "Feu sur un ennemi gelé ou ralenti : +50 % du coup."],
+    ["Choc thermique", "feu", "glace", "Glace sur un ennemi qui brûle : +40 % du coup."],
+    ["Explosion toxique", "poison", "feu", "Feu sur un ennemi empoisonné : 15 % du coup par dose, sur tout son groupe."],
+    ["Toxine électrique", "poison", "foudre", "Foudre sur un ennemi empoisonné : le poison passe à tous les autres."],
+    ["Éclipse", "ombre", "sacre", "Sacré sur un ennemi maudit : +30 % du coup, puis il prend +30 % de dégâts (2 tours)."],
+  ];
   const STATUS_NAMES = { burn: "Brûlure", poison: "Poison", bleed: "Saignement", freeze: "Gelé", chill: "Ralenti", shock: "Choc", curse: "Malédiction", mark: "Éclipse", stun: "Étourdi", taunt: "Provocation" };
 
   // Class skills: TWO per class family (the 2nd at level 10, or right away for a promoted
@@ -620,7 +638,9 @@
     const pk = a.perks || {}, dk = d.perks || {};
     const swings = pv.doubles ? 2 : 1;
     for (let i = 0; i < swings && d.alive; i++) {
-      const hit = r() * 100 < pv.hit;
+      // GLACE: each ice unit of the other side makes this attacker aim worse (-5, up to -20)
+      const ice = Math.min(4, b.units.filter((u) => u.alive && u.side !== a.side && (u.perks || {}).element === "glace").length);
+      const hit = r() * 100 < (pv.hit >= 100 ? 100 : Math.max(5, pv.hit - 5 * ice));
       const crit = hit && r() * 100 < pv.crit;
       let dmg = hit ? pv.dmg * (crit ? 3 : 1) : 0;
       dmg = absorb(b, d, dmg, pv.el, ev);
@@ -1028,7 +1048,7 @@
   return {
     rng, clamp, round1, STATS, STAT_NAMES, WEAPONS, triangle, CLASSES, PROMOTIONS, CLASS_COLORS, CAPS, MAX_LEVEL,
     classInfo, familyOf, classColor, xpToNext, newCharacter, levelUp, giveXp, canPromote, promote,
-    SKILLS, skillDef, skillIcon, skillsFor, skillText, skillCd, skillFlat, AFFIXES, ELEMENT_NAMES, STATUS_NAMES, elementMult, ultimate, RARITY, RARITIES, rarityOf, gachaMaxLevel, giveXpGacha, AWAKEN_COST, AWAKEN_MAX, averageStats, gachaStats,
+    ELEMENT_GUIDE, COMBOS, SKILLS, skillDef, skillIcon, skillsFor, skillText, skillCd, skillFlat, AFFIXES, ELEMENT_NAMES, STATUS_NAMES, elementMult, ultimate, RARITY, RARITIES, rarityOf, gachaMaxLevel, giveXpGacha, AWAKEN_COST, AWAKEN_MAX, averageStats, gachaStats,
     TIERS, QUALITIES, MAX_PLUS, UNIQUE_MULT, UNIQUE_DROP, FORGE_TYPES, forgeTypeOf, weaponStats, craftCost, upgradeCost, rollQuality,
     makeUnit, attackPreview, expectedDamage, isHealer, createBattle, step, runBattle, aliveOf,
     DUNGEON, monster, killRewards, teamDps, bossCheck, teamSustain, isHealerClass,

@@ -67,6 +67,7 @@ const ACTIONS = {
     const ids = Array.isArray(p.ids) ? [...new Set(p.ids.map(String))].slice(0, R.TEAM_MAX) : [];
     const owned = new Set(SV.unitSources(s).map((u) => u.id));
     if (!ids.every((id) => owned.has(id))) return "Personnage inconnu.";
+    if (!ids.length && s.maps.active) return "Pendant une carte, garde au moins 1 personnage dans l'équipe.";
     s.team = ids;
     s.mine.miners = s.mine.miners.filter((id) => !ids.includes(id));
     s.dungeon.recheck = true; s.dungeon.farming = false; s.dungeon.mhp = null;
@@ -77,6 +78,7 @@ const ACTIONS = {
     if (p.on) {
       if (s.mine.miners.includes(g.id)) return;
       if (s.mine.miners.length >= s.mine.slots) return "Plus d'emplacement de mineur : améliore la mine.";
+      if (s.maps.active && s.team.length === 1 && s.team[0] === g.id) return "Pendant une carte, garde au moins 1 personnage dans l'équipe.";
       s.mine.miners.push(g.id);
       s.team = s.team.filter((id) => id !== g.id);
     } else s.mine.miners = s.mine.miners.filter((id) => id !== g.id);
@@ -163,6 +165,7 @@ const ACTIONS = {
     const w = s.weapons.find((x) => x.id === p.id);
     if (!w) return "Arme inconnue.";
     if (w.unique) return "Une arme unique ne se recycle pas.";
+    if (w.locked) return "Cette arme est verrouillée.";
     s.chars.forEach((c) => { if (c.weaponId === w.id) c.weaponId = null; });
     s.gacha.forEach((g) => { if (g.weaponId === w.id) g.weaponId = null; });
     s.weapons = s.weapons.filter((x) => x !== w);
@@ -171,6 +174,20 @@ const ACTIONS = {
     // and scrap: Ferraille, + a Rare component from a Rare weapon and better
     s.comps.ferraille = (s.comps.ferraille || 0) + 2 + w.tier;
     if (w.quality >= 2) { const { r, done } = SV.rngOf(s); const id = require("./lib/loot").pickComponent(w.quality >= 4 ? "epique" : "rare", 2, r, {}); done(); s.comps[id] = (s.comps[id] || 0) + 1; }
+  },
+  // recycle every weapon of this quality or lower that nobody holds (not the locked / unique ones)
+  scrapAll(s, p) {
+    const maxQ = Math.max(0, Math.min(3, Math.floor(Number(p.quality) || 0)));
+    const held = new Set(s.chars.map((c) => c.weaponId).concat(s.gacha.map((g) => g.weaponId)).filter(Boolean));
+    const out = s.weapons.filter((w) => !w.unique && !w.locked && !held.has(w.id) && w.quality <= maxQ);
+    if (!out.length) return "Aucune arme à recycler.";
+    out.forEach((w) => ACTIONS.scrap(s, { id: w.id }));
+  },
+  // a locked weapon is never recycled (by hand, "Tout recycler" or the full inventory)
+  lock(s, p) {
+    const w = s.weapons.find((x) => x.id === p.id);
+    if (!w) return "Arme inconnue.";
+    w.locked = !w.locked;
   },
   // ----- gacha -----
   pull(s, p, now, out) {

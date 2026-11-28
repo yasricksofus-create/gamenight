@@ -44,12 +44,12 @@ const CLASS_SECTOR = {
   voleur: "agile", pegase: "agile",
 };
 const ELEMENTS = {
-  feu: { name: "Feu", color: "#ff7a2f", text: "+20 % dégâts (brûlure), frappe la Résistance" },
-  glace: { name: "Glace", color: "#7fe0ff", text: "gèle : l'ennemi touché vise moins bien (-15)" },
-  foudre: { name: "Foudre", color: "#ffe14a", text: "un éclair rebondit sur un 2e ennemi" },
-  poison: { name: "Poison", color: "#8de04f", text: "ignore la moitié de la Défense / Résistance" },
+  feu: { name: "Feu", color: "#ff7a2f", text: "brûlure 3 tours (20 % du coup + Magie/4 par tour), frappe la Résistance" },
+  glace: { name: "Glace", color: "#7fe0ff", text: "peut geler (tour sauté), sinon ralentit (-15 précision) ; chaque perso Glace fait viser les ennemis 5 de moins" },
+  foudre: { name: "Foudre", color: "#ffe14a", text: "choc (+15 % dégâts subis) et un éclair rebondit sur un 2e ennemi (35 %)" },
+  poison: { name: "Poison", color: "#8de04f", text: "frappe la Défense et en ignore la moitié ; jusqu'à 5 doses qui blessent chaque tour" },
   sacre: { name: "Sacré", color: "#fff3b0", text: "+30 % dégâts contre les boss" },
-  ombre: { name: "Ombre", color: "#b06bff", text: "vole 8 % des dégâts en PV" },
+  ombre: { name: "Ombre", color: "#b06bff", text: "vole 8 % des dégâts en PV et maudit (la cible fait -15 % de dégâts)" },
 };
 
 // ---------- what the nodes give ----------

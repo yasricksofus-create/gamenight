@@ -290,6 +290,10 @@ function finishEncounter(s, H, E, now, gains) {
     else if (E.guardian) {
       D.farming = true; D.farmSecs = 0; D.recheck = false;
       D.blocked = E.timeout ? "Pas assez de dégâts : il faut le battre en 30 tours." : "Ton équipe tombe avant lui : plus de défense, de PV, un soigneur ou son point faible.";
+      const g = guardianOf(D.floor);
+      if (g.weakEl.length) D.blocked += ` Point faible : ${g.weakEl.map((e) => R.ELEMENT_NAMES[e] || e).join(", ")}.`;
+      const free = (H.freePoints ? H.freePoints(s) : 0);
+      if (free > 0) D.blocked += ` Il te reste ${free} point${free > 1 ? "s" : ""} d'arbre à dépenser (onglet Équipe).`;
       H.addLog(s, `Le gardien de l'étage ${D.floor} est trop fort : ${D.blocked}`, now);
     } else {
       if (D.floor > 1 && !D.farming) D.floor--;
@@ -331,6 +335,14 @@ function finishMap(s, H, now, won) {
   H.secretRoll(s, now, box.secretPct, `carte palier ${m.tier}`);
 }
 
+const compCount = (s) => Object.values(s.comps || {}).reduce((a, b) => a + b, 0);
+// the guardian of a floor (its zone's boss): name and weak elements, shown before the fight
+function guardianOf(floor) {
+  const g = Math.ceil(floor / 10) * 10, z = zoneOf(g), zi = ZONES.indexOf(z);
+  const def = z.monsters.find((m) => m.name === ZONE_BOSS[zi]) || z.monsters[0];
+  const look = GUARDIANS[zi];
+  return { floor: g, name: look ? look.name : def.name, img: look ? look.img : "monster-" + def.img + ".png", weakEl: (def.weakEl || []).filter((e) => !(def.resistEl || []).includes(e)), resistEl: def.resistEl || [] };
+}
 // time passes: play the encounters one after the other
 function fight(s, secs, now, gains, H) {
   const D = s.dungeon;
@@ -340,7 +352,11 @@ function fight(s, secs, now, gains, H) {
   const recent = []; // {dur, gold, xp, kills} of the last encounters (to average the rest)
   while (ms > 0) {
     if (!D.enc) {
-      if (sims >= MAX_SIM || (sims > 20 && Date.now() - t0 > 1500)) break;
+      // CPU budget (the server is shared with the room games): at most MAX_SIM encounters or
+      // 400 ms, the rest is averaged. A map in progress is still finished (9 packs at most).
+      const inMap = !!(s.maps && s.maps.active);
+      if (!inMap && (sims >= MAX_SIM || (sims > 20 && Date.now() - t0 > 400))) break;
+      if (inMap && sims >= MAX_SIM + MAP_PACKS + 1) break;
       D.enc = newEncounter(s, H);
       if (!D.enc) return;
       sims++;
@@ -350,9 +366,10 @@ function fight(s, secs, now, gains, H) {
     E.left -= take; ms -= take;
     if (D.farming && !E.map) D.farmSecs = (D.farmSecs || 0) + take / 1000;
     if (E.left > 0) break;
-    const before = { gold: s.gold, kills: s.stats.kills };
+    const before = { gold: s.gold, kills: s.stats.kills, comps: compCount(s), weapons: s.weapons.length };
     finishEncounter(s, H, E, now, gains);
-    recent.push({ dur: E.dur, gold: s.gold - before.gold, kills: s.stats.kills - before.kills, xp: E.win ? 1 : 0 });
+    if (!E.map) recent.push({ dur: E.dur, gold: s.gold - before.gold, kills: s.stats.kills - before.kills, xp: E.win ? 1 : 0,
+      comps: compCount(s) - before.comps, weapons: s.weapons.length - before.weapons, floor: E.floor });
     if (recent.length > 40) recent.shift();
     D.enc = null;
   }
@@ -368,6 +385,17 @@ function fight(s, secs, now, gains, H) {
     if (gains) { gains.gold += gold; gains.kills += kills; }
     H.bumpDaily(s, "kills", kills, now);
     giveXp(s, H, xp, now, gains);
+    // the loot of the averaged time too (components and weapons, at the same rate)
+    const nComps = Math.round(recent.reduce((a, x) => a + x.comps, 0) * k);
+    const nWeapons = recent.reduce((a, x) => a + x.weapons, 0) * k;
+    const { r, done } = H.rngOf(s);
+    const zone = ZONES.indexOf(zoneOf(floor)), comps = {};
+    for (let i = 0; i < Math.min(500, nComps); i++) { const id = LOOT.pickComponent(LOOT.rollRarity("normal", r, 0, floor), zone, r, {}); comps[id] = (comps[id] || 0) + 1; }
+    const weapons = [];
+    for (let i = 0; i < Math.min(20, Math.floor(nWeapons) + (r() < nWeapons % 1 ? 1 : 0)); i++) weapons.push(LOOT.randomWeapon(H.uid(s, "w"), "fight", r, 0, floor));
+    done();
+    giveComps(s, H, comps, now, gains);
+    weapons.forEach((w) => { s.weapons.push(w); H.addLog(s, `Arme trouvée : ${FORGE.name(w)} (${R.QUALITIES[w.quality].name}) !`, now); });
   }
   // always a fight on screen
   if (!D.enc) D.enc = newEncounter(s, H);
@@ -394,6 +422,7 @@ function triggerUlt(s) {
 function startMap(s, tier, mods) {
   if (s.dungeon.best < MAP_UNLOCK) return `Les cartes s'ouvrent après l'étage ${MAP_UNLOCK}.`;
   if (s.maps.active) return "Une carte est déjà en cours.";
+  if (!s.team.length) return "Mets au moins 1 personnage dans l'équipe.";
   tier = Math.floor(Number(tier) || 0);
   if (tier < 1 || tier > (s.maps.best || 0) + 1 || tier > 20) return "Palier pas encore débloqué.";
   mods = [...new Set((mods || []).filter((m) => MAP_MODS[m]))].slice(0, 4);
@@ -401,6 +430,7 @@ function startMap(s, tier, mods) {
   if (s.gold < cost) return `Il faut ${cost} or.`;
   s.gold -= cost;
   s.maps.active = { tier, mods, step: 0, floor: mapFloor(tier) };
+  s.maps.last = { tier, mods };
   s.dungeon.enc = null; s.dungeon.hp = {};
   return null;
 }
@@ -416,5 +446,5 @@ function encView(s, now) {
     team: E.setup.team.map(unit), foes: E.setup.foes.map(unit), events: E.events };
 }
 
-module.exports = { ZONES, zoneOf, MAP_MODS, MAP_UNLOCK, MAP_PACKS, mapFloor, mapCost, mapLoot, PER_FLOOR, ULT_MAX,
+module.exports = { guardianOf, ZONES, zoneOf, MAP_MODS, MAP_UNLOCK, MAP_PACKS, mapFloor, mapCost, mapLoot, PER_FLOOR, ULT_MAX,
   makeFoe, makePack, simulate, newEncounter, fight, triggerUlt, startMap, encView };
