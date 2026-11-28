@@ -16,3 +16,7 @@ Combat : hit-sword, hit-axe, hit-lance, hit-bow, hit-magic, hit-monster, miss, c
   ko-monster, ko-hero, victory, defeat, boss-phase, shield, shield-break
 Mine et forge : mine, forge
 Ambiances en boucle : amb-donjon (20 s), amb-mine (15 s)
+
+Musiques (générées le 28 nov. 2026 avec Stable Audio 3, platform.stability.ai, 8 crédits chacune),
+rendues bouclables (les 3 dernières secondes fondues dans les 3 premières) et mises à -20 LUFS :
+  music-donjon (donjon), music-boss (gardiens et boss de carte), music-menu (gacha, équipe, mine, forge…)

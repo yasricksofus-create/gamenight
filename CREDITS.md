@@ -20,4 +20,4 @@ Icônes, cadres, boutons, barres, monstres, décor et armes de `games/gachamax/u
 
 ## Gacha MAX — sons
 
-Bruitages et ambiances de `games/gachamax/sounds/` : générés avec ElevenLabs Sound Effects (elevenlabs.io) pour ce projet (détail dans `games/gachamax/sounds/README.txt`).
+Bruitages et ambiances de `games/gachamax/sounds/` : générés avec ElevenLabs Sound Effects (elevenlabs.io) ; musiques `music-*.mp3` générées avec Stable Audio (Stability AI) ; le tout pour ce projet (détail dans `games/gachamax/sounds/README.txt`).

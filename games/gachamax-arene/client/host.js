@@ -39,7 +39,14 @@
     S = s;
     if (s.battle) { lastBattle = s.battle; s.battle.units.forEach((u) => { units[u.uid] = u; }); }
     render();
+    tvMusic();
   });
+  // music on the TV: boss theme while a battle with a boss runs, battle theme for PvP, calm theme otherwise
+  function tvMusic() {
+    if (!window.GMSfx) return setTimeout(tvMusic, 500);
+    const b = S && S.battle;
+    GMSfx.music(b && !b.over ? (b.units.some((u) => u.boss) ? "music-boss" : "music-donjon") : "music-menu");
+  }
   socket.on("arene:events", ({ events, battle }) => {
     lastBattle = battle;
     events.forEach((e) => queue.push(e));

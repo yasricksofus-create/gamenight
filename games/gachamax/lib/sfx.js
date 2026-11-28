@@ -10,14 +10,16 @@
 // (browsers block sound until then).
 //
 //   GMSfx.play("hit-sword", { vol: 0.8, rate: 1 })   a short effect
-//   GMSfx.ambience("amb-donjon")  /  GMSfx.ambience(null)   looping background
+//   GMSfx.ambience("amb-donjon")  /  GMSfx.ambience(null)   looping background noise
+//   GMSfx.music("music-donjon")  /  GMSfx.music(null)   looping music (Stable Audio), cross-faded
+//   GMSfx.setMusicOn(bool), GMSfx.musicOn()   music can be switched off alone
 //   GMSfx.setVolume(0..1), GMSfx.volume(), GMSfx.setMuted(bool), GMSfx.muted()
 //   GMSfx.setAllowed(bool)   false = the game is not seen (drawer closed): silence
 (function () {
   if (window.GMSfx) return;
   const DIR = "/games/gachamax/sounds/";
   const KEY = "gm_sound"; // { v: volume, m: muted } kept in this browser
-  let prefs = { v: 0.6, m: false };
+  let prefs = { v: 0.6, m: false, mu: true };
   try { prefs = Object.assign(prefs, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch (e) {} };
 
@@ -25,7 +27,8 @@
   const buffers = {};   // name -> Promise<AudioBuffer|null>
   const lastAt = {};    // name -> time (ms) it last started: the same sound 40 times a second is noise
   let playing = 0;      // effects playing right now (max 8)
-  let amb = null, ambName = null, wantAmb = null;
+  // two looping channels: "amb" (background noise) and "mus" (music), each cross-faded
+  const loops = { amb: { cur: null, name: null, want: null, vol: 0.55 }, mus: { cur: null, name: null, want: null, vol: 0.45 } };
 
   function ensure() {
     if (ctx) return ctx;
@@ -42,7 +45,7 @@
   const unlock = () => {
     const c = ensure();
     if (c && c.state === "suspended") c.resume().catch(() => {});
-    if (wantAmb && !amb) startAmb(wantAmb);
+    Object.keys(loops).forEach((k) => { const L = loops[k]; if (L.want && !L.cur) startLoop(k); });
   };
   ["pointerdown", "keydown", "touchend"].forEach((t) => window.addEventListener(t, unlock, { passive: true }));
 
@@ -78,33 +81,42 @@
       src.start();
     });
   }
-  function startAmb(name) {
-    const c = ensure();
-    if (!c || c.state !== "running") return;
+  function startLoop(ch) {
+    const L = loops[ch], name = L.want, c = ensure();
+    if (!c || c.state !== "running" || !name) return;
+    if (ch === "mus" && !prefs.mu) return;
     load(name).then((buf) => {
-      if (!buf || wantAmb !== name || amb) return;
+      if (!buf || L.want !== name || L.cur) return;
       const src = c.createBufferSource();
       src.buffer = buf; src.loop = true;
       const g = c.createGain();
       g.gain.setValueAtTime(0, c.currentTime);
-      g.gain.linearRampToValueAtTime(0.55, c.currentTime + 1.5);
+      g.gain.linearRampToValueAtTime(L.vol, c.currentTime + 1.5);
       src.connect(g); g.connect(master);
       src.start();
-      amb = { src, g }; ambName = name;
+      L.cur = { src, g }; L.name = name;
     });
   }
-  function ambience(name) {
-    wantAmb = name || null;
-    if (ambName === wantAmb) return;
-    if (amb) {
-      const old = amb, c = ctx;
-      amb = null; ambName = null;
-      try { old.g.gain.setValueAtTime(old.g.gain.value, c.currentTime); old.g.gain.linearRampToValueAtTime(0, c.currentTime + 0.8); old.src.stop(c.currentTime + 0.9); } catch (e) {}
-    }
-    if (wantAmb) startAmb(wantAmb);
+  function stopLoop(ch) {
+    const L = loops[ch];
+    if (!L.cur) return;
+    const old = L.cur, c = ctx;
+    L.cur = null; L.name = null;
+    try { old.g.gain.setValueAtTime(old.g.gain.value, c.currentTime); old.g.gain.linearRampToValueAtTime(0, c.currentTime + 1.2); old.src.stop(c.currentTime + 1.3); } catch (e) {}
   }
+  function setLoop(ch, name) {
+    const L = loops[ch];
+    L.want = name || null;
+    if (L.name === L.want && L.cur) return;
+    stopLoop(ch);
+    if (L.want) startLoop(ch);
+  }
+  const ambience = (name) => setLoop("amb", name);
+  const music = (name) => setLoop("mus", name);
   window.GMSfx = {
-    play, ambience, load,
+    play, ambience, music, load,
+    musicOn: () => prefs.mu,
+    setMusicOn(on) { prefs.mu = !!on; save(); if (on) setLoop("mus", loops.mus.want); else stopLoop("mus"); },
     volume: () => prefs.v, muted: () => prefs.m,
     setVolume(v) { prefs.v = Math.max(0, Math.min(1, v)); save(); applyGain(); },
     setMuted(m) { prefs.m = !!m; save(); applyGain(); },

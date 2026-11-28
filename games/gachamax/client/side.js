@@ -284,7 +284,7 @@
     Object.keys(typed).forEach((id) => { const i = root.querySelector("#" + id); if (i && !i.value) i.value = typed[id]; });
   }
   function draw() {
-    const snd = window.GMSfx ? `<span class="gm-snd"><button class="gm-sndbtn" id="gm-snd" title="${GMSfx.muted() ? "Remettre le son" : "Couper le son"}">${GMSfx.muted() ? "🔇" : "🔊"}</button><input type="range" id="gm-vol" min="0" max="100" value="${Math.round(GMSfx.volume() * 100)}" aria-label="Volume"></span>` : "";
+    const snd = window.GMSfx ? `<span class="gm-snd"><button class="gm-sndbtn" id="gm-snd" title="${GMSfx.muted() ? "Remettre le son" : "Couper le son"}">${GMSfx.muted() ? "🔇" : "🔊"}</button><button class="gm-sndbtn ${GMSfx.musicOn() ? "" : "off"}" id="gm-mus" title="${GMSfx.musicOn() ? "Couper la musique" : "Remettre la musique"}">♪</button><input type="range" id="gm-vol" min="0" max="100" value="${Math.round(GMSfx.volume() * 100)}" aria-label="Volume"></span>` : "";
     const top = `<div class="gm-res"><span>${ic("or")} ${fmt(V.gold)}</span><span style="color:var(--orb)">${ic("orbe")} ${V.orbs} Orbes</span><span>${ic("etage")} Étage ${V.dungeon.floor}</span>${snd}</div>`;
     if (!V.units.length || createOpen) { root.innerHTML = `<div class="gm">${top}${createView()}</div>`; bindCreate(); return; }
     if (mini()) { // small floating window over another game: just the fight
@@ -352,7 +352,8 @@
 .gm-skills>div{border-left:3px solid var(--gold);padding-left:6px}
 .gm-skills>div.locked{opacity:.55;border-color:var(--line)}
 .gm-snd{display:inline-flex!important;align-items:center;gap:6px;margin-left:auto}
-.gm-sndbtn{background:none;border:0;cursor:pointer;font:16px system-ui,"Segoe UI Emoji",sans-serif!important;padding:0 2px;line-height:1}
+.gm-sndbtn{background:none;border:0;cursor:pointer;font:16px system-ui,"Segoe UI Emoji",sans-serif!important;padding:0 2px;line-height:1;color:#ffe14a}
+.gm-sndbtn.off{opacity:.35;text-decoration:line-through}
 .gm-snd input[type=range]{width:70px;accent-color:#ffb43a}
 body.mini .gm-snd input{display:none}
 .gm-sts span{font-family:inherit!important;display:inline-flex;align-items:center}
@@ -501,8 +502,11 @@ body.mini .gm-snd input{display:none}
     if (!window.GMSfx) return;
     const mode = window.SIDE ? window.SIDE.mode : "full";
     GMSfx.setAllowed(mode !== "hidden" && !document.hidden);
-    // a quiet background: the dungeon or the mine, never in the small window
-    GMSfx.ambience(mode === "full" && V ? (tab === "donjon" ? "amb-donjon" : tab === "mine" ? "amb-mine" : null) : null);
+    // a quiet background (dungeon, mine) and the music; nothing of that in the small window
+    const full = mode === "full" && !!V;
+    GMSfx.ambience(full ? (tab === "donjon" ? "amb-donjon" : tab === "mine" ? "amb-mine" : null) : null);
+    const E = V && V.dungeon.enc;
+    GMSfx.music(!full ? null : tab === "donjon" ? (E && E.guardian ? "music-boss" : "music-donjon") : "music-menu");
   }
   document.addEventListener("visibilitychange", () => soundState());
   window.addEventListener("gn:side-mode", () => soundState());
@@ -1107,6 +1111,7 @@ body.mini .gm-snd input{display:none}
       tapBtn.style.filter = "brightness(1.3)"; setTimeout(() => { tapBtn.style.filter = ""; }, 80);
     });
     const sb = $("#gm-snd"); if (sb) sb.onclick = () => { GMSfx.setMuted(!GMSfx.muted()); render(); };
+    const mb = $("#gm-mus"); if (mb) mb.onclick = () => { GMSfx.setMusicOn(!GMSfx.musicOn()); render(); };
     const sv = $("#gm-vol"); if (sv) { sv.oninput = () => { GMSfx.setVolume(sv.value / 100); if (GMSfx.muted()) GMSfx.setMuted(false); }; sv.onchange = () => { sfx("coin"); sv.blur(); }; }
     const mt = $("#gm-maptier"); if (mt) mt.onchange = () => { mapTier = Number(mt.value); render(); };
     all("[data-mapmod]", (c) => { c.onchange = () => { if (c.checked) { if (mapMods.size >= 4) { c.checked = false; return toast("4 modificateurs au maximum."); } mapMods.add(c.dataset.mapmod); } else mapMods.delete(c.dataset.mapmod); render(); }; });
