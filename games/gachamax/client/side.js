@@ -859,7 +859,9 @@ body.mini .gm-snd input{display:none}
   const tv = { x: 0, y: 0, z: 0.8 }; // view center (tree units) and zoom (px per unit)
   const tst = document.createElement("style");
   tst.textContent = `
-.gm-treeov{position:fixed;inset:0;z-index:70;background:#07060f;display:flex;flex-direction:column;color:var(--fg)}
+.gm-treeov{position:fixed;inset:0;z-index:70;background:#07060f;display:flex;flex-direction:column;color:var(--fg);-webkit-user-select:none;user-select:none}
+.gm-treeov input{-webkit-user-select:text;user-select:text}
+.gm-tmap,.gm-tmap *{-webkit-user-select:none;user-select:none;-webkit-user-drag:none;-webkit-touch-callout:none}
 .gm-th{display:flex;align-items:center;gap:6px;padding:6px 8px;border-bottom:2px solid var(--line);background:var(--panel);flex-wrap:wrap}
 .gm-th .gm-tname{flex:1;min-width:150px}
 .gm-th .gm-in{flex:1 1 100%;padding:6px 8px}
@@ -949,7 +951,9 @@ body.mini .gm-snd input{display:none}
     }; });
     // drag / pinch / wheel; a tap (no movement) selects the nearest node
     const pts = new Map(); let moved = 0, pinch = 0;
-    map.addEventListener("pointerdown", (e) => { if (e.target.closest(".gm-tzoom")) return; map.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved = 0; if (pts.size === 2) pinch = 0; });
+    // dragging with the mouse must not select text / drag images (preventDefault + user-select:none)
+    map.addEventListener("dragstart", (e) => e.preventDefault());
+    map.addEventListener("pointerdown", (e) => { if (e.target.closest(".gm-tzoom")) return; if (e.pointerType === "mouse") { e.preventDefault(); const a = document.activeElement; if (a && a.blur && a.tagName === "INPUT") a.blur(); window.getSelection && window.getSelection().removeAllRanges(); } map.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved = 0; if (pts.size === 2) pinch = 0; });
     map.addEventListener("pointermove", (e) => {
       const p = pts.get(e.pointerId); if (!p) return;
       if (pts.size === 1) { tv.x -= (e.clientX - p.x) / tv.z; tv.y -= (e.clientY - p.y) / tv.z; moved += Math.abs(e.clientX - p.x) + Math.abs(e.clientY - p.y); p.x = e.clientX; p.y = e.clientY; setView(); return; }
