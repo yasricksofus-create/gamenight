@@ -890,7 +890,7 @@
         if (!died && d.alive) fire(b, d, "hurt", { d: a, dmg: raw, crit, el: pv.el }, ev);
         if (dmg > 0 || raw > 0) {
           const leech = (pk.leech || 0) + ((a.rule || {}).leech || 0) + (pv.el === "ombre" ? 8 : 0) + (a.affixes.includes("vampire") ? 20 : 0);
-          if (leech && a.alive && a.hp < a.maxHp) { const amount = Math.min(a.maxHp - a.hp, Math.max(1, Math.round(dmg * leech / 100))); a.hp += amount; ev.push({ t: "heal", a: a.uid, d: a.uid, amount, hp: a.hp, leech: true }); }
+          if (leech && dmg > 0 && a.alive && a.hp < a.maxHp) { const amount = Math.min(a.maxHp - a.hp, Math.max(1, Math.round(dmg * leech / 100))); a.hp += amount; ev.push({ t: "heal", a: a.uid, d: a.uid, amount, hp: a.hp, leech: true }); }
           applyElement(b, a, d, pv.el, dmg, crit, r, ev, o.stacks);
           // stun chance: the skill's base + Force / 2 - target's Défense / 3 (bosses: a third)
           const stun = o.stun ? clamp(o.stun + a.stats.str / 2 - d.stats.def / 3, 5, 80) * (d.boss ? 0.35 : 1) : 0;
@@ -938,7 +938,7 @@
     const foes = aliveOf(b, 1 - a.side), allies = aliveOf(b, a.side);
     const pw = (power || 1) * (1 + ((a.rule || {}).skillPower || 0) / 100);
     const offensive = !["ward", "heal", "cleanse", "buff", "taunt"].includes(sk.kind);
-    if (offensive) fire(b, a, "preskill", {}, ev);
+    if (offensive && foes.length) fire(b, a, "preskill", {}, ev);
     if (sk.kind === "ward") { // "Bouclier de foi", "Forteresse": the whole team takes less damage
       ev.push({ t: "skill", a: a.uid, name: sk.name, sid: sk.id, icon: sk.icon });
       const pct = Math.min(50, Math.round(Object.entries(sk.ward).reduce((t, [k, c]) => t + (a.stats[k] || 0) * c, 0) * pw));
@@ -974,9 +974,11 @@
       const o = { skill: sk.name, el: (a.perks || {}).element || sk.el, pierce: sk.pierce, crit: sk.crit, stun: sk.stun, sure: sk.sure, stacks: sk.stacks,
         flat: skillFlat(sk, a.stats), noDouble: true };
       // healers' skills that hit use light magic
-      const att = isHealer(a) ? Object.assign({}, a, { weaponType: "tome" }) : a;
+      const wt = a.weaponType;
+      if (isHealer(a)) a.weaponType = "tome";
       const from = ev.length;
-      targets.forEach((d) => { for (let h = 0; h < (sk.hits || 1) && d.alive; h++) strike(b, att, d, r, ev, sk.mult * pw, o); });
+      targets.forEach((d) => { for (let h = 0; h < (sk.hits || 1) && d.alive; h++) strike(b, a, d, r, ev, sk.mult * pw, o); });
+      a.weaponType = wt;
       if (sk.drain && a.alive) {
         const dealt = ev.slice(from).filter((e) => e.t === "attack" && e.a === a.uid && e.hit).reduce((t, e) => t + e.dmg, 0);
         const amount = Math.min(a.maxHp - a.hp, Math.round(dealt * sk.drain / 100));
@@ -1089,8 +1091,12 @@
       const smite = (a.perks || {}).smite;
       if (!a.tags.includes("battleHealer") && !smite) { ev.push({ t: "wait", a: a.uid }); b.rng = r.state(); return ev; }
       // battle healers (Valkyrie, Séraphin, or "Châtiment" from the tree) hit with light magic when nobody is hurt
-      const t = chooseTarget(b, Object.assign({}, a, { weaponType: "tome" }), r);
-      if (t) strike(b, Object.assign({}, a, { weaponType: "tome", weapon: { might: Math.round(a.weapon.might / (smite ? 1 : 2)), hit: 90, crit: 0 } }), t, r, ev);
+      const wt = a.weaponType, wp = a.weapon;
+      a.weaponType = "tome";
+      const t = chooseTarget(b, a, r);
+      a.weapon = { might: Math.round(wp.might / (smite ? 1 : 2)), hit: 90, crit: 0 };
+      if (t) strike(b, a, t, r, ev);
+      a.weaponType = wt; a.weapon = wp;
     } else if (a.boss && a.boss.phase >= 3 && r() < 0.5) {
       // phase 3: sweeping attack on the whole front row (everyone if no front row)
       const foes = aliveOf(b, 1 - a.side);

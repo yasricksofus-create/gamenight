@@ -584,6 +584,7 @@ body.mini .gm-snd input{display:none}
   }
   // visual effects (lib/fx.js): particles in the element's colours, lightning, shake, flash
   const FX = (fn, ...a) => { if (window.GMFX && scene.el && scene.el.isConnected) GMFX[fn](scene.el, ...a); };
+  const passSeen = {}; // last time a passive name popped over a unit
   function applyEvent(e, silent) {
     const U = scene.units;
     const setHp = (uid, hp) => { if (U[uid] && hp != null) U[uid].hp = hp; };
@@ -635,7 +636,7 @@ body.mini .gm-snd input{display:none}
         break;
       }
       // build passives (data/passives.js): a small coloured name over the unit
-      case "passive": if (!silent) { const P = info && info.passives; const f = P && P.families[e.fam]; popAt(e.u, e.name, f ? f.color : "#ffc94a"); } break;
+      case "passive": if (!silent && !(passSeen[e.u + e.name] > Date.now() - 1200) && (passSeen[e.u + e.name] = Date.now())) { const P = info && info.passives; const f = P && P.families[e.fam]; popAt(e.u, e.name, f ? f.color : "#ffc94a"); } break;
       case "charge": if (U[e.u]) { U[e.u].ch = e.n; refreshUnit(e.u); } if (!silent && e.spent) popAt(e.u, "Décharge ×" + e.spent, "#8a6bff", true); break;
       case "barrier": if (U[e.u]) { U[e.u].barrier = e.v; refreshUnit(e.u); } break;
       case "end": scene.ended = true; if (!silent) { banner(e.winner === 0 ? "Victoire !" : "Défaite…", e.winner === 0 ? "#7dff8a" : "#ff6b6b", true); if (e.winner === 0) FX("confetti"); else FX("flash", "#400010"); sfx(e.winner === 0 ? "victory" : "defeat", { vol: 0.7, exact: true }); } break;
