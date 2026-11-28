@@ -107,7 +107,7 @@ function makeFoe(floor, def, r, o) {
   const u = {
     uid: o.uid, name: (o.boss ? "Gardien : " : "") + name, cls: "monster", tags: [], weaponType, weapon: { might: 0, hit: 75, crit: 0 },
     stats: st, maxHp: st.hp, hp: st.hp, row, side: 1, debuff: { def: 0, res: 0 }, alive: true, boss: null, floor,
-    img: "monster-" + def.img + ".png", weakEl, resistEl, immune, affixes, perks, st: {}, skill: null, rare: !!o.rare,
+    img: "monster-" + def.img + ".png", weakEl, resistEl, immune, affixes, perks, st: {}, skills: [], rare: !!o.rare,
   };
   if (o.boss) {
     const w = def.weakEl.length ? def.weakEl : ["sacre"];

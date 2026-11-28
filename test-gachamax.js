@@ -137,6 +137,7 @@ const unit = (cls, lvl, extra) => R.makeUnit(Object.assign({ id: cls + lvl, name
     const DG = require("./games/gachamax/lib/dungeon");
     const s = SV.emptySave(OUT);
     ["epeiste", "mage", "soigneur"].forEach((cls, i) => { const c = R.newCharacter("c" + i, "T" + i, cls); c.level = 15; Object.assign(c.stats, R.averageStats(cls, 15)); s.chars.push(c); s.team.push(c.id); });
+    s.dungeon.floor = 9; s.dungeon.best = 8; // fights that last a few rounds
     SV.normalize(s, OUT); SV.advance(s, OUT);
     assert.ok(GM.ACTIONS.ult(s), "jauge vide : refusé");
     s.dungeon.ult = DG.ULT_MAX;
@@ -232,6 +233,34 @@ const unit = (cls, lvl, extra) => R.makeUnit(Object.assign({ id: cls + lvl, name
     const b = R.createBattle([side("x"), side("y")], { seed: 7 });
     const evs = R.runBattle(b);
     assert.ok(b.over && evs.some((e) => e.thorns) && evs.some((e) => e.t === "status") && evs.some((e) => e.t === "skill"));
+  });
+
+  await test("tree weapon nodes, skills that grow with stats, stats at the forge and the mine", async () => {
+    const T = SV.TREE;
+    const swordNode = T.NODES.find((n) => n.weapon === "sword"), bowNode = T.NODES.find((n) => n.weapon === "bow");
+    assert.ok(swordNode && bowNode);
+    assert.strictEqual(T.pathTo("archer", [], swordNode.id), null, "un archer ne prend pas un nœud d'épée");
+    assert.ok(T.pathTo("archer", [], bowNode.id), "un archer prend un nœud d'arc");
+    assert.ok(T.pathTo("voleur", [], swordNode.id), "une dague compte comme une épée");
+    // a saved sword node is dropped for an archer
+    const path = T.pathTo("epeiste", [], swordNode.id);
+    assert.deepStrictEqual(T.clean("archer", path).includes(swordNode.id), false);
+    // skills: 1 at level 1, 2 at level 10; their power follows the stats
+    assert.strictEqual(R.skillsFor("mage", 1).length, 1);
+    assert.strictEqual(R.skillsFor("mage", 10).length, 2);
+    assert.strictEqual(R.skillsFor("sage", 1).length, 2, "promu : les deux");
+    const fire = R.SKILLS.mage[0];
+    assert.ok(R.skillFlat(fire, { mag: 30 }) > R.skillFlat(fire, { mag: 10 }));
+    assert.strictEqual(R.skillCd(fire, { spd: 25 }), fire.cd - 1, "Vitesse 20+ : -1 tour");
+    assert.ok(/Magie/.test(R.skillText(fire, { mag: 20, spd: 5 }, 5)));
+    // Technique at the forge: always one step up with 200
+    const r = R.rng(1);
+    let up = 0; for (let i = 0; i < 200; i++) { const a = R.rng(i + 5), b = R.rng(i + 5); if (R.rollQuality(b, 200) > R.rollQuality(a, 0)) up++; }
+    assert.ok(up > 150, "qualité supérieure " + up);
+    // Force at the mine
+    const mine = { depth: 1, pick: 1 };
+    const weak = R.mineRates(mine, [{ stats: { str: 0 }, tags: [] }]).cuivre, strong = R.mineRates(mine, [{ stats: { str: 50 }, tags: [] }]).cuivre;
+    assert.ok(strong > weak);
   });
 
   await test("offline progress is capped at 12 h", async () => {

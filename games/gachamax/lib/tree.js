@@ -164,6 +164,23 @@ const KEYSTONE = {
   agile:  [["Tempête", { stats: { spd: 8 }, hp: -15 }], ["Rafale", { multi: 1, dmg: -25 }], ["Danse des ombres", { dodge: 25, element: "ombre" }], ["Main d'or", { gold: 40, mine: 30, dmg: -10 }]],
 };
 
+// ---------- weapon masteries: only a unit holding that weapon can take them ----------
+// weapon groups = the forge types (a dagger counts as a sword, dark magic as a tome)
+const WEAPON_NAMES = { sword: "Épée", lance: "Lance", axe: "Hache", bow: "Arc", tome: "Grimoire", staff: "Bâton" };
+const SECTOR_WEAPONS = { force: ["axe", "lance", "sword"], garde: ["lance", "sword", "axe"], soin: ["staff"], arcane: ["tome"], preci: ["bow", "sword"], agile: ["sword", "bow", "lance"] };
+const WEAPON_NOTABLE = {
+  sword: [["Maîtrise de l'épée", { dmg: 12, crit: 4 }], ["Lame affûtée", { crit: 8 }], ["Escrime", { hit: 8, stats: { spd: 2 } }]],
+  lance: [["Maîtrise de la lance", { dmg: 12, hit: 4 }], ["Phalange", { armor: 6, stats: { def: 2 } }], ["Pointe perçante", { pierce: 15 }]],
+  axe:   [["Maîtrise de la hache", { dmg: 15, hit: -3 }], ["Hache sanglante", { leech: 4, dmg: 5 }], ["Tranchant lourd", { crit: 6, stats: { str: 2 } }]],
+  bow:   [["Maîtrise de l'arc", { dmg: 12, hit: 6 }], ["Œil perçant", { crit: 8 }], ["Flèches lourdes", { pierce: 12, dmg: 5 }]],
+  tome:  [["Maîtrise des grimoires", { dmg: 12, stats: { mag: 2 } }], ["Incantation rapide", { hit: 6, crit: 4 }], ["Savoir ancien", { pierce: 10, stats: { mag: 2 } }]],
+  staff: [["Maîtrise du bâton", { heal: 15 }], ["Bâton de vie", { regen: 2, heal: 5 }], ["Bâton sacré", { stats: { mag: 3, res: 2 } }]],
+};
+// style notables that name a weapon are reserved to it too
+const STYLE_WEAPON = { "Flèches empoisonnées": "bow", "Traits enflammés": "bow", "Lames empoisonnées": "sword", "Bâton de combat": "staff" };
+const weaponOf = (cls) => { const info = R.classInfo(cls); return info ? R.forgeTypeOf(info.weapon) : null; };
+const allowed = (cls, n) => !n.weapon || n.weapon === weaponOf(cls);
+
 // ---------- readable text ----------
 const PCT = { dmg: "dégâts", heal: "soins", hp: "PV max", mine: "minage", gold: "or gagné", pierce: "Déf/Rés ennemie ignorée", leech: "vol de vie", thorns: "dégâts renvoyés", armor: "dégâts subis en moins", execute: "dégâts sous 30 % PV", chain: "rebond sur un 2e ennemi" };
 const sign = (v) => (v > 0 ? "+" : "") + v;
@@ -317,6 +334,22 @@ function scaled(fx, r) {
       if (n) { n.name = name; n.fx = fx; n.style = true; }
     });
   });
+  // 5c. weapon masteries: one notable in three (not the style ones) in each sector
+  SECTORS.forEach((s) => {
+    const list = NODES.filter((n) => n.kind === "notable" && n.sector === s.id && !n.style);
+    const used = {};
+    list.forEach((n, i) => {
+      if (i % 3 !== 1) return;
+      const w = SECTOR_WEAPONS[s.id][Math.floor(i / 3) % SECTOR_WEAPONS[s.id].length];
+      used[w] = (used[w] || 0) + 1;
+      const k = used[w] - 1, defs = WEAPON_NOTABLE[w];
+      const [name, fx] = defs[k % defs.length];
+      const round = Math.floor(k / defs.length);
+      n.name = name + (round ? " " + ["II", "III", "IV", "V", "VI", "VII"][Math.min(5, round - 1)] : "");
+      n.fx = scaled(fx, Math.hypot(n.x, n.y)); n.weapon = w;
+    });
+    NODES.filter((n) => n.style && STYLE_WEAPON[n.name]).forEach((n) => { n.weapon = STYLE_WEAPON[n.name]; });
+  });
   // 6. keystones: 4 per sector on the outer edge, each joined to the closest node
   SECTORS.forEach((s) => KEYSTONE[s.id].forEach(([name, fx], i) => {
     const p = polar(s.angle + (i - 1.5) * 12, 1680);
@@ -325,8 +358,27 @@ function scaled(fx, r) {
     const mid = add(Object.assign({ kind: "small", sector: s.id, name: s.name, fx: smallFx(s.id, 1500) }, { x: Math.round((near.x + p.x) / 2), y: Math.round((near.y + p.y) / 2) }));
     link(near.id, mid.id); link(mid.id, k.id);
   }));
-  NODES.forEach((n) => { n.text = fxText(n.fx); });
+  NODES.forEach((n) => { n.text = (n.weapon ? WEAPON_NAMES[n.weapon] + " seulement : " : "") + fxText(n.fx); n.icon = iconOf(n); });
 })();
+// picture shown in the node (games/gachamax/ui/)
+function iconOf(n) {
+  if (n.kind === "start") return "tree-start.png";
+  if (n.kind === "small") return "";
+  const fx = n.fx;
+  if (n.weapon) return "weapon-" + n.weapon + "-argent.png";
+  if (fx.element) return "el-" + fx.element + ".png";
+  if (fx.conv === "mag") return "st-mag.png";
+  if (fx.conv) return "st-def.png";
+  if (fx.multi || fx.crit || fx.execute || fx.dmg > 0) return fx.dmg > 0 && !fx.crit && !fx.multi && !fx.execute ? "st-str.png" : "st-crit.png";
+  if (fx.heal || fx.regen || fx.hp || fx.leech) return "st-hp.png";
+  if (fx.armor || fx.thorns) return "st-def.png";
+  if (fx.dodge) return "st-spd.png";
+  if (fx.hit || fx.pierce) return "st-skl.png";
+  if (fx.gold) return "icon-or.png";
+  if (fx.mine) return "icon-mine.png";
+  const st = Object.keys(fx.stats || {}).sort((a, b) => fx.stats[b] - fx.stats[a])[0];
+  return st ? "st-" + st + ".png" : "st-crit.png";
+}
 
 // ---------- rules ----------
 const sectorOf = (cls) => CLASS_SECTOR[R.familyOf(cls)] || "force";
@@ -339,14 +391,14 @@ function points(unit) {
 }
 function canTake(cls, taken, id) {
   const n = byId[id];
-  if (!n || n.kind === "start" || taken.includes(id)) return false;
+  if (!n || n.kind === "start" || taken.includes(id) || !allowed(cls, n)) return false;
   const start = startOf(cls);
   return n.links.some((l) => l === start || taken.includes(l));
 }
 // shortest list of nodes to take to reach `id` (like PoE: click far away, the path is taken)
 function pathTo(cls, taken, id) {
   const n = byId[id];
-  if (!n || n.kind === "start" || taken.includes(id)) return null;
+  if (!n || n.kind === "start" || taken.includes(id) || !allowed(cls, n)) return null;
   const owned = new Set(taken.concat([startOf(cls)]));
   // search from the target back toward what the unit owns; other classes' starts are walls
   const next = { [id]: null }, q = [id];
@@ -355,7 +407,7 @@ function pathTo(cls, taken, id) {
     for (const l of byId[cur].links) {
       if (l in next) continue;
       if (owned.has(l)) { const out = []; let x = cur; while (x) { out.push(x); x = next[x]; } return out; } // owned side first
-      if (byId[l].kind === "start") continue;
+      if (byId[l].kind === "start" || !allowed(cls, byId[l])) continue; // other weapons' nodes are walls
       next[l] = cur; q.push(l);
     }
   }
@@ -363,7 +415,7 @@ function pathTo(cls, taken, id) {
 }
 // keep only nodes that form a path from the start (old save, changed tree...)
 function clean(cls, taken) {
-  const want = new Set((taken || []).filter((id) => byId[id] && byId[id].kind !== "start"));
+  const want = new Set((taken || []).filter((id) => byId[id] && byId[id].kind !== "start" && allowed(cls, byId[id])));
   const out = [], seen = new Set([startOf(cls)]), queue = [startOf(cls)];
   while (queue.length) {
     const id = queue.shift();
@@ -420,11 +472,12 @@ function data() {
   cached = {
     sectors: SECTORS.map((s) => ({ id: s.id, name: s.name, color: s.color })),
     elements: ELEMENTS,
-    // [id, kind, sectorIndex, x, y, name ("" for small nodes), text, style(0/1), links as indexes]
+    weapons: WEAPON_NAMES, classWeapon: Object.fromEntries(Object.keys(R.CLASSES).concat(Object.keys(R.PROMOTIONS)).map((c) => [c, weaponOf(c)])),
+    // [id, kind, sectorIndex, x, y, name ("" for small nodes), text, style(0/1), links as indexes, weapon ("" = any), icon]
     nodes: NODES.map((n) => [n.id, KIND[n.kind], SECTORS.findIndex((s) => s.id === n.sector), n.x, n.y,
-      n.kind === "small" ? "" : n.name, n.text, n.style ? 1 : 0, n.links.map((l) => idx[l])]),
+      n.kind === "small" ? "" : n.name, n.text, n.style ? 1 : 0, n.links.map((l) => idx[l]), n.weapon || "", n.icon || ""]),
   };
   return cached;
 }
 
-module.exports = { SEED, SECTORS, CLASS_SECTOR, ELEMENTS, NODES, byId, sectorOf, startOf, points, canTake, pathTo, clean, bonus, apply, summary, resetCost, fxText, data };
+module.exports = { WEAPON_NAMES, weaponOf, allowed, SEED, SECTORS, CLASS_SECTOR, ELEMENTS, NODES, byId, sectorOf, startOf, points, canTake, pathTo, clean, bonus, apply, summary, resetCost, fxText, data };

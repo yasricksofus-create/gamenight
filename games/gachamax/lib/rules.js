@@ -288,10 +288,12 @@
     const mats = {}; mats[TIERS[w.tier].mat] = 3 * (w.plus + 1);
     return { gold: 25 * (w.plus + 1) * (w.plus + 1) * (w.tier + 1), mats };
   }
-  function rollQuality(r) {
-    let x = r() * 100;
-    for (let i = 0; i < QUALITIES.length; i++) { x -= QUALITIES[i].rate; if (x < 0) return i; }
-    return 0;
+  // skill: the best Technique among the player's characters -> skill/2 % chance of one quality step up
+  function rollQuality(r, skill) {
+    let x = r() * 100, q = 0;
+    for (let i = 0; i < QUALITIES.length; i++) { x -= QUALITIES[i].rate; if (x < 0) { q = i; break; } }
+    if (skill && q < QUALITIES.length - 1 && r() * 100 < skill / 2) q++;
+    return q;
   }
 
   // ======================================================================
@@ -305,7 +307,6 @@
     const ws = weaponStats(src.weapon || null, wType);
     const stats = Object.assign({}, src.stats);
     if (ws.stats) Object.keys(ws.stats).forEach((k) => { stats[k] = (stats[k] || 0) + ws.stats[k]; }); // unique weapon bonus
-    const sk = SKILLS[familyOf(src.cls)];
     return {
       uid: src.uid || src.id, owner: src.owner || null, name: src.name, cls: src.cls, className: info.name,
       tags: info.tags.slice(), weaponType: wType, weapon: ws,
@@ -313,7 +314,8 @@
       tactic: src.tactic || "attaque", side: src.side || 0, debuff: { def: 0, res: 0 }, alive: true,
       boss: src.boss || null, art: src.art || null,
       perks: Object.assign({ dmg: 0, heal: 0, hit: 0, crit: 0, mine: 0 }, src.perks || {}), // awakening tree (lib/tree.js)
-      skill: sk && !src.boss ? { id: familyOf(src.cls), cd: 1 } : null,  // class skill, ready after 1 round
+      // class skills (ready after 1 round). A unit without a level (old code) gets the 1st only.
+      skills: src.boss || src.cls === "monster" ? [] : skillsFor(src.cls, src.level || 1).map(({ i }) => ({ id: familyOf(src.cls), i, cd: 1 })),
       st: {},                                                          // status effects (burn, freeze…)
       weakEl: src.weakEl || [], resistEl: src.resistEl || [], immune: src.immune || [], // monsters
       affixes: src.affixes || [],
@@ -331,22 +333,70 @@
   }
   const STATUS_NAMES = { burn: "Brûlure", poison: "Poison", bleed: "Saignement", freeze: "Gelé", chill: "Ralenti", shock: "Choc", curse: "Malédiction", mark: "Éclipse", stun: "Étourdi", taunt: "Provocation" };
 
-  // Class skills (one per class family). Used automatically when ready (cooldown in rounds),
-  // and all at once by the ULTIMATE. kind: one / all / front / back / heal / taunt / curse
+  // Class skills: TWO per class family (the 2nd at level 10, or right away for a promoted
+  // hero). Their power comes from the unit's STATS: `scale` adds stat x coef to the attack
+  // (e.g. { mag: 0.4 } = +40 % of the Magie), so every character hits differently.
+  //   kind: one / all / front / back (enemies) · heal / cleanse / buff / taunt (allies)
+  //   hits: several blows · sure: never misses · drain: % of the damage healed · stun: base %
+  //   heal: { mag, res } coefs · buff: % damage for 2 rounds (+ buffStat / 2)
+  // Cooldown in rounds; Vitesse 20+ = -1 round, 40+ = -2 rounds (never under 1).
+  const SK = (name, kind, cd, o) => Object.assign({ name, kind, cd, mult: 1, lvl: 1 }, o);
   const SKILLS = {
-    epeiste:  { name: "Lame tournoyante", kind: "front", mult: 0.8, cd: 3 },
-    lancier:  { name: "Percée", kind: "one", mult: 1.3, pierce: 40, cd: 3 },
-    hachier:  { name: "Fendoir", kind: "one", mult: 1.9, cd: 4 },
-    mage:     { name: "Boule de feu", kind: "all", mult: 0.6, el: "feu", cd: 3 },
-    soigneur: { name: "Soin de groupe", kind: "heal", mult: 0.6, cd: 4 },
-    chaman:   { name: "Nuée toxique", kind: "all", mult: 0.4, el: "poison", cd: 4 },
-    archer:   { name: "Pluie de flèches", kind: "all", mult: 0.5, cd: 3 },
-    voleur:   { name: "Coup sournois", kind: "one", mult: 1.4, crit: 100, cd: 4 },
-    cavalier: { name: "Charge", kind: "one", mult: 1.5, stun: 30, cd: 4 },
-    pegase:   { name: "Piqué", kind: "back", mult: 1.4, cd: 3 },
-    wyverne:  { name: "Souffle", kind: "front", mult: 0.8, el: "feu", cd: 4 },
-    armure:   { name: "Provocation", kind: "taunt", cd: 4 },
+    epeiste:  [SK("Lame tournoyante", "front", 3, { mult: 0.7, scale: { spd: 0.5 } }),
+               SK("Danse des lames", "one", 4, { mult: 0.45, hits: 3, scale: { skl: 0.4 }, lvl: 10 })],
+    lancier:  [SK("Percée", "one", 3, { mult: 1.2, pierce: 30, scale: { str: 0.3, skl: 0.3 } }),
+               SK("Balayage", "front", 4, { mult: 0.8, stun: 15, scale: { str: 0.4 }, lvl: 10 })],
+    hachier:  [SK("Fendoir", "one", 4, { mult: 1.8, scale: { str: 0.6 } }),
+               SK("Cri de guerre", "buff", 5, { buff: 20, buffStat: "str", lvl: 10 })],
+    mage:     [SK("Boule de feu", "all", 3, { mult: 0.55, el: "feu", scale: { mag: 0.4 } }),
+               SK("Javelot de glace", "one", 3, { mult: 1.4, el: "glace", scale: { mag: 0.6 }, lvl: 10 })],
+    soigneur: [SK("Soin de groupe", "heal", 4, { heal: { mag: 0.6, res: 0.3 } }),
+               SK("Purification", "cleanse", 4, { heal: { mag: 0.3, lck: 0.3 }, lvl: 10 })],
+    chaman:   [SK("Nuée toxique", "all", 4, { mult: 0.35, el: "poison", scale: { mag: 0.3 } }),
+               SK("Drain d'âme", "one", 4, { mult: 1.2, el: "ombre", drain: 50, scale: { mag: 0.5 }, lvl: 10 })],
+    archer:   [SK("Pluie de flèches", "all", 3, { mult: 0.45, scale: { skl: 0.4 } }),
+               SK("Tir visé", "one", 4, { mult: 1.6, sure: true, crit: 10, scale: { skl: 0.6, lck: 0.2 }, lvl: 10 })],
+    voleur:   [SK("Coup sournois", "one", 4, { mult: 1.3, crit: 100, scale: { spd: 0.4 } }),
+               SK("Lames empoisonnées", "one", 3, { mult: 0.8, el: "poison", stacks: 2, scale: { lck: 0.4 }, lvl: 10 })],
+    cavalier: [SK("Charge", "one", 4, { mult: 1.4, stun: 20, scale: { str: 0.3, spd: 0.3 } }),
+               SK("Étendard", "buff", 5, { buff: 15, buffStat: "lck", lvl: 10 })],
+    pegase:   [SK("Piqué", "back", 3, { mult: 1.3, scale: { spd: 0.5 } }),
+               SK("Vent céleste", "heal", 5, { heal: { res: 0.5, spd: 0.2 }, lvl: 10 })],
+    wyverne:  [SK("Souffle", "front", 4, { mult: 0.7, el: "feu", scale: { str: 0.3 } }),
+               SK("Écrasement", "one", 4, { mult: 1.5, stun: 15, scale: { def: 0.5 }, lvl: 10 })],
+    armure:   [SK("Provocation", "taunt", 4, { fort: { def: 0.6 } }),
+               SK("Riposte", "one", 3, { mult: 1.0, scale: { def: 0.8 }, lvl: 10 })],
   };
+  const skillFlat = (sk, stats) => Math.round(Object.entries(sk.scale || {}).reduce((t, [k, c]) => t + (stats[k] || 0) * c, 0));
+  const skillCd = (sk, stats) => Math.max(1, sk.cd - (stats.spd >= 40 ? 2 : stats.spd >= 20 ? 1 : 0));
+  const healOf = (sk, a) => Math.round(Object.entries(sk.heal || {}).reduce((t, [k, c]) => t + (a.stats[k] || 0) * c, 0) + a.weapon.might * 0.5);
+  // the skills a unit can use (level 10 unlocks the 2nd, a promoted hero has both)
+  function skillsFor(cls, level, created) {
+    const list = SKILLS[familyOf(cls)] || [];
+    const info = classInfo(cls);
+    return list.map((sk, i) => ({ i, sk })).filter(({ sk }) => (info && info.tier === 2) || (level || 1) >= sk.lvl);
+  }
+  // text for the phone, with the numbers of THIS unit
+  const KIND_TEXT = { one: "un ennemi", all: "tous les ennemis", front: "le rang avant", back: "le rang arrière", heal: "soigne toute l'équipe", cleanse: "retire les malus de l'équipe et la soigne", buff: "bonus de dégâts à l'équipe (2 tours)", taunt: "attire les coups sur lui (2 tours)" };
+  const pctTxt = (v) => Math.round(v * 100) + " %";
+  function skillText(sk, stats, might) {
+    const parts = [KIND_TEXT[sk.kind]];
+    if (sk.scale) parts.push(`${pctTxt(sk.mult)} des dégâts + ${Object.entries(sk.scale).map(([k, c]) => pctTxt(c) + " " + STAT_NAMES[k]).join(" + ")} (+${skillFlat(sk, stats)})`);
+    if (sk.hits) parts.push(sk.hits + " coups");
+    if (sk.el) parts.push("élément " + ELEMENT_NAMES[sk.el]);
+    if (sk.pierce) parts.push(`ignore ${sk.pierce} % de la Défense`);
+    if (sk.crit) parts.push(sk.crit >= 100 ? "critique assuré" : `+${sk.crit} critique`);
+    if (sk.sure) parts.push("ne rate jamais");
+    if (sk.stun) parts.push(`étourdit (${sk.stun} % + Force/2)`);
+    if (sk.drain) parts.push(`rend ${sk.drain} % des dégâts en PV`);
+    if (sk.stacks) parts.push(`${sk.stacks} doses de poison`);
+    if (sk.heal) parts.push(`${Object.entries(sk.heal).map(([k, c]) => pctTxt(c) + " " + STAT_NAMES[k]).join(" + ")} (≈ ${Math.round(Object.entries(sk.heal).reduce((t, [k, c]) => t + (stats[k] || 0) * c, 0) + (might || 0) * 0.5)} PV)`);
+    if (sk.buff) parts.push(`+${sk.buff + Math.floor((stats[sk.buffStat] || 0) / 2)} % (${sk.buff} + ${STAT_NAMES[sk.buffStat]}/2)`);
+    if (sk.fort) parts.push(`-${Math.min(60, Math.round((stats.def || 0) * sk.fort.def))} % de dégâts subis (Défense x${sk.fort.def})`);
+    const cd = skillCd(sk, stats);
+    parts.push(`recharge ${cd} tour${cd > 1 ? "s" : ""}${cd < sk.cd ? " (Vitesse)" : ""}`);
+    return parts.join(" · ");
+  }
 
   // Rare monsters' affixes (dungeon)
   const AFFIXES = {
@@ -379,7 +429,7 @@
     if (kind === "mag" && d.tags.includes("armored")) might *= 2;                 // magie efficace contre les armures
     if (d.boss && d.boss.weak && d.boss.weak.includes(a.weaponType)) might = Math.round(might * 1.5);
     const atkStat = pk.conv === "def" ? a.stats.def : kind === "mag" ? a.stats.mag : a.stats.str;
-    const atk = atkStat + might + tri;
+    const atk = atkStat + might + tri + (o.flat || 0);
     const guard = d.guarding ? 1.3 : 1;
     const useRes = kind === "mag" || (elemental && el !== "poison");
     let defv = (useRes ? Math.max(0, d.stats.res - d.debuff.res) : Math.max(0, d.stats.def - d.debuff.def)) * guard;
@@ -395,11 +445,13 @@
     if (dst.shock) mult *= 1.15;
     if (dst.mark) mult *= 1.3;
     if (ast.curse) mult *= 0.85;
+    if (ast.rage) mult *= 1 + (ast.ragePct || 0) / 100;                       // "Cri de guerre", "Étendard"
+    if (dst.fort) mult *= 1 - Math.min(60, dst.fortPct || 0) / 100;           // "Provocation"
     if (a.enraged) mult *= a.boss ? 2 : 1.5;
     dmg = mult === 0 ? 0 : Math.max(1, Math.round(dmg * mult));
     let hit = (pk.hit || 0) + a.weapon.hit + a.stats.skl * 2 + Math.floor(a.stats.lck / 2) + tri * 15 - (a.tags.includes("clumsy") ? 10 : 0) - (a.guarding ? 15 : 0) - (ast.chill ? 15 : 0);
     hit -= d.stats.spd * 2 + d.stats.lck + (dk.dodge || 0);
-    hit = pk.alwaysHit || o.crit ? 100 : clamp(Math.round(hit), 5, 100);
+    hit = pk.alwaysHit || o.sure || o.crit >= 100 ? 100 : clamp(Math.round(hit), 5, 100);
     let crit = (pk.crit || 0) + (o.crit || 0) + a.weapon.crit + Math.floor(a.stats.skl / 2) + (a.tags.includes("crit") ? 15 : 0) - d.stats.lck;
     crit = pk.noCrit ? 0 : clamp(Math.round(crit), 0, 100);
     const doubles = !o.noDouble && (!!pk.multi || a.stats.spd >= d.stats.spd + 4);
@@ -428,7 +480,7 @@
       u.side = side; units.push(u);
       // units built elsewhere (monsters, old saves) get the fields the engine reads
       u.st = u.st || {}; u.affixes = u.affixes || []; u.weakEl = u.weakEl || []; u.resistEl = u.resistEl || []; u.immune = u.immune || []; u.perks = u.perks || {};
-      if (u.skill === undefined) u.skill = null;
+      if (!Array.isArray(u.skills)) u.skills = [];
     }));
     return { units, round: 0, queue: [], rng: (opts.seed >>> 0) || 1, maxRounds: opts.maxRounds || 40,
       timeoutWinner: opts.timeoutWinner == null ? null : opts.timeoutWinner, over: false, winner: null, bonus: [0, 0], summons: 0 };
@@ -441,7 +493,7 @@
     b.queue = order.map((x) => x.u.uid);
     // a boss in phase 2+ and "Rapide" monsters act twice per round
     b.units.filter((u) => u.alive && ((u.boss && u.boss.phase >= 2) || u.affixes.includes("rapide"))).forEach((u) => b.queue.push(u.uid));
-    b.units.forEach((u) => { u.guarding = false; if (u.skill && u.skill.cd > 0) u.skill.cd--; });
+    b.units.forEach((u) => { u.guarding = false; (u.skills || []).forEach((k) => { if (k.cd > 0) k.cd--; }); });
     // "regen" perks (tree): each unit heals its whole side a little at the start of a round
     b.units.filter((u) => u.alive && u.perks && u.perks.regen).forEach((u) => {
       aliveOf(b, u.side).forEach((x) => { x.hp = Math.min(x.maxHp, x.hp + u.perks.regen); });
@@ -480,7 +532,7 @@
     return 0;
   }
   // status after a hit, and the COMBOS when two elements meet on the same target
-  function applyElement(b, a, d, el, dmg, crit, r, ev) {
+  function applyElement(b, a, d, el, dmg, crit, r, ev, stacks) {
     if (!d.alive && el !== "feu") return;
     const st = d.st, foesOfD = () => aliveOf(b, d.side).filter((u) => u !== d);
     const combo = (name, extraDmg, targets) => {
@@ -490,10 +542,13 @@
     if (el === "feu") {
       if (st.freeze || st.chill) { delete st.freeze; delete st.chill; combo("Vapeur", dmg * 0.5); }
       else if (st.poison) { const n = st.poison.n; delete st.poison; combo("Explosion toxique", dmg * 0.15 * n, aliveOf(b, d.side)); }
-      if (d.alive) { st.burn = { t: 3, dmg: Math.max(1, Math.round(dmg * 0.2)) }; ev.push({ t: "status", u: d.uid, s: "burn" }); }
+      // burn: 20 % of the hit + Magie / 4 per turn
+      if (d.alive) { st.burn = { t: 3, dmg: Math.max(1, Math.round(dmg * 0.2 + a.stats.mag / 4)) }; ev.push({ t: "status", u: d.uid, s: "burn" }); }
     } else if (el === "glace") {
       if (st.burn) { delete st.burn; combo("Choc thermique", dmg * 0.4); }
-      if (d.alive && r() * 100 < (d.boss ? 8 : 25)) { st.freeze = 1; ev.push({ t: "status", u: d.uid, s: "freeze" }); }
+      // freeze chance: 15 % + (Technique + Chance) / 4 - target's Résistance / 3 (bosses: a third)
+      const fz = clamp(15 + (a.stats.skl + a.stats.lck) / 4 - d.stats.res / 3, 5, 60) * (d.boss ? 0.35 : 1);
+      if (d.alive && r() * 100 < fz) { st.freeze = 1; ev.push({ t: "status", u: d.uid, s: "freeze" }); }
       else if (d.alive) { st.chill = 2; ev.push({ t: "status", u: d.uid, s: "chill" }); }
     } else if (el === "foudre") {
       if (st.poison) { const p = st.poison; foesOfD().forEach((x) => { x.st.poison = { n: p.n, t: 3, dmg: p.dmg }; }); combo("Toxine électrique", dmg * 0.2, foesOfD()); }
@@ -501,15 +556,16 @@
       const other = foesOfD();
       if (other.length) hurt(b, a, r.pick(other), Math.max(1, Math.round(dmg * (35 + ((a.perks || {}).chain || 0)) / 100)), ev, { chain: true, el: "foudre" });
     } else if (el === "poison") {
+      // poison: up to 5 doses, each 10 % of the hit + Magie / 5 per turn
       const p = st.poison || { n: 0, t: 3, dmg: 0 };
-      p.n = Math.min(5, p.n + 1); p.t = 3; p.dmg = Math.max(p.dmg, Math.max(1, Math.round(dmg * 0.1)));
+      p.n = Math.min(5, p.n + (stacks || 1)); p.t = 3; p.dmg = Math.max(p.dmg, Math.max(1, Math.round(dmg * 0.1 + a.stats.mag / 5)));
       st.poison = p; ev.push({ t: "status", u: d.uid, s: "poison", n: p.n });
     } else if (el === "sacre") {
       if (st.curse) { delete st.curse; st.mark = 2; combo("Éclipse", dmg * 0.3); }
     } else if (el === "ombre") {
       st.curse = 2; ev.push({ t: "status", u: d.uid, s: "curse" });
     } else if (el === "phys" && crit) {
-      st.bleed = { t: 2, dmg: Math.max(1, Math.round(dmg * 0.25)) }; ev.push({ t: "status", u: d.uid, s: "bleed" });
+      st.bleed = { t: 2, dmg: Math.max(1, Math.round(dmg * 0.25 + a.stats.str / 5)) }; ev.push({ t: "status", u: d.uid, s: "bleed" });
     }
   }
   function strike(b, a, d, r, ev, mult, o) {
@@ -531,8 +587,10 @@
         if (dmg > 0) {
           const leech = (pk.leech || 0) + (pv.el === "ombre" ? 8 : 0) + (a.affixes.includes("vampire") ? 20 : 0);
           if (leech && a.alive && a.hp < a.maxHp) { const amount = Math.min(a.maxHp - a.hp, Math.max(1, Math.round(dmg * leech / 100))); a.hp += amount; ev.push({ t: "heal", a: a.uid, d: a.uid, amount, hp: a.hp, leech: true }); }
-          applyElement(b, a, d, pv.el, dmg, crit, r, ev);
-          if (o.stun && d.alive && r() * 100 < o.stun) { d.st.stun = 1; ev.push({ t: "status", u: d.uid, s: "stun" }); }
+          applyElement(b, a, d, pv.el, dmg, crit, r, ev, o.stacks);
+          // stun chance: the skill's base + Force / 2 - target's Défense / 3 (bosses: a third)
+          const stun = o.stun ? clamp(o.stun + a.stats.str / 2 - d.stats.def / 3, 5, 80) * (d.boss ? 0.35 : 1) : 0;
+          if (stun && d.alive && r() * 100 < stun) { d.st.stun = 1; ev.push({ t: "status", u: d.uid, s: "stun" }); }
           const thorns = (dk.thorns || 0) + (d.affixes.includes("reflet") ? 30 : 0);
           if (thorns && a.alive) hurt(b, d, a, Math.max(1, Math.round(dmg * thorns / 100)), ev, { thorns: true });
         }
@@ -544,7 +602,9 @@
     const st = u.st;
     ["burn", "poison", "bleed"].forEach((k) => {
       if (!st[k] || !u.alive) return;
-      const dmg = st[k].dmg * (k === "poison" ? st[k].n : 1);
+      // Résistance softens burn and poison, Défense softens bleeding (down to 40 %)
+      const soft = Math.max(0.4, 1 - (k === "bleed" ? u.stats.def : u.stats.res) / 150);
+      const dmg = Math.max(1, Math.round(st[k].dmg * (k === "poison" ? st[k].n : 1) * soft));
       u.hp = Math.max(0, u.hp - dmg);
       ev.push({ t: "dot", u: u.uid, s: k, dmg, hp: u.hp });
       if (--st[k].t <= 0) delete st[k];
@@ -555,23 +615,33 @@
     let skip = null;
     if (st.freeze) { skip = "freeze"; delete st.freeze; }
     else if (st.stun) { skip = "stun"; delete st.stun; }
-    ["chill", "shock", "curse", "mark", "taunt"].forEach((k) => { if (st[k] && --st[k] <= 0) delete st[k]; });
+    ["chill", "shock", "curse", "mark", "taunt", "rage", "fort"].forEach((k) => { if (st[k] && --st[k] <= 0) { delete st[k]; delete st[k + "Pct"]; } });
     if (skip && u.alive) ev.push({ t: "skip", u: u.uid, s: skip });
     return !u.alive || !!skip;
   }
-  // a class skill (also used by the ultimate, with power x1.5)
-  function useSkill(b, a, r, ev, power) {
-    const sk = SKILLS[a.skill.id];
+  const BAD = ["burn", "poison", "bleed", "freeze", "chill", "stun", "curse", "shock", "mark"];
+  // a class skill (also used by the ultimate, with power x1.5). slot: an entry of a.skills
+  function useSkill(b, a, r, ev, power, slot) {
+    const sk = SKILLS[slot.id] && SKILLS[slot.id][slot.i];
     if (!sk) return false;
-    // the awakening-tree style wins over the skill's own element (a frost mage's fireball is made of ice)
-    const o = { skill: sk.name, el: (a.perks || {}).element || sk.el, pierce: sk.pierce, crit: sk.crit, stun: sk.stun, noDouble: true };
     const foes = aliveOf(b, 1 - a.side), allies = aliveOf(b, a.side);
-    if (sk.kind === "heal") {
+    const pw = power || 1;
+    if (sk.kind === "heal" || sk.kind === "cleanse") {
       ev.push({ t: "skill", a: a.uid, name: sk.name });
-      allies.forEach((u) => { const amount = Math.min(u.maxHp - u.hp, Math.round((a.stats.mag + a.weapon.might) * sk.mult * (power || 1) * (1 + ((a.perks || {}).heal || 0) / 100))); if (amount > 0) { u.hp += amount; ev.push({ t: "heal", a: a.uid, d: u.uid, amount, hp: u.hp }); } });
+      const base = healOf(sk, a) * pw * (1 + ((a.perks || {}).heal || 0) / 100);
+      allies.forEach((u) => {
+        if (sk.kind === "cleanse") { const had = BAD.filter((k) => u.st[k]); had.forEach((k) => delete u.st[k]); if (had.length) ev.push({ t: "cleanse", u: u.uid }); }
+        const amount = Math.min(u.maxHp - u.hp, Math.max(1, Math.round(base)));
+        if (amount > 0) { u.hp += amount; ev.push({ t: "heal", a: a.uid, d: u.uid, amount, hp: u.hp }); }
+      });
+    } else if (sk.kind === "buff") {
+      ev.push({ t: "skill", a: a.uid, name: sk.name });
+      const pct = Math.round((sk.buff + Math.floor((a.stats[sk.buffStat] || 0) / 2)) * pw);
+      allies.forEach((u) => { u.st.rage = 2; u.st.ragePct = pct; ev.push({ t: "status", u: u.uid, s: "rage" }); });
     } else if (sk.kind === "taunt") {
       ev.push({ t: "skill", a: a.uid, name: sk.name });
       a.st.taunt = 2; a.guarding = true; ev.push({ t: "status", u: a.uid, s: "taunt" });
+      if (sk.fort) { a.st.fort = 2; a.st.fortPct = Math.round(a.stats.def * sk.fort.def * pw); }
     } else {
       if (!foes.length) return false;
       let targets;
@@ -579,18 +649,49 @@
       else if (sk.kind === "front") { const f = foes.filter((u) => u.row === "front"); targets = f.length ? f : foes; }
       else { const t = chooseTarget(b, a, r, sk.kind); targets = t ? [t] : []; }
       ev.push({ t: "skill", a: a.uid, name: sk.name });
+      // the awakening-tree style wins over the skill's own element (a frost mage's fireball is made of ice)
+      const o = { skill: sk.name, el: (a.perks || {}).element || sk.el, pierce: sk.pierce, crit: sk.crit, stun: sk.stun, sure: sk.sure, stacks: sk.stacks,
+        flat: skillFlat(sk, a.stats), noDouble: true };
       // healers' skills that hit use light magic
       const att = isHealer(a) ? Object.assign({}, a, { weaponType: "tome" }) : a;
-      targets.forEach((d) => strike(b, att, d, r, ev, sk.mult * (power || 1), o));
+      const from = ev.length;
+      targets.forEach((d) => { for (let h = 0; h < (sk.hits || 1) && d.alive; h++) strike(b, att, d, r, ev, sk.mult * pw, o); });
+      if (sk.drain && a.alive) {
+        const dealt = ev.slice(from).filter((e) => e.t === "attack" && e.a === a.uid && e.hit).reduce((t, e) => t + e.dmg, 0);
+        const amount = Math.min(a.maxHp - a.hp, Math.round(dealt * sk.drain / 100));
+        if (amount > 0) { a.hp += amount; ev.push({ t: "heal", a: a.uid, d: a.uid, amount, hp: a.hp, leech: true }); }
+      }
     }
-    a.skill.cd = sk.cd;
+    slot.cd = skillCd(sk, a.stats);
     return true;
   }
-  // ULTIMATE (dungeon, the player taps it): every unit of the side uses its skill at once, x1.5
+  // which ready skill is worth using now? (null = none)
+  function pickSkill(b, a, any) {
+    const allies = aliveOf(b, a.side), foes = aliveOf(b, 1 - a.side);
+    let best = null, bestScore = 0;
+    (a.skills || []).forEach((slot) => {
+      if (!any && slot.cd > 0) return;
+      const sk = SKILLS[slot.id] && SKILLS[slot.id][slot.i];
+      if (!sk) return;
+      let score = 0;
+      if (sk.kind === "heal") score = allies.some((u) => u.hp < u.maxHp * 0.6) ? 3 : 0;
+      else if (sk.kind === "cleanse") score = allies.some((u) => BAD.some((k) => u.st[k])) ? 2.5 : allies.some((u) => u.hp < u.maxHp * 0.5) ? 1 : 0;
+      else if (sk.kind === "buff") score = allies.some((u) => u.st.rage) ? 0 : 2;
+      else if (sk.kind === "taunt") score = allies.length > 1 && !a.st.taunt ? 1.5 : 0;
+      else score = sk.mult * (sk.hits || 1) * (sk.kind === "all" ? foes.length : sk.kind === "front" ? Math.max(1, foes.filter((u) => u.row === "front").length) : 1);
+      if (score > bestScore) { bestScore = score; best = slot; }
+    });
+    return best;
+  }
+  // ULTIMATE (dungeon, the player taps it): every unit of the side uses its best skill at once, x1.5
   function ultimate(b, side, ev) {
     const r = rng(b.rng);
     ev.push({ t: "ult", side });
-    aliveOf(b, side).filter((u) => u.skill).forEach((u) => { if (!b.over) useSkill(b, u, r, ev, 1.5); });
+    aliveOf(b, side).forEach((u) => {
+      if (b.over) return;
+      const slot = pickSkill(b, u, true) || (u.skills || [])[0];
+      if (slot) useSkill(b, u, r, ev, 1.5, slot);
+    });
     b.units.filter((u) => u.boss && u.alive).forEach((u) => bossPhase(b, u, ev));
     if (!aliveOf(b, 0).length || !aliveOf(b, 1).length) finish(b, ev, false);
     b.rng = r.state();
@@ -614,7 +715,7 @@
     b.summons++;
     const m = { uid: a.uid + "-s" + b.summons, name: "Sbire", cls: "monster", tags: [], weaponType: "axe", weapon: { might: 0, hit: 70, crit: 0 },
       stats: Object.assign({}, a.stats, { hp: Math.round(a.maxHp * 0.25) }), maxHp: Math.round(a.maxHp * 0.25), hp: Math.round(a.maxHp * 0.25),
-      row: "front", side: a.side, debuff: { def: 0, res: 0 }, alive: true, boss: null, art: a.art, perks: {}, st: {}, weakEl: a.weakEl, resistEl: a.resistEl, immune: [], affixes: [], skill: null, img: a.img };
+      row: "front", side: a.side, debuff: { def: 0, res: 0 }, alive: true, boss: null, art: a.art, perks: {}, st: {}, weakEl: a.weakEl, resistEl: a.resistEl, immune: [], affixes: [], skills: [], img: a.img };
     b.units.push(m);
     ev.push({ t: "summon", a: a.uid, u: { uid: m.uid, name: m.name, hp: m.hp, maxHp: m.maxHp, img: m.img, side: m.side, row: m.row } });
   }
@@ -636,12 +737,9 @@
     const allies = aliveOf(b, a.side);
     if (a.tactic === "defense") a.guarding = true;
     summon(b, a, ev);
-    // class skill when ready (healers keep theirs for when someone is hurt)
-    if (a.skill && a.skill.cd <= 0 && SKILLS[a.skill.id]) {
-      const sk = SKILLS[a.skill.id];
-      const want = sk.kind === "heal" ? allies.some((u) => u.hp < u.maxHp * 0.6) : sk.kind === "taunt" ? allies.length > 1 : true;
-      if (want && useSkill(b, a, r, ev)) { endStep(b, ev); b.rng = r.state(); return ev; }
-    }
+    // a class skill when one is ready and useful (lib: pickSkill)
+    const slot = pickSkill(b, a, false);
+    if (slot && useSkill(b, a, r, ev, 1, slot)) { endStep(b, ev); b.rng = r.state(); return ev; }
     // healers: heal the most hurt ally (tactic "soin" heals sooner)
     if (isHealer(a)) {
       const limit = a.tactic === "soin" ? 0.9 : 0.7;
@@ -716,7 +814,9 @@
   }
   function killRewards(floor, team) {
     const n = Math.max(1, floor);
-    const loot = (team.some((u) => u.tags.includes("loot")) ? 1.2 : 1) * (1 + team.reduce((s, u) => s + ((u.perks || {}).gold || 0), 0) / 100);
+    // gold: thieves +20 %, tree "or gagné", and the team's average Chance (+1 % per point)
+    const avgLck = team.length ? team.reduce((s, u) => s + (u.stats.lck || 0), 0) / team.length : 0;
+    const loot = (team.some((u) => u.tags.includes("loot")) ? 1.2 : 1) * (1 + team.reduce((s, u) => s + ((u.perks || {}).gold || 0), 0) / 100) * (1 + avgLck / 100);
     const boss = n % DUNGEON.bossEvery === 0 ? 5 : 1;
     return { xp: Math.round((4 + n * 1.2) * boss), gold: Math.round((2 + n) * loot * boss) };
   }
@@ -786,7 +886,8 @@
     const unlocked = MATERIALS.filter((m) => mine.depth >= m.depth);
     const wsum = unlocked.reduce((s, m) => s + m.weight, 0);
     let total = 0.25 * (1 + 0.25 * (mine.pick - 1));
-    total *= 1 + 0.5 * miners.length + 0.15 * miners.filter((u) => u.tags.includes("loot")).length;
+    // each miner: +40 % and +1.2 % per point of Force (thieves +15 %)
+    total *= 1 + miners.reduce((s, u) => s + 0.4 + (u.stats.str || 0) * 0.012, 0) + 0.15 * miners.filter((u) => u.tags.includes("loot")).length;
     total *= 1 + miners.reduce((s, u) => s + ((u.perks || {}).mine || 0), 0) / 100; // "Filon" (awakening tree)
     const out = {};
     unlocked.forEach((m) => { out[m.id] = total * m.weight / wsum; });
@@ -871,7 +972,7 @@
   return {
     rng, clamp, round1, STATS, STAT_NAMES, WEAPONS, triangle, CLASSES, PROMOTIONS, CLASS_COLORS, CAPS, MAX_LEVEL,
     classInfo, familyOf, classColor, xpToNext, newCharacter, levelUp, giveXp, canPromote, promote,
-    SKILLS, AFFIXES, ELEMENT_NAMES, STATUS_NAMES, elementMult, ultimate, RARITY, RARITIES, rarityOf, gachaMaxLevel, giveXpGacha, AWAKEN_COST, AWAKEN_MAX, averageStats, gachaStats,
+    SKILLS, skillsFor, skillText, skillCd, skillFlat, AFFIXES, ELEMENT_NAMES, STATUS_NAMES, elementMult, ultimate, RARITY, RARITIES, rarityOf, gachaMaxLevel, giveXpGacha, AWAKEN_COST, AWAKEN_MAX, averageStats, gachaStats,
     TIERS, QUALITIES, MAX_PLUS, UNIQUE_MULT, UNIQUE_DROP, FORGE_TYPES, forgeTypeOf, weaponStats, craftCost, upgradeCost, rollQuality,
     makeUnit, attackPreview, expectedDamage, isHealer, createBattle, step, runBattle, aliveOf,
     DUNGEON, monster, killRewards, teamDps, bossCheck, teamSustain, isHealerClass,

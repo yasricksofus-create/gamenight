@@ -333,7 +333,11 @@
 .gm-ft.boss .gm-hb,.gm-ft.boss .gm-shb{width:64px}
 .gm-shb{display:none;height:3px;border-color:#fff}
 .gm-sts{position:absolute;top:-12px;left:0;right:0;text-align:center;font-size:9px!important;line-height:1;white-space:nowrap;font-family:system-ui,"Apple Color Emoji","Segoe UI Emoji",sans-serif!important}
-.gm-sts span{font-family:inherit!important}
+.gm-skills{margin:6px 0;display:flex;flex-direction:column;gap:5px}
+.gm-skills>div{border-left:3px solid var(--gold);padding-left:6px}
+.gm-skills>div.locked{opacity:.55;border-color:var(--line)}
+.gm-sts span{font-family:inherit!important;display:inline-flex;align-items:center}
+.gm-sts img{width:11px;height:11px;image-rendering:pixelated}
 .gm-ft.act{transform:translateX(10px)}.gm-ft.foe.act{transform:translateX(-10px)}
 .gm-ft.hit .gm-spr{animation:gmFoeHit .22s}
 .gm-ft.ko{opacity:.25;filter:grayscale(1)}
@@ -360,8 +364,11 @@
   const scene = { el: null, encId: null, idx: 0, t0: 0, units: {}, round: 0, ended: false, synced: false, events: [], dur: 0 };
   const EL_COLOR = { phys: "#ffffff", mag: "#c9a8ff", feu: "#ff7a2f", glace: "#7fe0ff", foudre: "#ffe14a", poison: "#8de04f", sacre: "#fff3b0", ombre: "#b06bff" };
   const EL_NAME = { phys: "Physique", mag: "Magie", feu: "Feu", glace: "Glace", foudre: "Foudre", poison: "Poison", sacre: "Sacré", ombre: "Ombre" };
-  const ST_ICON = { burn: ["🔥", 3], poison: ["☠", 3], bleed: ["🩸", 2], freeze: ["❄", 1], chill: ["🧊", 2], shock: ["⚡", 2], curse: ["🌑", 2], mark: ["✨", 2], stun: ["💫", 1], taunt: ["🛡", 2] };
-  const ST_NAME = { burn: "Brûlure", poison: "Poison", bleed: "Saignement", freeze: "Gelé", chill: "Ralenti", shock: "Choc", curse: "Malédiction", mark: "Éclipse", stun: "Étourdi", taunt: "Provocation" };
+  // status icon (PixelLab pictures in ui/, or a symbol) and how many rounds it shows
+  const ST_ICON = { burn: ["el-feu.png", 3], poison: ["el-poison.png", 3], bleed: ["el-bleed.png", 2], freeze: ["el-glace.png", 1], chill: ["el-glace.png", 2], shock: ["el-foudre.png", 2],
+    curse: ["el-ombre.png", 2], mark: ["el-sacre.png", 2], stun: ["💫", 1], taunt: ["st-def.png", 2], rage: ["st-str.png", 2], fort: ["st-def.png", 2] };
+  const ST_NAME = { burn: "Brûlure", poison: "Poison", bleed: "Saignement", freeze: "Gelé", chill: "Ralenti", shock: "Choc", curse: "Malédiction", mark: "Éclipse", stun: "Étourdi", taunt: "Provocation", rage: "Rage", fort: "Protégé" };
+  const stIcon = (k) => /\.png$/.test(ST_ICON[k][0]) ? `<img src="${ui(ST_ICON[k][0])}" alt="">` : ST_ICON[k][0];
   const elList = (l) => (l || []).map((e) => `<b style="color:${EL_COLOR[e] || "#fff"}">${EL_NAME[e] || e}</b>`).join(", ");
   function fighterHtml(u, side) {
     if (side === 0) {
@@ -409,7 +416,7 @@
     if (!u || !el) return;
     el.querySelector(".gm-hb>i").style.width = Math.max(0, Math.round((u.hp / u.max) * 100)) + "%";
     el.classList.toggle("ko", !u.alive);
-    el.querySelector(".gm-sts").innerHTML = Object.keys(u.st).map((k) => `<span title="${ST_NAME[k]}">${ST_ICON[k][0]}${k === "poison" && u.st[k].n > 1 ? u.st[k].n : ""}</span>`).join("");
+    el.querySelector(".gm-sts").innerHTML = Object.keys(u.st).filter((k) => ST_ICON[k]).map((k) => `<span title="${ST_NAME[k]}">${stIcon(k)}${k === "poison" && u.st[k].n > 1 ? u.st[k].n : ""}</span>`).join("");
     const sh = el.querySelector(".gm-shb");
     if (sh) { sh.style.display = u.shield && u.shield.hp > 0 ? "block" : "none"; if (u.shield) { sh.firstChild.style.width = Math.round((u.shield.hp / u.shield.max) * 100) + "%"; sh.firstChild.style.background = EL_COLOR[u.shield.el]; } }
   }
@@ -447,13 +454,14 @@
         break;
       }
       case "heal": setHp(e.d, e.hp); refreshUnit(e.d); if (!silent) { if (!e.leech && window.GMSprite) GMSprite.play(ftEl(e.a), "cast"); popAt(e.d, "+" + fmt(e.amount), "#7dff8a"); } break;
-      case "dot": setHp(e.u, e.hp); refreshUnit(e.u); if (!silent) popAt(e.u, ST_ICON[e.s][0] + "-" + fmt(e.dmg), e.s === "burn" ? EL_COLOR.feu : e.s === "poison" ? EL_COLOR.poison : "#ff6b6b"); break;
-      case "status": if (U[e.u]) { U[e.u].st[e.s] = { left: ST_ICON[e.s][1], n: e.n || 1 }; refreshUnit(e.u); } break;
+      case "dot": setHp(e.u, e.hp); refreshUnit(e.u); if (!silent) popAt(e.u, "-" + fmt(e.dmg), e.s === "burn" ? EL_COLOR.feu : e.s === "poison" ? EL_COLOR.poison : "#ff6b6b"); break;
+      case "status": if (U[e.u] && ST_ICON[e.s]) { U[e.u].st[e.s] = { left: ST_ICON[e.s][1], n: e.n || 1 }; refreshUnit(e.u); } break;
+      case "cleanse": if (U[e.u]) { ["burn", "poison", "bleed", "freeze", "chill", "stun", "curse", "shock", "mark"].forEach((k) => delete U[e.u].st[k]); refreshUnit(e.u); } if (!silent) popAt(e.u, "Purifié", "#fff3b0"); break;
       case "skip": if (U[e.u]) { delete U[e.u].st[e.s]; refreshUnit(e.u); } if (!silent) popAt(e.u, e.s === "freeze" ? "Gelé !" : "Étourdi !", "#7fe0ff"); break;
       case "ko": if (U[e.u]) { U[e.u].alive = false; U[e.u].st = {}; refreshUnit(e.u); } if (!silent && window.GMSprite) GMSprite.play(ftEl(e.u), "death"); break;
       case "skill": if (!silent) { anim(e.a, "act", 400); if (window.GMSprite) GMSprite.play(ftEl(e.a), "cast"); banner(e.name + " !", "#fff"); } break;
       case "combo": if (!silent) banner("COMBO : " + e.name + " !", "#ff8ad8", true); break;
-      case "ult": if (!silent) { banner("ULTIME !", "#ffe14a", true); scene.el.classList.remove("ultfx"); void scene.el.offsetWidth; scene.el.classList.add("ultfx"); } break;
+      case "ult": if (!silent) { banner("ULTIME !", "#ffe14a", true); const st = scene.el; st.classList.remove("ultfx"); void st.offsetWidth; st.classList.add("ultfx"); clearTimeout(st._ult); st._ult = setTimeout(() => st.classList.remove("ultfx"), 950); } break;
       case "special": if (!silent) banner(e.text, "#ff6b6b", true); break;
       case "phase": if (U[e.u]) U[e.u].boss = { phase: e.phase }; if (!silent && e.text) banner(e.text, "#ff6b6b", true); break;
       case "shield": if (U[e.u]) { U[e.u].shield = { hp: e.hp, max: e.max, el: e.el }; refreshUnit(e.u); } if (!silent && e.up) banner("Bouclier de " + EL_NAME[e.el] + " !", EL_COLOR[e.el], true); break;
@@ -613,15 +621,22 @@
   const xpBar = (u) => `<div class="gm-bar xp" title="Expérience"><i style="width:${u.xpNext && u.level < (u.maxLevel || 99) ? Math.round((u.xp / u.xpNext) * 100) : 100}%"></i></div>`;
   // what each stat does (shown under the stats of a unit)
   const STAT_HELP = {
-    hp: "PV : la barre de vie de l'équipe au donjon (tous les PV s'additionnent).",
-    str: "Force : dégâts des épées, lances, haches et arcs.",
-    mag: "Magie : dégâts des sorts et force des soins.",
-    skl: "Technique : touche plus souvent, plus de coups critiques.",
-    spd: "Vitesse : 5 de plus que l'ennemi = frappe deux fois ; esquive plus.",
-    lck: "Chance : un peu de précision, d'esquive, et protège des critiques.",
-    def: "Défense : réduit les dégâts physiques reçus.",
-    res: "Résistance : réduit les dégâts magiques reçus.",
+    hp: "PV : la vie du perso en combat.",
+    str: "Force : dégâts des armes, chance d'étourdir, saignements plus forts. À la mine : +1,2 % de production par point.",
+    mag: "Magie : dégâts des sorts et des éléments, soins, brûlure et poison plus forts.",
+    skl: "Technique : précision, critiques, chance de geler. À la forge : ta meilleure Technique / 2 = % de chance de qualité supérieure.",
+    spd: "Vitesse : agit avant, 4 de plus que l'ennemi = frappe deux fois, esquive. 20 et 40 de Vitesse : compétences 1 tour plus vite.",
+    lck: "Chance : critiques, esquive, chance de geler, protège des critiques. +1 % d'or par point (moyenne de l'équipe).",
+    def: "Défense : réduit les dégâts physiques, les saignements et les étourdissements ; renforce la Provocation.",
+    res: "Résistance : réduit les dégâts magiques et élémentaires, la brûlure, le poison et le gel.",
   };
+  // the class skills of a unit, with ITS numbers (lib/rules.js SKILLS, skillText)
+  function skillsHtml(u) {
+    const list = (R.SKILLS && R.SKILLS[R.familyOf(u.cls)]) || [];
+    if (!list.length) return "";
+    const open = R.skillsFor(u.cls, u.level).map((x) => x.i);
+    return `<div class="gm-skills">${list.map((sk, i) => `<div class="${open.includes(i) ? "" : "locked"}"><b>${esc(sk.name)}</b>${open.includes(i) ? "" : ` <span class="gm-mut">(niveau ${sk.lvl})</span>`}<br><span class="gm-mut">${esc(R.skillText(sk, u.stats, u.might))}</span></div>`).join("")}</div>`;
+  }
   // rarity tier badge (Commun … Secret)
   const stars = (rar) => { const t = R.rarityOf(rar); return `<span class="gm-rar r-${t.id}" style="color:${t.color}">${esc(t.name)}</span>`; };
 
@@ -643,6 +658,7 @@
       <div class="gm-row">${unitArt(u)}<div><b>${esc(u.name)}</b><br><span class="gm-mut">${esc(u.className)}</span><br>${lvlText(u)}${u.kind === "gacha" ? " · " + stars(u.rarity) + (u.awaken ? " · Éveil " + u.awaken : "") : ""}</div></div>
       ${xpBar(u)}
       <div class="gm-stats">${statHtml}</div>
+      ${skillsHtml(u)}
       <details class="gm-help"><summary>À quoi servent les stats ?</summary>${R.STATS.map((k) => `<div>${esc(STAT_HELP[k])}</div>`).join("")}</details>
       <span class="gm-mut">${u.weaponIcon ? wIcon({ icon: u.weaponIcon }, 22) : ic("forge")} ${esc(u.weaponName)} (puiss. ${u.might})</span>
       <select class="gm-sel" data-equip="${u.id}"><option value="">Arme de base</option>${weapons.map((w) => `<option value="${w.id}" ${u.weaponId === w.id ? "selected" : ""}>${esc(w.name)} (${w.stats.might})${w.owner && w.owner !== u.id ? " — prise" : ""}</option>`).join("")}</select>
@@ -667,7 +683,7 @@
 .gm-th{display:flex;align-items:center;gap:6px;padding:6px 8px;border-bottom:2px solid var(--line);background:var(--panel);flex-wrap:wrap}
 .gm-th .gm-tname{flex:1;min-width:150px}
 .gm-th .gm-in{flex:1 1 100%;padding:6px 8px}
-.gm-tmap{flex:1;position:relative;overflow:hidden;touch-action:none;background:radial-gradient(circle at center,#1d1938 0,#07060f 75%);cursor:grab}
+.gm-tmap{flex:1;position:relative;overflow:hidden;touch-action:none;background:radial-gradient(circle at center,rgba(40,30,80,.55) 0,rgba(7,6,15,.2) 75%),url("${ui("tree-bg.png")}") 0 0/256px auto repeat,#07060f;image-rendering:pixelated;cursor:grab}
 .gm-tmap svg{position:absolute;inset:0;width:100%;height:100%}
 .gm-tmap text{display:none;pointer-events:none}
 .gm-tmap svg.z1 text.n,.gm-tmap svg.z0 text.k{display:block}
@@ -686,24 +702,26 @@
   function treeData() {
     if (TD || !info || !info.tree) return TD;
     const T = info.tree, KIND = { t: "start", s: "small", m: "major", n: "notable", k: "keystone" };
-    const nodes = T.nodes.map(([id, k, sec, x, y, name, text, style, links], i) =>
-      ({ i, id, kind: KIND[k], sec, x, y, name, text, style: !!style, links, low: (name + " " + text).toLowerCase() }));
+    const nodes = T.nodes.map(([id, k, sec, x, y, name, text, style, links, weapon, icon], i) =>
+      ({ i, id, kind: KIND[k], sec, x, y, name, text, style: !!style, links, weapon: weapon || "", icon: icon || "", low: (name + " " + text).toLowerCase() }));
     const byId = {};
     nodes.forEach((n) => { byId[n.id] = n; });
-    TD = { nodes, byId, sectors: T.sectors, elements: T.elements };
+    TD = { nodes, byId, sectors: T.sectors, elements: T.elements, weapons: T.weapons || {}, classWeapon: T.classWeapon || {} };
     return TD;
   }
   // same shortest path as the server (lib/tree.js pathTo), on indexes
+  let treeWeapon = null; // weapon group of the unit whose tree is open
+  const nodeAllowed = (n) => !n.weapon || n.weapon === treeWeapon;
   function treePath(owned, target) {
     const D = TD, t = D.nodes[target];
-    if (!t || t.kind === "start" || owned.has(target)) return null;
+    if (!t || t.kind === "start" || owned.has(target) || !nodeAllowed(t)) return null;
     const next = new Map([[target, -1]]), q = [target];
     while (q.length) {
       const cur = q.shift();
       for (const l of D.nodes[cur].links) {
         if (next.has(l)) continue;
         if (owned.has(l)) { const out = []; let x = cur; while (x !== -1) { out.push(x); x = next.get(x); } return out; }
-        if (D.nodes[l].kind === "start") continue;
+        if (D.nodes[l].kind === "start" || !nodeAllowed(D.nodes[l])) continue;
         next.set(l, cur); q.push(l);
       }
     }
@@ -787,6 +805,7 @@
     if (!u || !ov) return closeTree();
     const D = TD, col = (n) => D.sectors[n.sec].color;
     const start = D.byId[u.treeSector + "-start"].i;
+    treeWeapon = D.classWeapon[u.cls] || null;
     const owned = new Set(u.tree.map((id) => (D.byId[id] || {}).i).filter((x) => x != null));
     owned.add(start);
     const path = treeSel >= 0 ? treePath(owned, treeSel) : null;
@@ -803,23 +822,31 @@
         else if ((onPath.has(n.i) || onPath.has(l)) && (onPath.has(n.i) || owned.has(n.i)) && (onPath.has(l) || owned.has(l))) wpath += seg;
         else dim += seg;
       }));
-      const SIZE = { start: 18, small: 7, major: 11, notable: 13, keystone: 24 };
-      const canTake = (n) => u.treeFree > 0 && !owned.has(n.i) && n.kind !== "start" && n.links.some((l) => owned.has(l));
+      // pixel art frames and icons (PixelLab, games/gachamax/ui/tree-*.png, el-*.png, st-*.png, weapon-*.png)
+      const SIZE = { start: 22, small: 8, major: 14, notable: 16, keystone: 28 };
+      const FRAME = { start: "tree-start.png", small: "tree-small.png", major: "tree-major.png", notable: "tree-notable.png", keystone: "tree-keystone.png" };
+      const canTake = (n) => u.treeFree > 0 && !owned.has(n.i) && n.kind !== "start" && nodeAllowed(n) && n.links.some((l) => owned.has(l));
+      const img = (file, x, y, size, extra) => `<image href="${ui(file)}" x="${x - size / 2}" y="${y - size / 2}" width="${size}" height="${size}" preserveAspectRatio="xMidYMid meet" style="image-rendering:pixelated"${extra || ""}/>`;
       let dots = "", labels = "";
       D.nodes.forEach((n) => {
         const r = SIZE[n.kind], c = col(n), o = owned.has(n.i), k = canTake(n), p = onPath.has(n.i);
-        const fill = o ? c : p ? "#4a4470" : "#14122a";
-        const strokeOp = o || k || p ? 1 : 0.5;
-        const sw = n.kind === "small" ? 2.5 : 4;
-        const cls = k ? ' class="can"' : "";
-        if (n.kind === "keystone") dots += `<rect x="${n.x - r}" y="${n.y - r}" width="${2 * r}" height="${2 * r}" transform="rotate(45 ${n.x} ${n.y})" fill="${fill}" stroke="${o ? "#e0b04a" : c}" stroke-opacity="${strokeOp}" stroke-width="5"${cls}/>`;
-        else dots += `<circle cx="${n.x}" cy="${n.y}" r="${r}" fill="${fill}" stroke="${o ? "#e0b04a" : c}" stroke-opacity="${strokeOp}" stroke-width="${sw}"${cls}${n.kind === "start" && n.i !== start ? ' opacity=".45"' : ""}/>`;
-        if (n.style) dots += `<circle cx="${n.x}" cy="${n.y}" r="${r + 6}" fill="none" stroke="#fff" stroke-dasharray="4 4" stroke-width="2" opacity=".8"/>`;
-        if (treeSearch && n.low.includes(treeSearch)) dots += `<circle cx="${n.x}" cy="${n.y}" r="${r + 14}" fill="none" stroke="#ffe14a" stroke-width="3" vector-effect="non-scaling-stroke"/>`;
-        if (n.i === treeSel) dots += `<circle cx="${n.x}" cy="${n.y}" r="${r + 8}" fill="none" stroke="#fff" stroke-width="4"/>`;
+        const locked = !nodeAllowed(n), other = n.kind === "start" && n.i !== start;
+        const op = locked ? 0.22 : other ? 0.45 : 1;
+        dots += `<g opacity="${op}">`;
+        // colored disc behind the frame: the sector color once taken
+        // the frame first (its center is dark), then the colour / icon on top
+        dots += img(n.weapon ? "tree-weapon.png" : FRAME[n.kind], n.x, n.y, r * 2.2, o || k || p || n.kind === "start" ? "" : ' opacity=".7"');
+        if (n.kind === "small") dots += `<circle cx="${n.x}" cy="${n.y}" r="${r * 0.5}" fill="${o ? c : p ? "#8a84c0" : c}" opacity="${o || p ? 1 : 0.28}"/>`;
+        else if (n.kind !== "start" && n.icon) dots += img(n.icon, n.x, n.y, r * 1.2, o ? "" : ' opacity=".6"');
+        if (k) dots += `<circle class="can" cx="${n.x}" cy="${n.y}" r="${r * 1.12}" fill="none" stroke="${c}" stroke-width="3"/>`;
+        if (o && n.kind !== "small") dots += `<circle cx="${n.x}" cy="${n.y}" r="${r * 1.15}" fill="none" stroke="#ffe14a" stroke-width="2" vector-effect="non-scaling-stroke" opacity=".9"/>`;
+        dots += "</g>";
+        if (n.style) dots += `<circle cx="${n.x}" cy="${n.y}" r="${r * 1.1 + 6}" fill="none" stroke="#fff" stroke-dasharray="4 4" stroke-width="2" opacity="${locked ? 0.2 : 0.8}"/>`;
+        if (treeSearch && n.low.includes(treeSearch)) dots += `<circle cx="${n.x}" cy="${n.y}" r="${r * 1.1 + 14}" fill="none" stroke="#ffe14a" stroke-width="3" vector-effect="non-scaling-stroke"/>`;
+        if (n.i === treeSel) dots += `<circle cx="${n.x}" cy="${n.y}" r="${r * 1.1 + 8}" fill="none" stroke="#fff" stroke-width="4"/>`;
         if (n.kind !== "small") {
           const words = (n.kind === "start" ? D.sectors[n.sec].name : n.name).split(" ");
-          labels += `<text class="${n.kind === "keystone" || n.kind === "start" ? "k" : "n"}" x="${n.x}" y="${n.y + r + 16}" text-anchor="middle" font-size="${n.kind === "keystone" ? 22 : 13}" fill="${o ? "#fff" : "#b5b0e0"}" font-family="'Press Start 2P',monospace">${words.map((w, i) => `<tspan x="${n.x}" dy="${i ? (n.kind === "keystone" ? 26 : 16) : 0}">${esc(w)}</tspan>`).join("")}</text>`;
+          labels += `<text class="${n.kind === "keystone" || n.kind === "start" ? "k" : "n"}" x="${n.x}" y="${n.y + r * 1.1 + 16}" text-anchor="middle" font-size="${n.kind === "keystone" ? 22 : 13}" fill="${o ? "#fff" : locked ? "#6a6590" : "#b5b0e0"}" font-family="'Press Start 2P',monospace">${words.map((w, i) => `<tspan x="${n.x}" dy="${i ? (n.kind === "keystone" ? 26 : 16) : 0}">${esc(w)}</tspan>`).join("")}</text>`;
         }
       });
       ov.querySelector("svg").innerHTML = `<path d="${dim}" stroke="#4a4580" stroke-width="2" vector-effect="non-scaling-stroke" fill="none"/><path d="${gold}" stroke="#e0b04a" stroke-width="4" vector-effect="non-scaling-stroke" fill="none"/><path d="${wpath}" stroke="#fff" stroke-width="3" stroke-dasharray="6 5" vector-effect="non-scaling-stroke" fill="none"/>${dots}${labels}`;
@@ -838,9 +865,10 @@
       html = `<b style="color:${col(sel)}">${esc(sel.kind === "small" ? D.sectors[sel.sec].name : sel.name)}</b> <span class="gm-mut">· ${kindName[sel.kind]}${sel.style ? " · change ton style" : ""}</span><br>${esc(sel.text || (sel.i === start ? "Ton point de départ." : "Départ d'une autre classe."))}
         <div class="gm-row">${owned.has(sel.i) ? `<span class="gm-mut">${sel.i === start ? "Départ" : "✓ Pris"}</span>`
           : path ? `<button class="gm-btn gold" id="gm-ttake" ${n <= u.treeFree ? "" : "disabled"}>Prendre (${n} point${n > 1 ? "s" : ""})</button>${n > u.treeFree ? `<span class="gm-mut">Il te manque ${n - u.treeFree} point(s).</span>` : ""}`
+          : !nodeAllowed(sel) ? `<span style="color:var(--bad)">Réservé : ${esc(D.weapons[sel.weapon] || sel.weapon)}. Ton arme : ${esc(D.weapons[treeWeapon] || "?")}.</span>`
           : `<span class="gm-mut">On ne peut pas le prendre.</span>`}</div>`;
     } else html = `<span class="gm-mut">Glisse pour te déplacer, pince ou +/− pour zoomer. Touche un nœud : le chemin s'affiche. Les nœuds entourés de pointillés changent ton style de dégâts. 1 point par niveau, +5 par éveil.${treeSearch ? ` · ${hits} résultat(s)` : ""}</span>
-        <div class="gm-tleg">${D.sectors.map((s) => `<span style="color:${s.color}">■ ${esc(s.name)}</span>`).join("")}<span>◆ clé de voûte</span></div>`;
+        <div class="gm-tleg">${D.sectors.map((s) => `<span style="color:${s.color}">■ ${esc(s.name)}</span>`).join("")}<span>◆ clé de voûte</span><span>Nœuds d'arme : ${esc(D.weapons[treeWeapon] || "?")} seulement (les autres sont grisés)</span></div>`;
     const inf = ov.querySelector(".gm-tinfo");
     inf.innerHTML = html;
     const tk = inf.querySelector("#gm-ttake"); if (tk) tk.onclick = () => send("treeTake", { id: u.id, node: sel.id });
@@ -876,7 +904,7 @@
       ${up("slots", "Emplacements de mineurs", R.MINE_MAX.slots)}
       ${up("depth", "Profondeur (nouveaux minerais)", R.MINE_MAX.depth)}</div>
       <div class="gm-card"><h3>Mineurs (${miners.length}/${m.slots})</h3>
-      <p class="gm-mut">Les personnages du gacha au poste « Mine » augmentent la production (+50 % chacun, Voleurs +15 % en plus). Choisis-les dans l'onglet Équipe.</p>
+      <p class="gm-mut">Les personnages du gacha au poste « Mine » augmentent la production : +40 % chacun, +1,2 % par point de Force, Voleurs +15 % en plus. Choisis-les dans l'onglet Équipe.</p>
       <div class="gm-units">${miners.map(unitMini).join("") || '<span class="gm-mut">Aucun mineur.</span>'}</div></div>`;
   }
 
@@ -896,7 +924,7 @@
       ${job ? `<p>En cours : ${esc(R.TIERS[job.tier].name)} ${esc(R.WEAPONS[job.type].name)}</p><div class="gm-bar xp"><i id="gm-fbar" style="width:${Math.round((1 - job.left / job.total) * 100)}%"></i></div><p class="gm-mut" id="gm-fleft">${Math.ceil(job.left / 1000)} s</p>` : `
       <div class="gm-row"><select class="gm-sel" id="gm-ftype">${R.FORGE_TYPES.map((t) => `<option value="${t}" ${t === forgeType ? "selected" : ""}>${esc(R.WEAPONS[t].name)}</option>`).join("")}</select>
       <select class="gm-sel" id="gm-ftier">${R.TIERS.map((t, i) => `<option value="${i}" ${i === forgeTier ? "selected" : ""}>${esc(t.name)}</option>`).join("")}</select></div>
-      <p class="gm-mut">Coût : ${costText(cost)} · ${cost.seconds} s · qualité au hasard (commune → légendaire)</p>
+      <p class="gm-mut">Coût : ${costText(cost)} · ${cost.seconds} s · qualité au hasard (commune → légendaire)<br>Ta meilleure Technique (${bestSkl()}) : ${Math.floor(bestSkl() / 2)} % de chance d'une qualité au-dessus.</p>
       <button class="gm-btn gold" id="gm-craft" ${canPay(cost) ? "" : "disabled"}>Forger</button>`}</div>
       <div class="gm-card"><h3>Tes armes (${V.weapons.length})</h3>
       ${V.weapons.map((w) => {
@@ -951,6 +979,7 @@
   }
 
   // ---------- helpers ----------
+  const bestSkl = () => Math.max(0, ...V.units.map((u) => u.stats.skl || 0));
   function canPay(c) {
     if (!c) return false;
     if (V.gold < c.gold) return false;

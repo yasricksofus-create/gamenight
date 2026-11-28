@@ -125,7 +125,8 @@ const ACTIONS = {
     const cost = R.craftCost(tier);
     if (!pay(s, cost)) return "Pas assez de ressources.";
     const { r, done } = SV.rngOf(s);
-    s.forge.job = { type: p.type, tier, quality: R.rollQuality(r), endsAt: now + cost.seconds * 1000, total: cost.seconds * 1000 };
+    const skill = Math.max(0, ...SV.unitSources(s).map((u) => u.stats.skl || 0)); // the best smith's Technique
+    s.forge.job = { type: p.type, tier, quality: R.rollQuality(r, skill), endsAt: now + cost.seconds * 1000, total: cost.seconds * 1000 };
     done();
   },
   upgrade(s, p, now) {
