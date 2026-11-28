@@ -179,6 +179,28 @@ const ACTIONS = {
     SV.bumpDaily(s, "pull", count, now);
     out.pull = results;
   },
+  // ----- awakening tree (lib/tree.js) -----
+  treeTake(s, p, now) {
+    const u = SV.unitSources(s).find((x) => x.id === p.id);
+    const own = u && (s.chars.find((c) => c.id === u.id) || s.gacha.find((g) => g.id === u.id));
+    if (!own) return "Personnage inconnu.";
+    const T = SV.TREE;
+    if (own.tree.length >= T.points(u)) return "Plus de point : 1 point tous les 5 niveaux.";
+    if (!T.canTake(u.cls, own.tree, p.node)) return "Ce nœud n'est pas relié à ton chemin.";
+    own.tree.push(p.node);
+    s.dungeon.recheck = true;
+    const n = T.byId[p.node];
+    if (n.kind === "keystone" || n.kind === "notable") SV.addLog(s, `${u.name} éveille « ${n.name} » !`, now);
+  },
+  treeReset(s, p, now) {
+    const own = s.chars.find((c) => c.id === p.id) || s.gacha.find((g) => g.id === p.id);
+    if (!own || !own.tree.length) return "Rien à réinitialiser.";
+    const cost = SV.TREE.resetCost(own.tree.length);
+    if (s.gold < cost) return `Il faut ${cost} or.`;
+    s.gold -= cost;
+    own.tree = [];
+    s.dungeon.recheck = true;
+  },
   awaken(s, p, now) {
     const g = s.gacha.find((x) => x.id === p.id);
     if (!g) return "Personnage inconnu.";
@@ -199,7 +221,7 @@ module.exports = {
       const { s, now, gains } = await loadState(api);
       // "Pendant ton absence…" summary if the phone was away more than 2 minutes
       send(api, s, now, { offline: gains.secs > 120 ? gains : null, info: {
-        classes: Object.keys(R.CLASSES), roster: SV.ROSTER.map((e) => ({ id: e.id, name: e.name, cls: e.cls, rarity: e.rarity, art: e.art || null })) } });
+        classes: Object.keys(R.CLASSES), tree: SV.TREE.data(), roster: SV.ROSTER.map((e) => ({ id: e.id, name: e.name, cls: e.cls, rarity: e.rarity, art: e.art || null })) } });
     },
     async handle(api, type, payload) {
       const { s, now } = await loadState(api);

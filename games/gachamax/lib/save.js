@@ -6,6 +6,7 @@ const R = require("./rules");
 const ROSTER = require("../data/roster");
 const EVENTS = require("../data/events");
 const UNIQUES = require("../data/uniques");
+const TREE = require("./tree");
 const uniqueById = (id) => UNIQUES.find((u) => u.id === id) || null;
 // A unique weapon keeps a copy of its name and bonus (refreshed from data/uniques.js on load).
 function stampUnique(w, def) { w.uname = def.name; w.ubonus = def.bonus || {}; w.utext = def.text || ""; return w; }
@@ -76,6 +77,14 @@ function normalize(s, now) {
     if (g.level == null) { const e = rosterById(g.rosterId); g.level = e ? R.rarityOf(e.rarity).level : 1; }
     if (g.xp == null) g.xp = 0;
   });
+  // awakening tree: a list of node ids, always a connected path within the unit's points
+  const fixTree = (u, cls, kind) => {
+    u.tree = TREE.clean(cls, Array.isArray(u.tree) ? u.tree : []);
+    const pts = TREE.points({ cls, level: u.level, kind });
+    if (u.tree.length > pts) u.tree = TREE.clean(cls, u.tree.slice(0, pts));
+  };
+  s.chars.forEach((c) => fixTree(c, c.cls, "created"));
+  s.gacha.forEach((g) => { const e = rosterById(g.rosterId); if (e) fixTree(g, e.cls, "gacha"); });
   s.v = SAVE_VERSION;
   return s;
 }
@@ -87,12 +96,13 @@ function addLog(s, text, now) { s.log.unshift({ at: now, text }); if (s.log.leng
 function weaponOf(s, id) { return id ? s.weapons.find((w) => w.id === id) || null : null; }
 function unitSources(s) {
   const out = [];
-  s.chars.forEach((c) => out.push({ id: c.id, name: c.name, cls: c.cls, stats: Object.assign({}, c.stats), level: c.level,
-    kind: "created", weapon: weaponOf(s, c.weaponId), weaponId: c.weaponId, art: c.art || null }));
+  s.chars.forEach((c) => { const t = TREE.apply(c.stats, c.tree); out.push({ id: c.id, name: c.name, cls: c.cls, stats: t.stats, perks: t.perks, tree: c.tree || [], level: c.level,
+    kind: "created", weapon: weaponOf(s, c.weaponId), weaponId: c.weaponId, art: c.art || null }); });
   s.gacha.forEach((g) => {
     const e = rosterById(g.rosterId);
     if (!e) return;
-    out.push({ id: g.id, name: e.name, cls: e.cls, stats: R.gachaStats(e, g.awaken, g.level || 1), level: g.level || 1,
+    const t = TREE.apply(R.gachaStats(e, g.awaken, g.level || 1), g.tree);
+    out.push({ id: g.id, name: e.name, cls: e.cls, stats: t.stats, perks: t.perks, tree: g.tree || [], level: g.level || 1,
       kind: "gacha", rarity: e.rarity, awaken: g.awaken, rosterId: e.id, weapon: weaponOf(s, g.weaponId), weaponId: g.weaponId, art: e.art || null });
   });
   return out;
@@ -292,6 +302,7 @@ function view(s, now) {
       canPromote: ch ? R.canPromote(ch) : false, promos: ch && R.canPromote(ch) ? R.CLASSES[ch.cls].promo : [],
       inTeam: s.team.includes(u.id), mining: s.mine.miners.includes(u.id),
       fragments: u.rosterId ? (s.fragments[u.rosterId] || 0) : 0,
+      treePoints: TREE.points(u), treeFree: TREE.points(u) - u.tree.length, treeSector: TREE.sectorOf(u.cls), treeReset: TREE.resetCost(u.tree.length),
     });
   });
   return {
@@ -315,4 +326,4 @@ function view(s, now) {
   };
 }
 
-module.exports = { UNIQUES, dropUnique, activeEvents, grantUnit, secretRoll, emptySave, normalize, advance, fight, view, unitSources, teamUnits, rosterById, ROSTER, uid, rngOf, addLog, bumpDaily, refreshDaily, weaponOf, SAVE_VERSION };
+module.exports = { TREE, UNIQUES, dropUnique, activeEvents, grantUnit, secretRoll, emptySave, normalize, advance, fight, view, unitSources, teamUnits, rosterById, ROSTER, uid, rngOf, addLog, bumpDaily, refreshDaily, weaponOf, SAVE_VERSION };

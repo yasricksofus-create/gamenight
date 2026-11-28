@@ -140,6 +140,44 @@ const unit = (cls, lvl, extra) => R.makeUnit(Object.assign({ id: cls + lvl, name
     assert.ok(GM.ACTIONS.awaken(s, { id: "gx" }, Date.now()), "pas assez de fragments -> message");
   });
 
+  await test("awakening tree: 1 point / 5 levels, connected path, effects, reset for gold", async () => {
+    const t0 = Date.now();
+    const s = SV.normalize(SV.emptySave(t0), t0);
+    GM.ACTIONS.create(s, { name: "Ana", cls: "soigneur" }, t0);
+    const c = s.chars[0];
+    SV.normalize(s, t0);
+    assert.deepStrictEqual(c.tree, []);
+    assert.ok(GM.ACTIONS.treeTake(s, { id: c.id, node: "soin-s0" }, t0), "niveau 1 : aucun point");
+    c.level = 10; // 2 points
+    assert.ok(GM.ACTIONS.treeTake(s, { id: c.id, node: "soin-n1" }, t0), "pas relié au départ");
+    assert.ok(GM.ACTIONS.treeTake(s, { id: c.id, node: "force-s0" }, t0), "départ d'une autre classe");
+    assert.strictEqual(GM.ACTIONS.treeTake(s, { id: c.id, node: "soin-s0" }, t0), undefined);
+    assert.strictEqual(GM.ACTIONS.treeTake(s, { id: c.id, node: "soin-s1" }, t0), undefined);
+    assert.ok(GM.ACTIONS.treeTake(s, { id: c.id, node: "soin-n1" }, t0), "plus de point");
+    const u = SV.unitSources(s)[0];
+    assert.strictEqual(u.stats.mag, c.stats.mag + 2, "+2 Magie");
+    assert.strictEqual(u.stats.res, c.stats.res + 2, "+2 Résistance");
+    c.level = 15;
+    assert.strictEqual(GM.ACTIONS.treeTake(s, { id: c.id, node: "soin-n1" }, t0), undefined);
+    assert.strictEqual(R.makeUnit(SV.unitSources(s)[0]).perks.heal, 15, "Main bénie : +15 % soins");
+    // a broken saved list is repaired; points above the level are dropped
+    c.tree = ["soin-n1", "nope", "arcane-key"]; c.level = 5;
+    SV.normalize(s, t0);
+    assert.deepStrictEqual(c.tree, []);
+    c.tree = ["soin-s0"]; s.gold = 0;
+    assert.ok(GM.ACTIONS.treeReset(s, { id: c.id }, t0), "reset payant");
+    s.gold = 1000;
+    assert.strictEqual(GM.ACTIONS.treeReset(s, { id: c.id }, t0), undefined);
+    assert.deepStrictEqual(c.tree, []);
+    assert.strictEqual(s.gold, 1000 - SV.TREE.resetCost(1));
+    // keystone perks reach the combat rules
+    const a = R.makeUnit({ id: "a", name: "A", cls: "hachier", stats: R.CLASSES.hachier.base, perks: { dmg: 25, hit: -15 } });
+    const b = R.makeUnit({ id: "b", name: "B", cls: "hachier", stats: R.CLASSES.hachier.base });
+    const m = R.monster(5);
+    assert.ok(R.attackPreview(a, m).dmg > R.attackPreview(b, m).dmg);
+    assert.strictEqual(R.attackPreview(a, m).hit, Math.max(5, R.attackPreview(b, m).hit - 15));
+  });
+
   await test("offline progress is capped at 12 h", async () => {
     const t0 = Date.now();
     const a = SV.emptySave(t0), b = SV.emptySave(t0);

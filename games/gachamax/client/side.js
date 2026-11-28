@@ -240,6 +240,7 @@
     if (d.info) info = d.info;
     if (d.pull) { pullResult = d.pull; tab = "gacha"; reveal(d.pull); }
     if (d.offline) showOffline(d.offline);
+    if (treeOpen) drawTree();
     if (typing() && !d.pull) return; // keep the keyboard open; the next refresh will redraw
     render();
   });
@@ -556,9 +557,91 @@
         <button class="gm-btn ${u.inTeam ? "" : "alt"}" data-team="${u.id}">${u.inTeam ? "✓ Équipe" : "Équipe"}</button>
         ${u.kind === "gacha" ? `<button class="gm-btn ${u.mining ? "" : "alt"}" data-mine="${u.id}">${u.mining ? "✓ Mine" : "Mine"}</button>` : ""}
       </div>
+      <div class="gm-row"><button class="gm-btn ${u.treeFree > 0 ? "gold" : "alt"}" data-tree="${u.id}">Arbre d'éveil${u.treeFree > 0 ? " (" + u.treeFree + " pt)" : ""}</button><span class="gm-mut">${u.tree.length}/${u.treePoints} pt · 1 pt tous les 5 niv.</span></div>
       ${u.canPromote ? `<div class="gm-row">${u.promos.map((p) => `<button class="gm-btn gold" data-promote="${u.id}" data-to="${p}">→ ${esc(R.classInfo(p).name)}</button>`).join("")}</div>` : ""}
-      ${u.kind === "gacha" ? `<div class="gm-row"><span class="gm-mut">Fragments : ${u.fragments}</span>${u.awaken < R.AWAKEN_MAX ? `<button class="gm-btn alt" data-awaken="${u.id}" ${u.fragments >= R.AWAKEN_COST[u.awaken] ? "" : "disabled"}>Éveil (${R.AWAKEN_COST[u.awaken]})</button>` : ""}</div>` : ""}
+      ${u.kind === "gacha" ? `<div class="gm-row"><span class="gm-mut">Fragments : ${u.fragments}</span>${u.awaken < R.AWAKEN_MAX ? `<button class="gm-btn alt" data-awaken="${u.id}" ${u.fragments >= R.AWAKEN_COST[u.awaken] ? "" : "disabled"} title="Niveau max +5 et stats +5 %">★ Niv. max +5 (${R.AWAKEN_COST[u.awaken]} frag.)</button>` : ""}</div>` : ""}
     </div>`;
+  }
+
+  // ----- awakening tree (PoE style). Data: info.tree (lib/tree.js), the server checks every choice -----
+  let treeOpen = null, treeSel = null;
+  const TREE_R = 340; // half size of the drawing (tree coordinates go to about ±310)
+  const tst = document.createElement("style");
+  tst.textContent = `
+.gm-treeov{position:fixed;inset:0;z-index:70;background:#07060f;display:flex;flex-direction:column;color:var(--fg)}
+.gm-treeov .gm-th{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:2px solid var(--line);background:var(--panel)}
+.gm-treeov .gm-th b{flex:1}
+.gm-tscroll{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;background:radial-gradient(circle at center,#1b1834 0,#07060f 70%)}
+.gm-tscroll svg{display:block}
+.gm-tnode{cursor:pointer}
+.gm-tnode circle,.gm-tnode rect{stroke-width:3}
+.gm-tnode.can circle,.gm-tnode.can rect{animation:gmTPulse 1.2s ease-in-out infinite}
+@keyframes gmTPulse{50%{stroke:#fff}}
+.gm-tnode.sel circle,.gm-tnode.sel rect{stroke:#fff;stroke-width:5}
+.gm-tinfo{padding:10px;border-top:2px solid var(--line);background:var(--panel);min-height:118px}
+.gm-tinfo .gm-row{margin-top:8px}
+.gm-tleg{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:.5rem;color:var(--mut);margin-top:6px}
+@media (prefers-reduced-motion:reduce){.gm-tnode.can circle,.gm-tnode.can rect{animation:none}}`;
+  document.head.appendChild(tst);
+  function openTree(id) {
+    if (!info || !info.tree) return toast("Arbre pas encore chargé, réessaie.");
+    treeOpen = id; treeSel = null;
+    drawTree(true);
+  }
+  function closeTree() { treeOpen = null; const ov = document.getElementById("gm-treeov"); if (ov) ov.remove(); }
+  function drawTree(first) {
+    const u = V && V.units.find((x) => x.id === treeOpen);
+    if (!u) return closeTree();
+    const T = info.tree, nodes = {}, color = {};
+    T.nodes.forEach((n) => { nodes[n.id] = n; });
+    T.sectors.forEach((s) => { color[s.id] = s.color; });
+    const start = u.treeSector + "-start", taken = new Set(u.tree);
+    const owned = (id) => id === start || taken.has(id);
+    const can = (id) => u.treeFree > 0 && !owned(id) && nodes[id].kind !== "start" && nodes[id].links.some(owned);
+    const X = (n) => n.x + TREE_R, Y = (n) => n.y + TREE_R;
+    let lines = "";
+    T.nodes.forEach((n) => n.links.forEach((l) => {
+      if (l < n.id) return; const m = nodes[l];
+      const on = owned(n.id) && owned(l);
+      lines += `<line x1="${X(n)}" y1="${Y(n)}" x2="${X(m)}" y2="${Y(m)}" stroke="${on ? "#e0b04a" : "#3a3566"}" stroke-width="${on ? 5 : 3}"/>`;
+    }));
+    const SIZE = { start: 13, small: 9, notable: 15, keystone: 20, bridge: 9 };
+    const dots = T.nodes.map((n) => {
+      const r = SIZE[n.kind], c = color[n.sector], o = owned(n.id), k = can(n.id);
+      const fill = o ? c : "#15132a", stroke = o ? "#e0b04a" : c; // every sector keeps its color, dimmed until taken
+      const shape = n.kind === "keystone"
+        ? `<rect x="${X(n) - r}" y="${Y(n) - r}" width="${2 * r}" height="${2 * r}" transform="rotate(45 ${X(n)} ${Y(n)})" fill="${fill}" stroke="${stroke}"${o || k ? "" : ' stroke-opacity=".45"'}/>`
+        : `<circle cx="${X(n)}" cy="${Y(n)}" r="${r}" fill="${fill}" stroke="${stroke}"${o || k ? "" : ' stroke-opacity=".45"'}${n.kind === "start" && n.id !== start ? ' opacity=".5"' : ""}/>`;
+      // names of big nodes, one word per line so neighbours don't overlap
+      const words = (n.kind === "start" ? T.sectors.find((s) => s.id === n.sector).name : n.name).split(" ");
+      const label = n.kind === "notable" || n.kind === "keystone" || n.kind === "start"
+        ? `<text x="${X(n)}" y="${Y(n) + r + 13}" text-anchor="middle" font-size="8" fill="${o ? "#fff" : "#a39fcc"}" font-family="'Press Start 2P',monospace">${words.map((w, i) => `<tspan x="${X(n)}" dy="${i ? 11 : 0}">${esc(w)}</tspan>`).join("")}</text>` : "";
+      return `<g class="gm-tnode ${k ? "can" : ""} ${treeSel === n.id ? "sel" : ""}" data-node="${n.id}"><circle cx="${X(n)}" cy="${Y(n)}" r="${r + 10}" fill="transparent"/>${shape}${label}</g>`;
+    }).join("");
+    const sel = treeSel && nodes[treeSel];
+    const kindName = { start: "Départ", small: "Petit nœud", notable: "Nœud majeur", keystone: "Clé de voûte", bridge: "Passage" };
+    const infoHtml = sel
+      ? `<b style="color:${color[sel.sector]}">${esc(sel.name)}</b> <span class="gm-mut">· ${kindName[sel.kind]}</span><br>${esc(sel.text || (sel.id === start ? "Ton point de départ." : "Départ d'une autre classe : passe par les passages pour y aller."))}
+         <div class="gm-row">${owned(sel.id) ? `<span class="gm-mut">${sel.id === start ? "Départ" : "✓ Pris"}</span>` : can(sel.id) ? `<button class="gm-btn gold" id="gm-ttake">Prendre (1 point)</button>` : `<span class="gm-mut">${u.treeFree > 0 ? "Pas relié à ton chemin." : "Plus de point : 1 point tous les 5 niveaux."}</span>`}</div>`
+      : `<span class="gm-mut">Touche un nœud pour voir ce qu'il donne. Les nœuds qui clignotent peuvent être pris.</span>
+         <div class="gm-tleg">${T.sectors.map((s) => `<span style="color:${s.color}">■ ${esc(s.name)}</span>`).join("")}<span>◆ clé de voûte (fort, avec un défaut)</span></div>`;
+    let ov = document.getElementById("gm-treeov"), scroll = null;
+    if (ov) { const sc = ov.querySelector(".gm-tscroll"); scroll = [sc.scrollLeft, sc.scrollTop]; }
+    else { ov = document.createElement("div"); ov.id = "gm-treeov"; ov.className = "gm gm-treeov"; document.body.appendChild(ov); }
+    ov.innerHTML = `<div class="gm-th"><b>${esc(u.name)}<br><span class="gm-mut">Arbre d'éveil · ${u.treeFree} point(s) libre(s)</span></b>
+        ${u.tree.length ? `<button class="gm-btn alt" id="gm-treset" title="Rend tous les points">Réinit. ${fmt(u.treeReset)} or</button>` : ""}
+        <button class="gm-btn alt" id="gm-tclose">✕</button></div>
+      <div class="gm-tscroll"><svg width="${2 * TREE_R}" height="${2 * TREE_R}" viewBox="0 0 ${2 * TREE_R} ${2 * TREE_R}">${lines}${dots}</svg></div>
+      <div class="gm-tinfo">${infoHtml}</div>`;
+    const sc = ov.querySelector(".gm-tscroll");
+    if (scroll) { sc.scrollLeft = scroll[0]; sc.scrollTop = scroll[1]; }
+    else if (first) { const s0 = nodes[start]; requestAnimationFrame(() => { // look at the unit's own sector (between its start and its keystone)
+        sc.scrollLeft = TREE_R + s0.x * 2.5 - sc.clientWidth / 2; sc.scrollTop = TREE_R + s0.y * 2.5 - sc.clientHeight / 2; }); }
+    ov.querySelectorAll("[data-node]").forEach((g) => { g.onclick = () => { treeSel = g.dataset.node; drawTree(); }; });
+    ov.querySelector("#gm-tclose").onclick = closeTree;
+    const tk = ov.querySelector("#gm-ttake"); if (tk) tk.onclick = () => send("treeTake", { id: u.id, node: treeSel });
+    const rs = ov.querySelector("#gm-treset");
+    if (rs) rs.onclick = () => { if (rs.dataset.armed) { send("treeReset", { id: u.id }); treeSel = null; } else { rs.dataset.armed = "1"; rs.textContent = "Sûr ?"; } };
   }
 
   // ----- mine -----
@@ -691,6 +774,7 @@
     all("[data-mine]", (b) => { b.onclick = () => send("mineAssign", { id: b.dataset.mine, on: !V.units.find((u) => u.id === b.dataset.mine).mining }); });
     all("[data-equip]", (s) => { s.onchange = () => send("equip", { unitId: s.dataset.equip, weaponId: s.value || null }); });
     all("[data-promote]", (b) => { b.onclick = () => send("promote", { id: b.dataset.promote, to: b.dataset.to }); });
+    all("[data-tree]", (b) => { b.onclick = () => openTree(b.dataset.tree); });
     all("[data-awaken]", (b) => { b.onclick = () => send("awaken", { id: b.dataset.awaken }); });
     all("[data-mineup]", (b) => { b.onclick = () => send("mineUp", { what: b.dataset.mineup }); });
     const ft = $("#gm-ftype"); if (ft) ft.onchange = () => { forgeType = ft.value; render(); };

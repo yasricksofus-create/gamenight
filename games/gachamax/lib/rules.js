@@ -311,6 +311,7 @@
       stats, maxHp: stats.hp, hp: stats.hp, row: src.row === "back" ? "back" : "front",
       tactic: src.tactic || "attaque", side: src.side || 0, debuff: { def: 0, res: 0 }, alive: true,
       boss: src.boss || null, art: src.art || null,
+      perks: Object.assign({ dmg: 0, heal: 0, hit: 0, crit: 0, mine: 0 }, src.perks || {}), // awakening tree (lib/tree.js)
     };
   }
 
@@ -327,10 +328,12 @@
     const defv = w.dmg === "mag" ? Math.max(0, d.stats.res - d.debuff.res) * guard : Math.max(0, d.stats.def - d.debuff.def) * guard;
     let dmg = Math.max(1, Math.round(atk - defv));
     if (battleBonus) dmg = Math.round(dmg * (1 + battleBonus));
-    let hit = a.weapon.hit + a.stats.skl * 2 + Math.floor(a.stats.lck / 2) + tri * 15 - (a.tags.includes("clumsy") ? 10 : 0) - (a.guarding ? 15 : 0);
+    const pk = a.perks || {};
+    if (pk.dmg) dmg = Math.max(1, Math.round(dmg * (1 + pk.dmg / 100)));
+    let hit = (pk.hit || 0) + a.weapon.hit + a.stats.skl * 2 + Math.floor(a.stats.lck / 2) + tri * 15 - (a.tags.includes("clumsy") ? 10 : 0) - (a.guarding ? 15 : 0);
     hit -= d.stats.spd * 2 + d.stats.lck;
     hit = clamp(Math.round(hit), 5, 100);
-    let crit = a.weapon.crit + Math.floor(a.stats.skl / 2) + (a.tags.includes("crit") ? 15 : 0) - d.stats.lck;
+    let crit = (pk.crit || 0) + a.weapon.crit + Math.floor(a.stats.skl / 2) + (a.tags.includes("crit") ? 15 : 0) - d.stats.lck;
     crit = clamp(Math.round(crit), 0, 100);
     const doubles = a.stats.spd >= d.stats.spd + 4;
     return { dmg, hit, crit, doubles };
@@ -411,7 +414,7 @@
       const limit = a.tactic === "soin" ? 0.9 : 0.7;
       const hurt = allies.filter((u) => u.hp < u.maxHp * limit).sort((x, y) => x.hp / x.maxHp - y.hp / y.maxHp)[0];
       if (hurt) {
-        const amount = Math.min(hurt.maxHp - hurt.hp, a.stats.mag + a.weapon.might);
+        const amount = Math.min(hurt.maxHp - hurt.hp, Math.round((a.stats.mag + a.weapon.might) * (1 + ((a.perks || {}).heal || 0) / 100)));
         hurt.hp += amount;
         ev.push({ t: "heal", a: a.uid, d: hurt.uid, amount, hp: hurt.hp });
         b.rng = r.state(); return ev;
@@ -514,7 +517,7 @@
     let hit = 0;
     team.forEach((u) => { hit += expectedDamage(m, u) / team.length; });
     hit *= DUNGEON.foePower;
-    const heal = team.filter(isHealer).reduce((s, u) => s + (u.stats.mag + u.weapon.might / 2) * DUNGEON.healPower, 0);
+    const heal = team.filter(isHealer).reduce((s, u) => s + (u.stats.mag + u.weapon.might / 2) * DUNGEON.healPower * (1 + ((u.perks || {}).heal || 0) / 100), 0);
     return { maxHp, lossPerSec: (hit - heal) / DUNGEON.roundSeconds, hit, heal };
   }
 
@@ -535,6 +538,7 @@
     const wsum = unlocked.reduce((s, m) => s + m.weight, 0);
     let total = 0.25 * (1 + 0.25 * (mine.pick - 1));
     total *= 1 + 0.5 * miners.length + 0.15 * miners.filter((u) => u.tags.includes("loot")).length;
+    total *= 1 + miners.reduce((s, u) => s + ((u.perks || {}).mine || 0), 0) / 100; // "Filon" (awakening tree)
     const out = {};
     unlocked.forEach((m) => { out[m.id] = total * m.weight / wsum; });
     return out; // per second
