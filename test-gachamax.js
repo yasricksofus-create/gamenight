@@ -140,42 +140,51 @@ const unit = (cls, lvl, extra) => R.makeUnit(Object.assign({ id: cls + lvl, name
     assert.ok(GM.ACTIONS.awaken(s, { id: "gx" }, Date.now()), "pas assez de fragments -> message");
   });
 
-  await test("awakening tree: 1 point / 5 levels, connected path, effects, reset for gold", async () => {
+  await test("awakening tree: 1 point / level, path taking, damage styles, reset for gold", async () => {
+    const T = SV.TREE;
+    assert.ok(T.NODES.length > 1200, "arbre géant");
     const t0 = Date.now();
     const s = SV.normalize(SV.emptySave(t0), t0);
     GM.ACTIONS.create(s, { name: "Ana", cls: "soigneur" }, t0);
     const c = s.chars[0];
     SV.normalize(s, t0);
     assert.deepStrictEqual(c.tree, []);
-    assert.ok(GM.ACTIONS.treeTake(s, { id: c.id, node: "soin-s0" }, t0), "niveau 1 : aucun point");
-    c.level = 10; // 2 points
-    assert.ok(GM.ACTIONS.treeTake(s, { id: c.id, node: "soin-n1" }, t0), "pas relié au départ");
-    assert.ok(GM.ACTIONS.treeTake(s, { id: c.id, node: "force-s0" }, t0), "départ d'une autre classe");
-    assert.strictEqual(GM.ACTIONS.treeTake(s, { id: c.id, node: "soin-s0" }, t0), undefined);
-    assert.strictEqual(GM.ACTIONS.treeTake(s, { id: c.id, node: "soin-s1" }, t0), undefined);
-    assert.ok(GM.ACTIONS.treeTake(s, { id: c.id, node: "soin-n1" }, t0), "plus de point");
-    const u = SV.unitSources(s)[0];
-    assert.strictEqual(u.stats.mag, c.stats.mag + 2, "+2 Magie");
-    assert.strictEqual(u.stats.res, c.stats.res + 2, "+2 Résistance");
-    c.level = 15;
-    assert.strictEqual(GM.ACTIONS.treeTake(s, { id: c.id, node: "soin-n1" }, t0), undefined);
-    assert.strictEqual(R.makeUnit(SV.unitSources(s)[0]).perks.heal, 15, "Main bénie : +15 % soins");
-    // a broken saved list is repaired; points above the level are dropped
-    c.tree = ["soin-n1", "nope", "arcane-key"]; c.level = 5;
-    SV.normalize(s, t0);
+    const first = T.byId["soin-start"].links.find((l) => T.byId[l].kind !== "start");
+    assert.ok(GM.ACTIONS.treeTake(s, { id: c.id, node: "force-start" }, t0), "départ d'une autre classe");
+    assert.strictEqual(GM.ACTIONS.treeTake(s, { id: c.id, node: first }, t0), undefined); // level 1 = 1 point
+    assert.ok(GM.ACTIONS.treeTake(s, { id: c.id, node: T.byId[first].links.find((l) => l !== "soin-start") }, t0), "plus de point");
+    // far node: the whole path is taken if there are enough points
+    const key = T.NODES.find((n) => n.kind === "keystone" && n.name === "Lumière sacrée");
+    const need = T.pathTo("soigneur", c.tree, key.id).length;
+    c.level = need + 1; // need + 1 points, 1 already used
+    assert.strictEqual(GM.ACTIONS.treeTake(s, { id: c.id, node: key.id }, t0), undefined);
+    assert.ok(c.tree.includes(key.id));
+    assert.strictEqual(R.makeUnit(SV.unitSources(s)[0]).perks.heal >= 50, true);
+    // a broken saved list is repaired
+    c.tree = ["nope", key.id]; SV.normalize(s, t0);
     assert.deepStrictEqual(c.tree, []);
-    c.tree = ["soin-s0"]; s.gold = 0;
+    c.tree = [first]; s.gold = 0;
     assert.ok(GM.ACTIONS.treeReset(s, { id: c.id }, t0), "reset payant");
     s.gold = 1000;
     assert.strictEqual(GM.ACTIONS.treeReset(s, { id: c.id }, t0), undefined);
-    assert.deepStrictEqual(c.tree, []);
-    assert.strictEqual(s.gold, 1000 - SV.TREE.resetCost(1));
-    // keystone perks reach the combat rules
-    const a = R.makeUnit({ id: "a", name: "A", cls: "hachier", stats: R.CLASSES.hachier.base, perks: { dmg: 25, hit: -15 } });
-    const b = R.makeUnit({ id: "b", name: "B", cls: "hachier", stats: R.CLASSES.hachier.base });
+    assert.strictEqual(s.gold, 1000 - T.resetCost(1));
+    // gacha: +5 points per awakening
+    assert.strictEqual(T.points({ cls: "mage", level: 30, kind: "gacha", awaken: 2 }), 40);
+    // damage styles reach the combat rules
+    const base = { id: "a", name: "A", cls: "hachier", stats: R.CLASSES.hachier.base };
     const m = R.monster(5);
-    assert.ok(R.attackPreview(a, m).dmg > R.attackPreview(b, m).dmg);
-    assert.strictEqual(R.attackPreview(a, m).hit, Math.max(5, R.attackPreview(b, m).hit - 15));
+    const plain = R.attackPreview(R.makeUnit(base), m);
+    assert.ok(R.attackPreview(R.makeUnit(Object.assign({}, base, { perks: { dmg: 25 } })), m).dmg > plain.dmg);
+    assert.strictEqual(R.attackPreview(R.makeUnit(Object.assign({}, base, { perks: { element: "feu" } })), m).el, "feu");
+    assert.strictEqual(R.attackPreview(R.makeUnit(Object.assign({}, base, { perks: { alwaysHit: 1 } })), m).hit, 100);
+    assert.ok(R.attackPreview(R.makeUnit(Object.assign({}, base, { perks: { multi: 1 } })), m).doubles);
+    // a battle with every style runs to the end
+    const styles = ["feu", "glace", "foudre", "poison", "sacre", "ombre"];
+    const side = (k) => styles.slice(0, 3).map((el, i) => R.makeUnit({ id: k + i, name: k + i, cls: "mage", stats: R.averageStats("mage", 15), side: k === "x" ? 0 : 1,
+      perks: { element: k === "x" ? el : styles[i + 3], thorns: 20, leech: 5, regen: 1 } }));
+    const b = R.createBattle([side("x"), side("y")], { seed: 7 });
+    const evs = R.runBattle(b);
+    assert.ok(b.over && evs.some((e) => e.chain) && evs.some((e) => e.thorns));
   });
 
   await test("offline progress is capped at 12 h", async () => {

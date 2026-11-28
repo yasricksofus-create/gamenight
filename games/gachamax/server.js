@@ -185,12 +185,15 @@ const ACTIONS = {
     const own = u && (s.chars.find((c) => c.id === u.id) || s.gacha.find((g) => g.id === u.id));
     if (!own) return "Personnage inconnu.";
     const T = SV.TREE;
-    if (own.tree.length >= T.points(u)) return "Plus de point : 1 point tous les 5 niveaux.";
-    if (!T.canTake(u.cls, own.tree, p.node)) return "Ce nœud n'est pas relié à ton chemin.";
-    own.tree.push(p.node);
+    const free = T.points(u) - own.tree.length;
+    if (free <= 0) return "Plus de point : 1 point par niveau (+5 par éveil).";
+    // the whole shortest path to the node (from the start or a node already taken)
+    const path = T.pathTo(u.cls, own.tree, p.node);
+    if (!path) return "Ce nœud ne peut pas être pris.";
+    if (path.length > free) return `Il faut ${path.length} points pour y aller (tu en as ${free}).`;
+    path.forEach((id) => own.tree.push(id));
     s.dungeon.recheck = true;
-    const n = T.byId[p.node];
-    if (n.kind === "keystone" || n.kind === "notable") SV.addLog(s, `${u.name} éveille « ${n.name} » !`, now);
+    path.map((id) => T.byId[id]).filter((n) => n.kind === "keystone" || n.kind === "notable").forEach((n) => SV.addLog(s, `${u.name} éveille « ${n.name} » !`, now));
   },
   treeReset(s, p, now) {
     const own = s.chars.find((c) => c.id === p.id) || s.gacha.find((g) => g.id === p.id);

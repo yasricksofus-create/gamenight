@@ -316,31 +316,53 @@
   }
 
   // Expected / rolled numbers of one attack.
+  // Awakening-tree perks (lib/tree.js) change the damage STYLE here:
+  //   conv: "mag" (Magie vs Résistance), "phys" (Force vs Défense), "def" (hit with Défense)
+  //   element: feu (+20 %), glace, foudre, poison (half Déf/Rés), sacre (+30 % on bosses), ombre ;
+  //   every element but poison hits the Résistance (like magic).
   function attackPreview(a, d, battleBonus) {
     const w = WEAPONS[a.weaponType];
+    const pk = a.perks || {}, dk = d.perks || {};
     const tri = triangle(a.weaponType, d.weaponType);
+    let kind = w.dmg === "phys" ? "phys" : "mag";
+    if (pk.conv === "mag") kind = "mag";
+    if (pk.conv === "phys" || pk.conv === "def") kind = "phys";
+    const el = pk.element || null;
     let might = a.weapon.might;
     if (a.weaponType === "bow" && d.tags.includes("flying")) might *= 3;          // arcs x3 contre les volants
-    if (w.dmg === "mag" && d.tags.includes("armored")) might *= 2;                // magie efficace contre les armures
+    if (kind === "mag" && d.tags.includes("armored")) might *= 2;                 // magie efficace contre les armures
     if (d.boss && d.boss.weak && d.boss.weak.includes(a.weaponType)) might = Math.round(might * 1.5);
-    const atk = (w.dmg === "mag" ? a.stats.mag : a.stats.str) + might + tri;
+    const atkStat = pk.conv === "def" ? a.stats.def : kind === "mag" ? a.stats.mag : a.stats.str;
+    const atk = atkStat + might + tri;
     const guard = d.guarding ? 1.3 : 1;
-    const defv = w.dmg === "mag" ? Math.max(0, d.stats.res - d.debuff.res) * guard : Math.max(0, d.stats.def - d.debuff.def) * guard;
+    const useRes = kind === "mag" || (el && el !== "poison");
+    let defv = (useRes ? Math.max(0, d.stats.res - d.debuff.res) : Math.max(0, d.stats.def - d.debuff.def)) * guard;
+    if (el === "poison") defv *= 0.5;
+    if (pk.pierce) defv *= Math.max(0, 1 - pk.pierce / 100);
     let dmg = Math.max(1, Math.round(atk - defv));
     if (battleBonus) dmg = Math.round(dmg * (1 + battleBonus));
-    const pk = a.perks || {};
-    if (pk.dmg) dmg = Math.max(1, Math.round(dmg * (1 + pk.dmg / 100)));
-    let hit = (pk.hit || 0) + a.weapon.hit + a.stats.skl * 2 + Math.floor(a.stats.lck / 2) + tri * 15 - (a.tags.includes("clumsy") ? 10 : 0) - (a.guarding ? 15 : 0);
-    hit -= d.stats.spd * 2 + d.stats.lck;
-    hit = clamp(Math.round(hit), 5, 100);
+    let mult = 1 + (pk.dmg || 0) / 100;
+    if (el === "feu") mult *= 1.2;
+    if (el === "sacre" && d.boss) mult *= 1.3;
+    if (pk.execute && d.maxHp && d.hp < d.maxHp * 0.3) mult *= 1 + pk.execute / 100;
+    if (dk.armor) mult *= Math.max(0.2, 1 - dk.armor / 100);
+    if (mult !== 1) dmg = Math.max(1, Math.round(dmg * mult));
+    let hit = (pk.hit || 0) + a.weapon.hit + a.stats.skl * 2 + Math.floor(a.stats.lck / 2) + tri * 15 - (a.tags.includes("clumsy") ? 10 : 0) - (a.guarding ? 15 : 0) - (a.chilled ? 15 : 0);
+    hit -= d.stats.spd * 2 + d.stats.lck + (dk.dodge || 0);
+    hit = pk.alwaysHit ? 100 : clamp(Math.round(hit), 5, 100);
     let crit = (pk.crit || 0) + a.weapon.crit + Math.floor(a.stats.skl / 2) + (a.tags.includes("crit") ? 15 : 0) - d.stats.lck;
-    crit = clamp(Math.round(crit), 0, 100);
-    const doubles = a.stats.spd >= d.stats.spd + 4;
-    return { dmg, hit, crit, doubles };
+    crit = pk.noCrit ? 0 : clamp(Math.round(crit), 0, 100);
+    const doubles = !!pk.multi || a.stats.spd >= d.stats.spd + 4;
+    return { dmg, hit, crit, doubles, el: el || kind };
   }
+  // average damage of one action (the dungeon works with averages)
   function expectedDamage(a, d) {
     const p = attackPreview(a, d, 0);
-    return (p.hit / 100) * p.dmg * (1 + 2 * (p.crit / 100)) * (p.doubles ? 2 : 1);
+    const pk = a.perks || {};
+    let v = (p.hit / 100) * p.dmg * (1 + 2 * (p.crit / 100)) * (p.doubles ? 2 : 1);
+    if (pk.execute && !d.maxHp) v *= 1 + pk.execute / 100 * 0.25;  // a quarter of the hits land under 30 % HP
+    if (pk.element === "foudre") v *= 1 + (35 + (pk.chain || 0)) / 100 * 0.4; // the bolt sometimes has a 2nd target
+    return v;
   }
   const isHealer = (u) => WEAPONS[u.weaponType].dmg === "heal";
   const isHealerClass = (cls) => { try { return WEAPONS[classInfo(cls).weapon].dmg === "heal"; } catch (e) { return false; } };
@@ -363,6 +385,10 @@
     // a boss in phase 2+ acts twice per round
     b.units.filter((u) => u.alive && u.boss && u.boss.phase >= 2).forEach((u) => b.queue.push(u.uid));
     b.units.forEach((u) => { u.guarding = false; });
+    // "regen" perks (tree): each unit heals its whole side a little at the start of a round
+    b.units.filter((u) => u.alive && u.perks && u.perks.regen).forEach((u) => {
+      aliveOf(b, u.side).forEach((x) => { x.hp = Math.min(x.maxHp, x.hp + u.perks.regen); });
+    });
   }
   function chooseTarget(b, a, r) {
     const foes = aliveOf(b, 1 - a.side);
@@ -373,8 +399,17 @@
     if (a.boss) return r.pick(reach);
     return reach.slice().sort((x, y) => x.hp - y.hp)[0]; // focus the weakest
   }
+  // damage that does not come from a normal swing (thorns, lightning bolt)
+  function hurt(b, src, d, dmg, ev, extra) {
+    if (!d.alive || dmg <= 0) return;
+    d.hp = Math.max(0, d.hp - dmg);
+    ev.push(Object.assign({ t: "attack", a: src.uid, d: d.uid, hit: true, crit: false, dmg, hp: d.hp }, extra));
+    if (d.hp <= 0) { d.alive = false; ev.push({ t: "ko", u: d.uid }); }
+  }
   function strike(b, a, d, r, ev, mult) {
     const pv = attackPreview(a, d, a.side === 0 ? b.bonus[0] : b.bonus[1]);
+    const pk = a.perks || {}, dk = d.perks || {};
+    a.chilled = false; // a frozen unit aims worse for one action only
     const swings = pv.doubles ? 2 : 1;
     for (let i = 0; i < swings && d.alive; i++) {
       const hit = r() * 100 < pv.hit;
@@ -382,7 +417,20 @@
       let dmg = hit ? pv.dmg * (crit ? 3 : 1) : 0;
       if (mult) dmg = Math.max(hit ? 1 : 0, Math.round(dmg * mult));
       d.hp = Math.max(0, d.hp - dmg);
-      ev.push({ t: "attack", a: a.uid, d: d.uid, hit, crit, dmg, hp: d.hp, second: i > 0 });
+      ev.push({ t: "attack", a: a.uid, d: d.uid, hit, crit, dmg, hp: d.hp, second: i > 0, el: pv.el });
+      if (hit && dmg > 0) {
+        // vol de vie (and the Ombre style)
+        const leech = (pk.leech || 0) + (pk.element === "ombre" ? 8 : 0);
+        if (leech && a.alive && a.hp < a.maxHp) { const amount = Math.min(a.maxHp - a.hp, Math.max(1, Math.round(dmg * leech / 100))); a.hp += amount; ev.push({ t: "heal", a: a.uid, d: a.uid, amount, hp: a.hp, leech: true }); }
+        if (pk.element === "glace") d.chilled = true;
+        // lightning: part of the damage jumps to another enemy
+        if (pk.element === "foudre") {
+          const other = aliveOf(b, d.side).filter((u) => u !== d);
+          if (other.length) hurt(b, a, r.pick(other), Math.max(1, Math.round(dmg * (35 + (pk.chain || 0)) / 100)), ev, { chain: true, el: "foudre" });
+        }
+        // thorns: the target sends part of the damage back
+        if (dk.thorns && a.alive) hurt(b, d, a, Math.max(1, Math.round(dmg * dk.thorns / 100)), ev, { thorns: true });
+      }
       if (hit && a.tags.includes("debuff") && !d.boss) { d.debuff.def = Math.min(6, d.debuff.def + 2); d.debuff.res = Math.min(6, d.debuff.res + 2); ev.push({ t: "debuff", d: d.uid }); }
       if (hit && a.tags.includes("debuff") && d.boss) { d.debuff.def = Math.min(4, d.debuff.def + 1); d.debuff.res = Math.min(4, d.debuff.res + 1); ev.push({ t: "debuff", d: d.uid }); }
       if (d.hp <= 0) { d.alive = false; ev.push({ t: "ko", u: d.uid }); }
@@ -419,10 +467,11 @@
         ev.push({ t: "heal", a: a.uid, d: hurt.uid, amount, hp: hurt.hp });
         b.rng = r.state(); return ev;
       }
-      if (!a.tags.includes("battleHealer")) { ev.push({ t: "wait", a: a.uid }); b.rng = r.state(); return ev; }
-      // battle healers (Valkyrie, Séraphin) hit with light magic when nobody is hurt
+      const smite = (a.perks || {}).smite;
+      if (!a.tags.includes("battleHealer") && !smite) { ev.push({ t: "wait", a: a.uid }); b.rng = r.state(); return ev; }
+      // battle healers (Valkyrie, Séraphin, or "Châtiment" from the tree) hit with light magic when nobody is hurt
       const t = chooseTarget(b, Object.assign({}, a, { weaponType: "tome" }), r);
-      if (t) strike(b, Object.assign({}, a, { weaponType: "tome", weapon: { might: Math.round(a.weapon.might / 2), hit: 90, crit: 0 } }), t, r, ev);
+      if (t) strike(b, Object.assign({}, a, { weaponType: "tome", weapon: { might: Math.round(a.weapon.might / (smite ? 1 : 2)), hit: 90, crit: 0 } }), t, r, ev);
     } else if (a.boss && a.boss.phase >= 3 && r() < 0.5) {
       // phase 3: sweeping attack on the whole front row (everyone if no front row)
       const foes = aliveOf(b, 1 - a.side);
@@ -479,7 +528,7 @@
   }
   function killRewards(floor, team) {
     const n = Math.max(1, floor);
-    const loot = team.some((u) => u.tags.includes("loot")) ? 1.2 : 1;
+    const loot = (team.some((u) => u.tags.includes("loot")) ? 1.2 : 1) * (1 + team.reduce((s, u) => s + ((u.perks || {}).gold || 0), 0) / 100);
     const boss = n % DUNGEON.bossEvery === 0 ? 5 : 1;
     return { xp: Math.round((4 + n * 1.2) * boss), gold: Math.round((2 + n) * loot * boss) };
   }
@@ -489,8 +538,11 @@
     team.forEach((u) => {
       // healers hit with light magic in the dungeon (weakly), so a team of only a
       // healer can still climb; battle healers (Valkyrie, Séraphin) hit harder.
-      if (isHealer(u)) perRound += expectedDamage(Object.assign({}, u, { weaponType: "tome", weapon: { might: Math.round(u.weapon.might / 2), hit: 90, crit: 0 } }), m) * (u.tags.includes("battleHealer") ? 0.5 : 0.3);
+      const smite = (u.perks || {}).smite;
+      if (isHealer(u)) perRound += expectedDamage(Object.assign({}, u, { weaponType: "tome", weapon: { might: Math.round(u.weapon.might / (smite ? 1 : 2)), hit: 90, crit: 0 } }), m) * (smite ? 1 : u.tags.includes("battleHealer") ? 0.5 : 0.3);
       else perRound += expectedDamage(u, m);
+      // thorns: part of the damage this unit takes goes back to the monster
+      if ((u.perks || {}).thorns) perRound += expectedDamage(m, u) / team.length * DUNGEON.foePower * u.perks.thorns / 100;
     });
     return perRound / DUNGEON.roundSeconds;
   }
@@ -517,7 +569,16 @@
     let hit = 0;
     team.forEach((u) => { hit += expectedDamage(m, u) / team.length; });
     hit *= DUNGEON.foePower;
-    const heal = team.filter(isHealer).reduce((s, u) => s + (u.stats.mag + u.weapon.might / 2) * DUNGEON.healPower * (1 + ((u.perks || {}).heal || 0) / 100), 0);
+    // glace: a frozen monster aims worse (-10 % of its damage per ice unit, down to -40 %)
+    const ice = team.filter((u) => (u.perks || {}).element === "glace").length;
+    hit *= Math.max(0.6, 1 - 0.1 * ice);
+    let heal = team.filter(isHealer).reduce((s, u) => s + (u.stats.mag + u.weapon.might / 2) * DUNGEON.healPower * (1 + ((u.perks || {}).heal || 0) / 100), 0);
+    team.forEach((u) => {
+      const pk = u.perks || {};
+      const leech = (pk.leech || 0) + (pk.element === "ombre" ? 8 : 0);
+      if (leech && !isHealer(u)) heal += expectedDamage(u, m) * leech / 100 * DUNGEON.foePower;
+      heal += pk.regen || 0;
+    });
     return { maxHp, lossPerSec: (hit - heal) / DUNGEON.roundSeconds, hit, heal };
   }
 

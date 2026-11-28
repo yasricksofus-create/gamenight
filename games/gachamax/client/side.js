@@ -237,7 +237,7 @@
   // ---------- data from the server ----------
   socket.on("gm:state", (d) => {
     V = d.view; lastAt = Date.now();
-    if (d.info) info = d.info;
+    if (d.info) { info = d.info; TD = null; } // TD: unpacked tree (rebuilt from the new info)
     if (d.pull) { pullResult = d.pull; tab = "gacha"; reveal(d.pull); }
     if (d.offline) showOffline(d.offline);
     if (treeOpen) drawTree();
@@ -557,91 +557,202 @@
         <button class="gm-btn ${u.inTeam ? "" : "alt"}" data-team="${u.id}">${u.inTeam ? "✓ Équipe" : "Équipe"}</button>
         ${u.kind === "gacha" ? `<button class="gm-btn ${u.mining ? "" : "alt"}" data-mine="${u.id}">${u.mining ? "✓ Mine" : "Mine"}</button>` : ""}
       </div>
-      <div class="gm-row"><button class="gm-btn ${u.treeFree > 0 ? "gold" : "alt"}" data-tree="${u.id}">Arbre d'éveil${u.treeFree > 0 ? " (" + u.treeFree + " pt)" : ""}</button><span class="gm-mut">${u.tree.length}/${u.treePoints} pt · 1 pt tous les 5 niv.</span></div>
+      <div class="gm-row"><button class="gm-btn ${u.treeFree > 0 ? "gold" : "alt"}" data-tree="${u.id}">Arbre d'éveil${u.treeFree > 0 ? " (" + u.treeFree + " pt)" : ""}</button>${u.treeSum && u.treeSum.element && info && info.tree ? `<span class="gm-style" style="color:${info.tree.elements[u.treeSum.element].color}">Style ${esc(info.tree.elements[u.treeSum.element].name)}</span>` : `<span class="gm-mut">${u.tree.length}/${u.treePoints} pt</span>`}</div>
       ${u.canPromote ? `<div class="gm-row">${u.promos.map((p) => `<button class="gm-btn gold" data-promote="${u.id}" data-to="${p}">→ ${esc(R.classInfo(p).name)}</button>`).join("")}</div>` : ""}
       ${u.kind === "gacha" ? `<div class="gm-row"><span class="gm-mut">Fragments : ${u.fragments}</span>${u.awaken < R.AWAKEN_MAX ? `<button class="gm-btn alt" data-awaken="${u.id}" ${u.fragments >= R.AWAKEN_COST[u.awaken] ? "" : "disabled"} title="Niveau max +5 et stats +5 %">★ Niv. max +5 (${R.AWAKEN_COST[u.awaken]} frag.)</button>` : ""}</div>` : ""}
     </div>`;
   }
 
-  // ----- awakening tree (PoE style). Data: info.tree (lib/tree.js), the server checks every choice -----
-  let treeOpen = null, treeSel = null;
-  const TREE_R = 340; // half size of the drawing (tree coordinates go to about ±310)
+  // ----- awakening tree (Path of Exile size, ~1300 nodes). Data: info.tree (lib/tree.js),
+  // the server checks every choice. Drag to move, pinch / wheel / buttons to zoom,
+  // tap a node to see it; a far node shows the whole path it would take. -----
+  let treeOpen = null, treeSel = -1, treeSearch = "", treeSumOpen = false, treeKey = "";
+  const tv = { x: 0, y: 0, z: 0.8 }; // view center (tree units) and zoom (px per unit)
   const tst = document.createElement("style");
   tst.textContent = `
 .gm-treeov{position:fixed;inset:0;z-index:70;background:#07060f;display:flex;flex-direction:column;color:var(--fg)}
-.gm-treeov .gm-th{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:2px solid var(--line);background:var(--panel)}
-.gm-treeov .gm-th b{flex:1}
-.gm-tscroll{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;background:radial-gradient(circle at center,#1b1834 0,#07060f 70%)}
-.gm-tscroll svg{display:block}
-.gm-tnode{cursor:pointer}
-.gm-tnode circle,.gm-tnode rect{stroke-width:3}
-.gm-tnode.can circle,.gm-tnode.can rect{animation:gmTPulse 1.2s ease-in-out infinite}
-@keyframes gmTPulse{50%{stroke:#fff}}
-.gm-tnode.sel circle,.gm-tnode.sel rect{stroke:#fff;stroke-width:5}
-.gm-tinfo{padding:10px;border-top:2px solid var(--line);background:var(--panel);min-height:118px}
-.gm-tinfo .gm-row{margin-top:8px}
+.gm-th{display:flex;align-items:center;gap:6px;padding:6px 8px;border-bottom:2px solid var(--line);background:var(--panel);flex-wrap:wrap}
+.gm-th .gm-tname{flex:1;min-width:150px}
+.gm-th .gm-in{flex:1 1 100%;padding:6px 8px}
+.gm-tmap{flex:1;position:relative;overflow:hidden;touch-action:none;background:radial-gradient(circle at center,#1d1938 0,#07060f 75%);cursor:grab}
+.gm-tmap svg{position:absolute;inset:0;width:100%;height:100%}
+.gm-tmap text{display:none;pointer-events:none}
+.gm-tmap svg.z1 text.n,.gm-tmap svg.z0 text.k{display:block}
+.gm-tmap .can{animation:gmTPulse 1.1s ease-in-out infinite}
+@keyframes gmTPulse{50%{stroke:#fff;stroke-opacity:1}}
+.gm-tzoom{position:absolute;right:8px;bottom:8px;display:flex;flex-direction:column;gap:6px}
+.gm-tzoom .gm-btn{width:40px;padding:8px 0}
+.gm-tinfo{padding:8px 10px;border-top:2px solid var(--line);background:var(--panel);min-height:108px;max-height:38vh;overflow:auto}
+.gm-tinfo .gm-row{margin-top:6px}
 .gm-tleg{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:.5rem;color:var(--mut);margin-top:6px}
-@media (prefers-reduced-motion:reduce){.gm-tnode.can circle,.gm-tnode.can rect{animation:none}}`;
+.gm-style{display:inline-block;padding:2px 6px;border-radius:6px;border:1px solid currentColor;font-size:.5rem}
+@media (prefers-reduced-motion:reduce){.gm-tmap .can{animation:none}}`;
   document.head.appendChild(tst);
+  // tree data, unpacked once: arrays of nodes with index links
+  let TD = null;
+  function treeData() {
+    if (TD || !info || !info.tree) return TD;
+    const T = info.tree, KIND = { t: "start", s: "small", m: "major", n: "notable", k: "keystone" };
+    const nodes = T.nodes.map(([id, k, sec, x, y, name, text, style, links], i) =>
+      ({ i, id, kind: KIND[k], sec, x, y, name, text, style: !!style, links, low: (name + " " + text).toLowerCase() }));
+    const byId = {};
+    nodes.forEach((n) => { byId[n.id] = n; });
+    TD = { nodes, byId, sectors: T.sectors, elements: T.elements };
+    return TD;
+  }
+  // same shortest path as the server (lib/tree.js pathTo), on indexes
+  function treePath(owned, target) {
+    const D = TD, t = D.nodes[target];
+    if (!t || t.kind === "start" || owned.has(target)) return null;
+    const next = new Map([[target, -1]]), q = [target];
+    while (q.length) {
+      const cur = q.shift();
+      for (const l of D.nodes[cur].links) {
+        if (next.has(l)) continue;
+        if (owned.has(l)) { const out = []; let x = cur; while (x !== -1) { out.push(x); x = next.get(x); } return out; }
+        if (D.nodes[l].kind === "start") continue;
+        next.set(l, cur); q.push(l);
+      }
+    }
+    return null;
+  }
   function openTree(id) {
-    if (!info || !info.tree) return toast("Arbre pas encore chargé, réessaie.");
-    treeOpen = id; treeSel = null;
-    drawTree(true);
+    if (!treeData()) return toast("Arbre pas encore chargé, réessaie.");
+    const u = V.units.find((x) => x.id === id);
+    treeOpen = id; treeSel = -1; treeSumOpen = false; treeKey = "";
+    const st = TD.byId[u.treeSector + "-start"];
+    tv.x = st.x * 1.6; tv.y = st.y * 1.6; tv.z = 0.75;
+    buildTreeShell();
+    drawTree();
   }
   function closeTree() { treeOpen = null; const ov = document.getElementById("gm-treeov"); if (ov) ov.remove(); }
-  function drawTree(first) {
-    const u = V && V.units.find((x) => x.id === treeOpen);
-    if (!u) return closeTree();
-    const T = info.tree, nodes = {}, color = {};
-    T.nodes.forEach((n) => { nodes[n.id] = n; });
-    T.sectors.forEach((s) => { color[s.id] = s.color; });
-    const start = u.treeSector + "-start", taken = new Set(u.tree);
-    const owned = (id) => id === start || taken.has(id);
-    const can = (id) => u.treeFree > 0 && !owned(id) && nodes[id].kind !== "start" && nodes[id].links.some(owned);
-    const X = (n) => n.x + TREE_R, Y = (n) => n.y + TREE_R;
-    let lines = "";
-    T.nodes.forEach((n) => n.links.forEach((l) => {
-      if (l < n.id) return; const m = nodes[l];
-      const on = owned(n.id) && owned(l);
-      lines += `<line x1="${X(n)}" y1="${Y(n)}" x2="${X(m)}" y2="${Y(m)}" stroke="${on ? "#e0b04a" : "#3a3566"}" stroke-width="${on ? 5 : 3}"/>`;
-    }));
-    const SIZE = { start: 13, small: 9, notable: 15, keystone: 20, bridge: 9 };
-    const dots = T.nodes.map((n) => {
-      const r = SIZE[n.kind], c = color[n.sector], o = owned(n.id), k = can(n.id);
-      const fill = o ? c : "#15132a", stroke = o ? "#e0b04a" : c; // every sector keeps its color, dimmed until taken
-      const shape = n.kind === "keystone"
-        ? `<rect x="${X(n) - r}" y="${Y(n) - r}" width="${2 * r}" height="${2 * r}" transform="rotate(45 ${X(n)} ${Y(n)})" fill="${fill}" stroke="${stroke}"${o || k ? "" : ' stroke-opacity=".45"'}/>`
-        : `<circle cx="${X(n)}" cy="${Y(n)}" r="${r}" fill="${fill}" stroke="${stroke}"${o || k ? "" : ' stroke-opacity=".45"'}${n.kind === "start" && n.id !== start ? ' opacity=".5"' : ""}/>`;
-      // names of big nodes, one word per line so neighbours don't overlap
-      const words = (n.kind === "start" ? T.sectors.find((s) => s.id === n.sector).name : n.name).split(" ");
-      const label = n.kind === "notable" || n.kind === "keystone" || n.kind === "start"
-        ? `<text x="${X(n)}" y="${Y(n) + r + 13}" text-anchor="middle" font-size="8" fill="${o ? "#fff" : "#a39fcc"}" font-family="'Press Start 2P',monospace">${words.map((w, i) => `<tspan x="${X(n)}" dy="${i ? 11 : 0}">${esc(w)}</tspan>`).join("")}</text>` : "";
-      return `<g class="gm-tnode ${k ? "can" : ""} ${treeSel === n.id ? "sel" : ""}" data-node="${n.id}"><circle cx="${X(n)}" cy="${Y(n)}" r="${r + 10}" fill="transparent"/>${shape}${label}</g>`;
-    }).join("");
-    const sel = treeSel && nodes[treeSel];
-    const kindName = { start: "Départ", small: "Petit nœud", notable: "Nœud majeur", keystone: "Clé de voûte", bridge: "Passage" };
-    const infoHtml = sel
-      ? `<b style="color:${color[sel.sector]}">${esc(sel.name)}</b> <span class="gm-mut">· ${kindName[sel.kind]}</span><br>${esc(sel.text || (sel.id === start ? "Ton point de départ." : "Départ d'une autre classe : passe par les passages pour y aller."))}
-         <div class="gm-row">${owned(sel.id) ? `<span class="gm-mut">${sel.id === start ? "Départ" : "✓ Pris"}</span>` : can(sel.id) ? `<button class="gm-btn gold" id="gm-ttake">Prendre (1 point)</button>` : `<span class="gm-mut">${u.treeFree > 0 ? "Pas relié à ton chemin." : "Plus de point : 1 point tous les 5 niveaux."}</span>`}</div>`
-      : `<span class="gm-mut">Touche un nœud pour voir ce qu'il donne. Les nœuds qui clignotent peuvent être pris.</span>
-         <div class="gm-tleg">${T.sectors.map((s) => `<span style="color:${s.color}">■ ${esc(s.name)}</span>`).join("")}<span>◆ clé de voûte (fort, avec un défaut)</span></div>`;
-    let ov = document.getElementById("gm-treeov"), scroll = null;
-    if (ov) { const sc = ov.querySelector(".gm-tscroll"); scroll = [sc.scrollLeft, sc.scrollTop]; }
-    else { ov = document.createElement("div"); ov.id = "gm-treeov"; ov.className = "gm gm-treeov"; document.body.appendChild(ov); }
-    ov.innerHTML = `<div class="gm-th"><b>${esc(u.name)}<br><span class="gm-mut">Arbre d'éveil · ${u.treeFree} point(s) libre(s)</span></b>
-        ${u.tree.length ? `<button class="gm-btn alt" id="gm-treset" title="Rend tous les points">Réinit. ${fmt(u.treeReset)} or</button>` : ""}
-        <button class="gm-btn alt" id="gm-tclose">✕</button></div>
-      <div class="gm-tscroll"><svg width="${2 * TREE_R}" height="${2 * TREE_R}" viewBox="0 0 ${2 * TREE_R} ${2 * TREE_R}">${lines}${dots}</svg></div>
-      <div class="gm-tinfo">${infoHtml}</div>`;
-    const sc = ov.querySelector(".gm-tscroll");
-    if (scroll) { sc.scrollLeft = scroll[0]; sc.scrollTop = scroll[1]; }
-    else if (first) { const s0 = nodes[start]; requestAnimationFrame(() => { // look at the unit's own sector (between its start and its keystone)
-        sc.scrollLeft = TREE_R + s0.x * 2.5 - sc.clientWidth / 2; sc.scrollTop = TREE_R + s0.y * 2.5 - sc.clientHeight / 2; }); }
-    ov.querySelectorAll("[data-node]").forEach((g) => { g.onclick = () => { treeSel = g.dataset.node; drawTree(); }; });
+  function buildTreeShell() {
+    let ov = document.getElementById("gm-treeov");
+    if (ov) ov.remove();
+    ov = document.createElement("div"); ov.id = "gm-treeov"; ov.className = "gm gm-treeov";
+    ov.innerHTML = `<div class="gm-th"><div class="gm-tname"></div>
+        <button class="gm-btn alt" id="gm-tsum">Résumé</button><button class="gm-btn alt" id="gm-tclose">✕</button>
+        <input class="gm-in" id="gm-tsearch" placeholder="Chercher (feu, soins, Fureur…)" value="${esc(treeSearch)}"></div>
+      <div class="gm-tmap"><svg xmlns="http://www.w3.org/2000/svg"></svg>
+        <div class="gm-tzoom"><button class="gm-btn alt" data-z="1.4">+</button><button class="gm-btn alt" data-z="0.7">−</button><button class="gm-btn alt" data-z="home" title="Recentrer">⌖</button><button class="gm-btn alt" data-z="all" title="Tout l'arbre">▣</button></div></div>
+      <div class="gm-tinfo"></div>`;
+    document.body.appendChild(ov);
     ov.querySelector("#gm-tclose").onclick = closeTree;
-    const tk = ov.querySelector("#gm-ttake"); if (tk) tk.onclick = () => send("treeTake", { id: u.id, node: treeSel });
-    const rs = ov.querySelector("#gm-treset");
-    if (rs) rs.onclick = () => { if (rs.dataset.armed) { send("treeReset", { id: u.id }); treeSel = null; } else { rs.dataset.armed = "1"; rs.textContent = "Sûr ?"; } };
+    ov.querySelector("#gm-tsum").onclick = () => { treeSumOpen = !treeSumOpen; treeSel = -1; drawTree(); };
+    const se = ov.querySelector("#gm-tsearch");
+    se.oninput = () => { treeSearch = se.value.trim().toLowerCase(); treeKey = ""; drawTree(); };
+    const map = ov.querySelector(".gm-tmap"), svg = map.querySelector("svg");
+    const zoomAt = (f, px, py) => { // keep the point under the finger in place
+      const r = map.getBoundingClientRect();
+      const wx = tv.x + (px - r.width / 2) / tv.z, wy = tv.y + (py - r.height / 2) / tv.z;
+      tv.z = Math.max(0.12, Math.min(2.5, tv.z * f));
+      tv.x = wx - (px - r.width / 2) / tv.z; tv.y = wy - (py - r.height / 2) / tv.z;
+      setView();
+    };
+    ov.querySelectorAll("[data-z]").forEach((b) => { b.onclick = () => {
+      const z = b.dataset.z, r = map.getBoundingClientRect();
+      const u = V.units.find((x) => x.id === treeOpen);
+      if (z === "home") { const st = TD.byId[u.treeSector + "-start"]; tv.x = st.x * 1.6; tv.y = st.y * 1.6; tv.z = 0.75; setView(); }
+      else if (z === "all") { tv.x = 0; tv.y = 0; tv.z = Math.min(r.width, r.height) / 3500; setView(); }
+      else zoomAt(+z, r.width / 2, r.height / 2);
+    }; });
+    // drag / pinch / wheel; a tap (no movement) selects the nearest node
+    const pts = new Map(); let moved = 0, pinch = 0;
+    map.addEventListener("pointerdown", (e) => { if (e.target.closest(".gm-tzoom")) return; map.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved = 0; if (pts.size === 2) pinch = 0; });
+    map.addEventListener("pointermove", (e) => {
+      const p = pts.get(e.pointerId); if (!p) return;
+      if (pts.size === 1) { tv.x -= (e.clientX - p.x) / tv.z; tv.y -= (e.clientY - p.y) / tv.z; moved += Math.abs(e.clientX - p.x) + Math.abs(e.clientY - p.y); p.x = e.clientX; p.y = e.clientY; setView(); return; }
+      p.x = e.clientX; p.y = e.clientY; moved += 99;
+      const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y), r = map.getBoundingClientRect();
+      if (pinch) zoomAt(d / pinch, (a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top);
+      pinch = d;
+    });
+    const up = (e) => {
+      if (!pts.has(e.pointerId)) return;
+      pts.delete(e.pointerId); pinch = 0;
+      if (pts.size || moved > 8 || e.type === "pointercancel") return;
+      const r = map.getBoundingClientRect();
+      const wx = tv.x + (e.clientX - r.left - r.width / 2) / tv.z, wy = tv.y + (e.clientY - r.top - r.height / 2) / tv.z;
+      let best = -1, bd = Math.max(18, 26 / tv.z);
+      TD.nodes.forEach((n) => { const d = Math.hypot(n.x - wx, n.y - wy); if (d < bd) { bd = d; best = n.i; } });
+      treeSel = best; treeSumOpen = false; treeKey = ""; drawTree();
+    };
+    map.addEventListener("pointerup", up); map.addEventListener("pointercancel", up);
+    map.addEventListener("wheel", (e) => { e.preventDefault(); const r = map.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+    window.addEventListener("resize", setView);
+  }
+  function setView() {
+    const ov = document.getElementById("gm-treeov"); if (!ov) return;
+    const map = ov.querySelector(".gm-tmap"), svg = map.querySelector("svg"), r = map.getBoundingClientRect();
+    const w = r.width / tv.z, h = r.height / tv.z;
+    svg.setAttribute("viewBox", `${tv.x - w / 2} ${tv.y - h / 2} ${w} ${h}`);
+    svg.setAttribute("class", (tv.z > 0.5 ? "z1 " : "") + (tv.z > 0.18 ? "z0" : ""));
+  }
+  function drawTree() {
+    const u = V && V.units.find((x) => x.id === treeOpen);
+    const ov = document.getElementById("gm-treeov");
+    if (!u || !ov) return closeTree();
+    const D = TD, col = (n) => D.sectors[n.sec].color;
+    const start = D.byId[u.treeSector + "-start"].i;
+    const owned = new Set(u.tree.map((id) => (D.byId[id] || {}).i).filter((x) => x != null));
+    owned.add(start);
+    const path = treeSel >= 0 ? treePath(owned, treeSel) : null;
+    const onPath = new Set(path || []);
+    ov.querySelector(".gm-tname").innerHTML = `<b>${esc(u.name)}</b><br><span class="gm-mut">${u.treeFree} point(s) libre(s) / ${u.treePoints}</span>`;
+    // the drawing is rebuilt only when something changed (it is big)
+    const key = u.tree.join(",") + "|" + u.treeFree + "|" + treeSel + "|" + treeSearch;
+    if (key !== treeKey) {
+      treeKey = key;
+      let dim = "", gold = "", wpath = "";
+      D.nodes.forEach((n) => n.links.forEach((l) => {
+        if (l < n.i) return; const m = D.nodes[l], seg = `M${n.x} ${n.y}L${m.x} ${m.y}`;
+        if (owned.has(n.i) && owned.has(l)) gold += seg;
+        else if ((onPath.has(n.i) || onPath.has(l)) && (onPath.has(n.i) || owned.has(n.i)) && (onPath.has(l) || owned.has(l))) wpath += seg;
+        else dim += seg;
+      }));
+      const SIZE = { start: 18, small: 7, major: 11, notable: 13, keystone: 24 };
+      const canTake = (n) => u.treeFree > 0 && !owned.has(n.i) && n.kind !== "start" && n.links.some((l) => owned.has(l));
+      let dots = "", labels = "";
+      D.nodes.forEach((n) => {
+        const r = SIZE[n.kind], c = col(n), o = owned.has(n.i), k = canTake(n), p = onPath.has(n.i);
+        const fill = o ? c : p ? "#4a4470" : "#14122a";
+        const strokeOp = o || k || p ? 1 : 0.5;
+        const sw = n.kind === "small" ? 2.5 : 4;
+        const cls = k ? ' class="can"' : "";
+        if (n.kind === "keystone") dots += `<rect x="${n.x - r}" y="${n.y - r}" width="${2 * r}" height="${2 * r}" transform="rotate(45 ${n.x} ${n.y})" fill="${fill}" stroke="${o ? "#e0b04a" : c}" stroke-opacity="${strokeOp}" stroke-width="5"${cls}/>`;
+        else dots += `<circle cx="${n.x}" cy="${n.y}" r="${r}" fill="${fill}" stroke="${o ? "#e0b04a" : c}" stroke-opacity="${strokeOp}" stroke-width="${sw}"${cls}${n.kind === "start" && n.i !== start ? ' opacity=".45"' : ""}/>`;
+        if (n.style) dots += `<circle cx="${n.x}" cy="${n.y}" r="${r + 6}" fill="none" stroke="#fff" stroke-dasharray="4 4" stroke-width="2" opacity=".8"/>`;
+        if (treeSearch && n.low.includes(treeSearch)) dots += `<circle cx="${n.x}" cy="${n.y}" r="${r + 14}" fill="none" stroke="#ffe14a" stroke-width="3" vector-effect="non-scaling-stroke"/>`;
+        if (n.i === treeSel) dots += `<circle cx="${n.x}" cy="${n.y}" r="${r + 8}" fill="none" stroke="#fff" stroke-width="4"/>`;
+        if (n.kind !== "small") {
+          const words = (n.kind === "start" ? D.sectors[n.sec].name : n.name).split(" ");
+          labels += `<text class="${n.kind === "keystone" || n.kind === "start" ? "k" : "n"}" x="${n.x}" y="${n.y + r + 16}" text-anchor="middle" font-size="${n.kind === "keystone" ? 22 : 13}" fill="${o ? "#fff" : "#b5b0e0"}" font-family="'Press Start 2P',monospace">${words.map((w, i) => `<tspan x="${n.x}" dy="${i ? (n.kind === "keystone" ? 26 : 16) : 0}">${esc(w)}</tspan>`).join("")}</text>`;
+        }
+      });
+      ov.querySelector("svg").innerHTML = `<path d="${dim}" stroke="#4a4580" stroke-width="2" vector-effect="non-scaling-stroke" fill="none"/><path d="${gold}" stroke="#e0b04a" stroke-width="4" vector-effect="non-scaling-stroke" fill="none"/><path d="${wpath}" stroke="#fff" stroke-width="3" stroke-dasharray="6 5" vector-effect="non-scaling-stroke" fill="none"/>${dots}${labels}`;
+      setView();
+    }
+    // bottom panel
+    const kindName = { start: "Départ", small: "Petit nœud", major: "Nœud de stat", notable: "Nœud majeur", keystone: "Clé de voûte" };
+    const sel = treeSel >= 0 ? D.nodes[treeSel] : null;
+    const el = u.treeSum && u.treeSum.element ? D.elements[u.treeSum.element] : null;
+    const hits = treeSearch ? D.nodes.filter((n) => n.low.includes(treeSearch)).length : 0;
+    let html;
+    if (treeSumOpen) html = `<b>Résumé de ${esc(u.name)}</b> ${el ? `<span class="gm-style" style="color:${el.color}">Style ${esc(el.name)}</span>` : ""}<br>${esc(u.treeSum.text || "Rien de pris pour l'instant.")}
+        ${u.tree.length ? `<div class="gm-row"><button class="gm-btn alt" id="gm-treset">Tout réinitialiser (${fmt(u.treeReset)} or)</button></div>` : ""}`;
+    else if (sel) {
+      const n = path ? path.length : 0;
+      html = `<b style="color:${col(sel)}">${esc(sel.kind === "small" ? D.sectors[sel.sec].name : sel.name)}</b> <span class="gm-mut">· ${kindName[sel.kind]}${sel.style ? " · change ton style" : ""}</span><br>${esc(sel.text || (sel.i === start ? "Ton point de départ." : "Départ d'une autre classe."))}
+        <div class="gm-row">${owned.has(sel.i) ? `<span class="gm-mut">${sel.i === start ? "Départ" : "✓ Pris"}</span>`
+          : path ? `<button class="gm-btn gold" id="gm-ttake" ${n <= u.treeFree ? "" : "disabled"}>Prendre (${n} point${n > 1 ? "s" : ""})</button>${n > u.treeFree ? `<span class="gm-mut">Il te manque ${n - u.treeFree} point(s).</span>` : ""}`
+          : `<span class="gm-mut">On ne peut pas le prendre.</span>`}</div>`;
+    } else html = `<span class="gm-mut">Glisse pour te déplacer, pince ou +/− pour zoomer. Touche un nœud : le chemin s'affiche. Les nœuds entourés de pointillés changent ton style de dégâts. 1 point par niveau, +5 par éveil.${treeSearch ? ` · ${hits} résultat(s)` : ""}</span>
+        <div class="gm-tleg">${D.sectors.map((s) => `<span style="color:${s.color}">■ ${esc(s.name)}</span>`).join("")}<span>◆ clé de voûte</span></div>`;
+    const inf = ov.querySelector(".gm-tinfo");
+    inf.innerHTML = html;
+    const tk = inf.querySelector("#gm-ttake"); if (tk) tk.onclick = () => send("treeTake", { id: u.id, node: sel.id });
+    const rs = inf.querySelector("#gm-treset");
+    if (rs) rs.onclick = () => { if (rs.dataset.armed) { send("treeReset", { id: u.id }); treeSel = -1; } else { rs.dataset.armed = "1"; rs.textContent = "Sûr ?"; } };
   }
 
   // ----- mine -----

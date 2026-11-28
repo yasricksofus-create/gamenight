@@ -80,7 +80,7 @@ function normalize(s, now) {
   // awakening tree: a list of node ids, always a connected path within the unit's points
   const fixTree = (u, cls, kind) => {
     u.tree = TREE.clean(cls, Array.isArray(u.tree) ? u.tree : []);
-    const pts = TREE.points({ cls, level: u.level, kind });
+    const pts = TREE.points({ cls, level: u.level, kind, awaken: u.awaken });
     if (u.tree.length > pts) u.tree = TREE.clean(cls, u.tree.slice(0, pts));
   };
   s.chars.forEach((c) => fixTree(c, c.cls, "created"));
@@ -303,6 +303,7 @@ function view(s, now) {
       inTeam: s.team.includes(u.id), mining: s.mine.miners.includes(u.id),
       fragments: u.rosterId ? (s.fragments[u.rosterId] || 0) : 0,
       treePoints: TREE.points(u), treeFree: TREE.points(u) - u.tree.length, treeSector: TREE.sectorOf(u.cls), treeReset: TREE.resetCost(u.tree.length),
+      treeSum: TREE.summary(u.tree),
     });
   });
   return {

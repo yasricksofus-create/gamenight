@@ -1,19 +1,33 @@
-// tree.js -- Gacha MAX: the awakening tree ("arbre d'éveil", Path of Exile style).
+// tree.js -- Gacha MAX: the awakening tree ("arbre d'éveil"), Path of Exile size.
 // Game-specific (games/gachamax/), server side. The phone receives the whole tree
 // once (side.open -> info.tree) and only draws it.
 //
-// ONE big shared web. It has 6 sectors around the center; every class starts in
-// the sector that fits it, and can walk toward the neighbours through "bridges".
-// A unit gets 1 point every 5 levels (levels 5, 10, 15, 20, ... ; a promoted
-// created hero keeps the 4 points of its first 20 levels).
-// A node can be taken when it touches the start of the unit's sector or a node
-// already taken. Reset: costs gold (resetCost).
+// The web is GENERATED (about 1500 nodes) from a fixed seed: same tree on every
+// start, so the node ids stored in the saves stay valid. Change SEED or the
+// generator and every save gets its points back (lib/save.js cleans the lists).
 //
-// Node effect ("fx"): { stats: {str: 2, ...}, dmg, heal, hp (all in %), hit, crit, mine (%) }
+// Layout: 6 sectors around the center (Force, Garde, Soin, Arcane, Précision,
+// Agilité). Each class starts in its sector, near the center. Around: ~230
+// clusters (wheels with a notable in the middle, chains, forks, stat hubs) joined
+// by paths; 24 keystones on the outer edge.
+// Points: 1 per level (+20 for a promoted hero), +5 per awakening (gacha).
+// A node can be taken when it touches the unit's start or a node already taken.
+//
+// Node effect ("fx") — read by lib/rules.js (makeUnit perks, attackPreview, dungeon):
+//   stats {str:2,...}   flat stats          hp      % max HP
+//   dmg   % damage      heal  % heals       hit/crit  + hit / + crit
+//   pierce % of the enemy's Déf/Rés ignored  leech  % of damage dealt healed
+//   thorns % of damage taken sent back      armor  % less damage taken
+//   dodge  - enemy hit                      execute % more damage under 30 % HP
+//   regen  team HP healed per round         gold / mine  % gold / ore
+//   element "feu"|"glace"|"foudre"|"poison"|"sacre"|"ombre"  -> damage style
+//   conv "mag" (attacks use Magie vs Résistance) | "phys" (spells use Force vs Défense) | "def" (hit with Défense)
+//   chain % of damage that jumps to a 2nd enemy   multi 1 = always strikes twice
+//   smite 1 = healers hit at full power           alwaysHit / noCrit
 const R = require("./rules");
 
+const SEED = 20261128;
 const SECTORS = [
-  // id, name, color, angle (degrees, 0 = right, clockwise because y goes down)
   { id: "force",  name: "Force",     color: "#d8434e", angle: -90 },
   { id: "garde",  name: "Garde",     color: "#9aa3b4", angle: -30 },
   { id: "soin",   name: "Soin",      color: "#f2e48a", angle: 30 },
@@ -21,7 +35,6 @@ const SECTORS = [
   { id: "preci",  name: "Précision", color: "#4fbf6a", angle: 150 },
   { id: "agile",  name: "Agilité",   color: "#4fa8ff", angle: 210 },
 ];
-// class family -> starting sector
 const CLASS_SECTOR = {
   hachier: "force", lancier: "force", wyverne: "force",
   armure: "garde", cavalier: "garde",
@@ -30,150 +43,388 @@ const CLASS_SECTOR = {
   archer: "preci", epeiste: "preci",
   voleur: "agile", pegase: "agile",
 };
-
-// What each sector gives. small: the two kinds of small nodes (alternating);
-// n1/n2: the two "notable" nodes; key: the keystone (strong, with a drawback).
-const FX = {
-  force: {
-    small: [{ stats: { str: 2 } }, { stats: { hp: 4 } }],
-    n1: { name: "Brute", fx: { dmg: 8, stats: { str: 1 } } },
-    n2: { name: "Colosse", fx: { stats: { hp: 8, def: 2 } } },
-    key: { name: "Fureur", fx: { dmg: 25, hit: -15 } },
-  },
-  garde: {
-    small: [{ stats: { def: 2 } }, { stats: { res: 2 } }],
-    n1: { name: "Rempart", fx: { stats: { def: 4, hp: 6 } } },
-    n2: { name: "Égide", fx: { stats: { res: 4, def: 2 } } },
-    key: { name: "Inébranlable", fx: { hp: 25, stats: { spd: -3 } } },
-  },
-  soin: {
-    small: [{ stats: { mag: 2 } }, { stats: { res: 2 } }],
-    n1: { name: "Main bénie", fx: { heal: 15 } },
-    n2: { name: "Prière", fx: { stats: { mag: 3, lck: 3 } } },
-    key: { name: "Lumière sacrée", fx: { heal: 40, dmg: -20 } },
-  },
-  arcane: {
-    small: [{ stats: { mag: 2 } }, { stats: { skl: 2 } }],
-    n1: { name: "Savoir interdit", fx: { stats: { mag: 4 }, hit: 5 } },
-    n2: { name: "Malédiction", fx: { dmg: 10 } },
-    key: { name: "Surcharge", fx: { dmg: 30, hp: -20 } },
-  },
-  preci: {
-    small: [{ stats: { skl: 2 } }, { stats: { lck: 2 } }],
-    n1: { name: "Œil de faucon", fx: { hit: 12 } },
-    n2: { name: "Coup fatal", fx: { crit: 8 } },
-    key: { name: "Exécuteur", fx: { crit: 20, stats: { def: -2, res: -2 } } },
-  },
-  agile: {
-    small: [{ stats: { spd: 2 } }, { stats: { lck: 2 } }],
-    n1: { name: "Esquive", fx: { stats: { spd: 3, lck: 3 } } },
-    n2: { name: "Filon", fx: { mine: 20 } },
-    key: { name: "Tempête", fx: { stats: { spd: 6 }, hp: -15 } },
-  },
+const ELEMENTS = {
+  feu: { name: "Feu", color: "#ff7a2f", text: "+20 % dégâts (brûlure), frappe la Résistance" },
+  glace: { name: "Glace", color: "#7fe0ff", text: "gèle : l'ennemi touché vise moins bien (-15)" },
+  foudre: { name: "Foudre", color: "#ffe14a", text: "un éclair rebondit sur un 2e ennemi" },
+  poison: { name: "Poison", color: "#8de04f", text: "ignore la moitié de la Défense / Résistance" },
+  sacre: { name: "Sacré", color: "#fff3b0", text: "+30 % dégâts contre les boss" },
+  ombre: { name: "Ombre", color: "#b06bff", text: "vole 8 % des dégâts en PV" },
 };
 
-// readable text of an effect (phone + logs)
-const PCT_TEXT = { dmg: "dégâts", heal: "soins", hp: "PV max", mine: "minage" };
+// ---------- what the nodes give ----------
+// small nodes (picked at random in the sector's list)
+const SMALL = {
+  force:  [{ stats: { str: 2 } }, { stats: { hp: 5 } }, { stats: { str: 2 } }, { dmg: 3 }],
+  garde:  [{ stats: { def: 2 } }, { stats: { res: 2 } }, { stats: { hp: 4 } }, { armor: 2 }],
+  soin:   [{ stats: { mag: 2 } }, { stats: { res: 2 } }, { heal: 4 }, { stats: { lck: 2 } }],
+  arcane: [{ stats: { mag: 2 } }, { stats: { skl: 2 } }, { dmg: 3 }, { stats: { mag: 2 } }],
+  preci:  [{ stats: { skl: 2 } }, { stats: { lck: 2 } }, { hit: 3 }, { crit: 2 }],
+  agile:  [{ stats: { spd: 2 } }, { stats: { lck: 2 } }, { stats: { spd: 2 } }, { dodge: 2 }],
+};
+// "major" stat nodes (middle of the stat hubs)
+const MAJOR = {
+  force: { name: "Puissance", fx: { stats: { str: 5 } } }, garde: { name: "Carapace", fx: { stats: { def: 4, res: 2 } } },
+  soin: { name: "Ferveur", fx: { stats: { mag: 3, res: 3 } } }, arcane: { name: "Érudition", fx: { stats: { mag: 5 } } },
+  preci: { name: "Adresse", fx: { stats: { skl: 5 } } }, agile: { name: "Célérité", fx: { stats: { spd: 5 } } },
+};
+// notables: [effect, three names]
+const NOTABLE = {
+  force: [
+    [{ dmg: 8 }, ["Brute", "Poigne de fer", "Bras de titan"]],
+    [{ stats: { str: 4 } }, ["Muscles d'acier", "Force du taureau", "Colère sourde"]],
+    [{ stats: { hp: 10 } }, ["Colosse", "Peau épaisse", "Cœur de géant"]],
+    [{ dmg: 5, stats: { str: 2 } }, ["Coup de bélier", "Charge brutale", "Fracas"]],
+    [{ crit: 5, dmg: 4 }, ["Coup sauvage", "Rage du loup", "Mâchoire"]],
+    [{ pierce: 10 }, ["Fend-bouclier", "Casse-os", "Brèche"]],
+    [{ stats: { str: 3, def: 2 } }, ["Vétéran", "Gladiateur", "Mercenaire"]],
+    [{ hp: 8 }, ["Endurance", "Sang chaud", "Tenace"]],
+    [{ leech: 3 }, ["Goût du sang", "Carnage", "Boucher"]],
+    [{ gold: 10 }, ["Pillard", "Butin de guerre", "Rançon"]],
+    [{ dmg: 6, hit: 3 }, ["Bûcheron", "Abatteur", "Tranche-tout"]],
+    [{ stats: { str: 3, hp: 5 } }, ["Barbare", "Fils des monts", "Ours"]],
+  ],
+  garde: [
+    [{ stats: { def: 5 } }, ["Rempart", "Muraille", "Bouclier levé"]],
+    [{ stats: { res: 5 } }, ["Égide", "Voile protecteur", "Anti-magie"]],
+    [{ armor: 6 }, ["Cuirasse", "Plaques lourdes", "Forteresse"]],
+    [{ hp: 10 }, ["Inébranlable", "Roc", "Pilier"]],
+    [{ thorns: 10 }, ["Hérisson", "Pointes", "Ronces de fer"]],
+    [{ stats: { def: 3, res: 3 } }, ["Gardien", "Sentinelle", "Veilleur"]],
+    [{ stats: { hp: 8, def: 2 } }, ["Garde royale", "Chevalier", "Templier"]],
+    [{ dodge: 4 }, ["Parade", "Contre", "Bouclier réflexe"]],
+    [{ armor: 4, hp: 4 }, ["Bastion", "Donjon", "Tour"]],
+    [{ thorns: 6, stats: { def: 2 } }, ["Châtiment du mur", "Riposte", "Retour"]],
+  ],
+  soin: [
+    [{ heal: 12 }, ["Main bénie", "Mains douces", "Baume"]],
+    [{ stats: { mag: 4 } }, ["Prière", "Litanie", "Psaume"]],
+    [{ stats: { res: 4 } }, ["Foi", "Dévotion", "Serment"]],
+    [{ regen: 2 }, ["Source de vie", "Renouveau", "Printemps"]],
+    [{ heal: 8, stats: { lck: 2 } }, ["Miracle", "Grâce", "Bénédiction"]],
+    [{ stats: { mag: 2, res: 2 } }, ["Pèlerin", "Moine", "Ermite"]],
+    [{ hp: 6 }, ["Vigueur", "Souffle", "Vitalité"]],
+    [{ stats: { lck: 5 } }, ["Bonne étoile", "Présage", "Augure"]],
+    [{ heal: 6, regen: 1 }, ["Sanctuaire", "Oasis", "Havre"]],
+    [{ armor: 3, heal: 5 }, ["Protection divine", "Halo", "Ange gardien"]],
+  ],
+  arcane: [
+    [{ dmg: 8 }, ["Malédiction", "Maléfice", "Sort noir"]],
+    [{ stats: { mag: 5 } }, ["Savoir interdit", "Grimoire", "Arcanes"]],
+    [{ stats: { skl: 4 } }, ["Concentration", "Focalisation", "Méditation"]],
+    [{ hit: 6 }, ["Rune de visée", "Sceau", "Glyphe"]],
+    [{ pierce: 8 }, ["Dissolution", "Brise-sort", "Annulation"]],
+    [{ stats: { mag: 3, skl: 2 } }, ["Sorcier", "Thaumaturge", "Mage noir"]],
+    [{ crit: 4 }, ["Étincelle", "Éclat", "Surtension"]],
+    [{ dmg: 5, hit: 3 }, ["Canalisation", "Flux", "Courant"]],
+    [{ dmg: 6, stats: { mag: 2 } }, ["Puissance occulte", "Abysse", "Néant"]],
+    [{ leech: 3, stats: { mag: 2 } }, ["Siphon", "Drain", "Sangsue"]],
+  ],
+  preci: [
+    [{ hit: 8 }, ["Œil de faucon", "Visée", "Tireur"]],
+    [{ crit: 6 }, ["Coup fatal", "Point faible", "Faille"]],
+    [{ stats: { skl: 5 } }, ["Maître d'armes", "Technique", "Discipline"]],
+    [{ stats: { lck: 5 } }, ["Chance insolente", "Trèfle", "Fortune"]],
+    [{ execute: 15 }, ["Achèvement", "Coup de grâce", "Prédateur"]],
+    [{ crit: 4, hit: 4 }, ["Duelliste", "Escrimeur", "Fine lame"]],
+    [{ dmg: 6 }, ["Perforant", "Pointe", "Flèche lourde"]],
+    [{ pierce: 6, hit: 3 }, ["Perce-armure", "Aiguille", "Dard"]],
+    [{ crit: 3, stats: { skl: 2 } }, ["Chasseur", "Pisteur", "Traqueur"]],
+    [{ execute: 10, crit: 2 }, ["Bourreau", "Exécution", "Faucheur"]],
+  ],
+  agile: [
+    [{ stats: { spd: 4 } }, ["Esquive", "Pas léger", "Vent"]],
+    [{ dodge: 5 }, ["Insaisissable", "Ombre fuyante", "Feinte"]],
+    [{ stats: { lck: 4 } }, ["Filou", "Tricheur", "Joueur"]],
+    [{ mine: 12 }, ["Filon", "Mineur né", "Pioche d'or"]],
+    [{ gold: 12 }, ["Main leste", "Pickpocket", "Bourse pleine"]],
+    [{ stats: { spd: 2, lck: 2 } }, ["Acrobate", "Funambule", "Saltimbanque"]],
+    [{ dodge: 3, stats: { spd: 2 } }, ["Danseur", "Virevolte", "Tourbillon"]],
+    [{ crit: 4 }, ["Coup en traître", "Dans le dos", "Surprise"]],
+    [{ stats: { spd: 3 }, hit: 3 }, ["Éclaireur", "Coureur", "Messager"]],
+    [{ mine: 8, gold: 6 }, ["Prospecteur", "Orpailleur", "Contrebandier"]],
+  ],
+};
+// notables that CHANGE THE DAMAGE STYLE (placed a few steps from each start)
+const STYLE = {
+  force:  [["Magie brute", { conv: "phys", dmg: 5 }], ["Lame d'ombre", { element: "ombre" }], ["Coups de tonnerre", { element: "foudre" }]],
+  garde:  [["Armure de givre", { element: "glace", armor: 4 }], ["Marteau-bouclier", { conv: "def" }], ["Bouclier sacré", { element: "sacre", stats: { res: 2 } }]],
+  soin:   [["Lumière divine", { element: "sacre" }], ["Bâton de combat", { smite: 1 }], ["Flamme purifiante", { element: "feu", heal: 5 }]],
+  arcane: [["Infusion de feu", { element: "feu" }], ["Infusion de givre", { element: "glace" }], ["Arme ensorcelée", { conv: "mag" }]],
+  preci:  [["Flèches empoisonnées", { element: "poison" }], ["Pointes de foudre", { element: "foudre" }], ["Traits enflammés", { element: "feu", hit: 3 }]],
+  agile:  [["Lames empoisonnées", { element: "poison" }], ["Double frappe", { multi: 1, dmg: -30 }], ["Pas de l'ombre", { element: "ombre", dodge: 3 }]],
+};
+// keystones (outer edge): strong, with a drawback
+const KEYSTONE = {
+  force:  [["Fureur", { dmg: 40, hit: -15 }], ["Brise-armure", { pierce: 50 }], ["Soif de sang", { leech: 15, hp: -20 }], ["Berserk", { dmg: 60, armor: -30 }]],
+  garde:  [["Inébranlable", { hp: 30, stats: { spd: -4 } }], ["Épines", { thorns: 50 }], ["Bastion", { armor: 25, dmg: -15 }], ["Marteau de fer", { conv: "def", dmg: 10 }]],
+  soin:   [["Lumière sacrée", { heal: 50, dmg: -25 }], ["Châtiment", { smite: 1, element: "sacre", dmg: 10 }], ["Martyr", { regen: 6, hp: -15 }], ["Jugement", { element: "sacre", dmg: 20 }]],
+  arcane: [["Surcharge", { dmg: 35, hp: -20 }], ["Pyromancie", { element: "feu", dmg: 15 }], ["Cœur de givre", { element: "glace", armor: 10 }], ["Foudre en chaîne", { element: "foudre", chain: 50 }]],
+  preci:  [["Exécuteur", { crit: 25, stats: { def: -3, res: -3 } }], ["Coup de grâce", { execute: 100 }], ["Tir parfait", { alwaysHit: 1, noCrit: 1, dmg: 20 }], ["Venin mortel", { element: "poison", pierce: 20 }]],
+  agile:  [["Tempête", { stats: { spd: 8 }, hp: -15 }], ["Rafale", { multi: 1, dmg: -25 }], ["Danse des ombres", { dodge: 25, element: "ombre" }], ["Main d'or", { gold: 40, mine: 30, dmg: -10 }]],
+};
+
+// ---------- readable text ----------
+const PCT = { dmg: "dégâts", heal: "soins", hp: "PV max", mine: "minage", gold: "or gagné", pierce: "Déf/Rés ennemie ignorée", leech: "vol de vie", thorns: "dégâts renvoyés", armor: "dégâts subis en moins", execute: "dégâts sous 30 % PV", chain: "rebond sur un 2e ennemi" };
+const sign = (v) => (v > 0 ? "+" : "") + v;
 function fxText(fx) {
   const out = [];
-  Object.entries(fx.stats || {}).forEach(([k, v]) => out.push(`${v > 0 ? "+" : ""}${v} ${R.STAT_NAMES[k]}`));
-  Object.keys(PCT_TEXT).forEach((k) => { if (fx[k]) out.push(`${fx[k] > 0 ? "+" : ""}${fx[k]} % ${PCT_TEXT[k]}`); });
-  if (fx.hit) out.push(`${fx.hit > 0 ? "+" : ""}${fx.hit} précision`);
-  if (fx.crit) out.push(`${fx.crit > 0 ? "+" : ""}${fx.crit} critique`);
+  if (fx.element) out.push(`Style ${ELEMENTS[fx.element].name} : ${ELEMENTS[fx.element].text}`);
+  if (fx.conv === "mag") out.push("Tes attaques deviennent magiques (Magie contre Résistance)");
+  if (fx.conv === "phys") out.push("Ta magie devient physique (Force contre Défense)");
+  if (fx.conv === "def") out.push("Tu frappes avec ta Défense au lieu de la Force");
+  if (fx.smite) out.push("Les soigneurs frappent à pleine puissance quand personne n'est blessé");
+  if (fx.multi) out.push("Frappe toujours deux fois");
+  if (fx.alwaysHit) out.push("Touche toujours");
+  if (fx.noCrit) out.push("Ne fait jamais de critique");
+  Object.entries(fx.stats || {}).forEach(([k, v]) => out.push(`${sign(v)} ${R.STAT_NAMES[k]}`));
+  Object.keys(PCT).forEach((k) => { if (fx[k]) out.push(`${sign(fx[k])} % ${PCT[k]}`); });
+  if (fx.hit) out.push(`${sign(fx.hit)} précision`);
+  if (fx.crit) out.push(`${sign(fx.crit)} critique`);
+  if (fx.dodge) out.push(`${sign(fx.dodge)} esquive`);
+  if (fx.regen) out.push(`${sign(fx.regen)} PV d'équipe par tour`);
   return out.join(", ");
 }
 
-// ---------- build the web (coordinates around 0,0, radius ~ 300) ----------
+// ---------- generator ----------
 const NODES = [];
 const byId = {};
-function add(n) { n.links = []; NODES.push(n); byId[n.id] = n; return n; }
-function link(a, b) { byId[a].links.push(b); byId[b].links.push(a); }
-const at = (angle, r) => ({ x: Math.round(r * Math.cos(angle * Math.PI / 180)), y: Math.round(r * Math.sin(angle * Math.PI / 180)) });
+let seq = 0;
+function add(n) { n.id = n.id || "n" + (seq++).toString(36); n.links = []; NODES.push(n); byId[n.id] = n; return n; }
+function link(a, b) { if (a === b || byId[a].links.includes(b)) return; byId[a].links.push(b); byId[b].links.push(a); }
+const deg = (rad) => rad * 180 / Math.PI;
+const polar = (angle, r) => ({ x: Math.round(r * Math.cos(angle * Math.PI / 180)), y: Math.round(r * Math.sin(angle * Math.PI / 180)) });
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+function sectorAt(x, y) {
+  let a = deg(Math.atan2(y, x)); // -180..180
+  let best = 0, bd = 999;
+  SECTORS.forEach((s, i) => { const d = Math.abs(((a - s.angle + 540) % 360) - 180); if (d < bd) { bd = d; best = i; } });
+  return SECTORS[best].id;
+}
+// bigger values far from the center
+function scaled(fx, r) {
+  const k = 1 + Math.max(0, r - 300) / 1200 * 0.8;
+  const out = {};
+  Object.entries(fx).forEach(([key, v]) => {
+    if (key === "stats") { out.stats = {}; Object.entries(v).forEach(([s, n]) => { out.stats[s] = Math.round(n * (n > 0 ? k : 1)); }); }
+    else if (typeof v === "number" && !["multi", "smite", "alwaysHit", "noCrit"].includes(key)) out[key] = v > 0 ? Math.round(v * k) : v;
+    else out[key] = v;
+  });
+  return out;
+}
 
-SECTORS.forEach((sec) => {
-  const f = FX[sec.id], a = sec.angle, p = sec.id + "-";
-  const small = (i, angle, r) => add(Object.assign({ id: p + "s" + i, kind: "small", sector: sec.id, name: sec.name, fx: f.small[i % 2] }, at(angle, r)));
-  add(Object.assign({ id: p + "start", kind: "start", sector: sec.id, name: "Départ : " + sec.name, fx: {} }, at(a, 60)));
-  // left path -> notable 1
-  small(0, a - 10, 115); small(1, a - 14, 165);
-  add(Object.assign({ id: p + "n1", kind: "notable", sector: sec.id, name: f.n1.name, fx: f.n1.fx }, at(a - 15, 215)));
-  // right path -> notable 2
-  small(2, a + 10, 115); small(3, a + 14, 165);
-  add(Object.assign({ id: p + "n2", kind: "notable", sector: sec.id, name: f.n2.name, fx: f.n2.fx }, at(a + 15, 215)));
-  // outer ring -> keystone
-  small(4, a - 8, 262); small(5, a + 8, 262);
-  add(Object.assign({ id: p + "key", kind: "keystone", sector: sec.id, name: f.key.name, fx: f.key.fx }, at(a, 305)));
-  link(p + "start", p + "s0"); link(p + "s0", p + "s1"); link(p + "s1", p + "n1");
-  link(p + "start", p + "s2"); link(p + "s2", p + "s3"); link(p + "s3", p + "n2");
-  link(p + "s0", p + "s2"); // small cross-link near the start
-  link(p + "n1", p + "s4"); link(p + "n2", p + "s5"); link(p + "s4", p + "key"); link(p + "s5", p + "key");
-});
-// bridges between neighbouring sectors (right path of one -> left path of the next)
-SECTORS.forEach((sec, i) => {
-  const nxt = SECTORS[(i + 1) % SECTORS.length];
-  const fa = FX[sec.id].small[0].stats, fb = FX[nxt.id].small[0].stats;
-  const stats = {};
-  Object.keys(fa).forEach((k) => { stats[k] = (stats[k] || 0) + 1; });
-  Object.keys(fb).forEach((k) => { stats[k] = (stats[k] || 0) + 1; });
-  const id = "bridge-" + sec.id;
-  add(Object.assign({ id, kind: "bridge", sector: sec.id, name: "Passage " + sec.name + " / " + nxt.name, fx: { stats } }, at(sec.angle + 30, 175)));
-  link(sec.id + "-s3", id); link(id, nxt.id + "-s1");
-});
-NODES.forEach((n) => { n.text = fxText(n.fx); });
+(function build() {
+  const r = R.rng(SEED);
+  const rand = () => r();
+  // 1. class starts (hexagon around the center)
+  const clusters = [];
+  SECTORS.forEach((s) => {
+    const p = polar(s.angle, 170);
+    const n = add(Object.assign({ id: s.id + "-start", kind: "start", sector: s.id, name: "Départ : " + s.name, fx: {} }, p));
+    clusters.push({ x: p.x, y: p.y, nodes: [n.id], start: true });
+  });
+  // 2. cluster centers: random points kept apart (Poisson disk), inside the ring 330..1550
+  const centers = [];
+  for (let tries = 0; tries < 30000 && centers.length < 400; tries++) {
+    const a = rand() * 360, rr = Math.sqrt(330 * 330 + rand() * (1550 * 1550 - 330 * 330));
+    const p = polar(a, rr);
+    if (centers.some((c) => dist(c, p) < 166)) continue;
+    centers.push(p);
+  }
+  // 3. one shape per cluster
+  const smallFx = (sec, rr) => scaled(SMALL[sec][Math.floor(rand() * SMALL[sec].length)], rr);
+  const notableUse = {};
+  function notable(sec, rr) {
+    const list = NOTABLE[sec];
+    notableUse[sec] = (notableUse[sec] || 0) + 1;
+    const i = notableUse[sec] - 1;
+    const [fx, names] = list[i % list.length];
+    const round = Math.floor(i / list.length);
+    const name = names[round % 3] + (round >= 3 ? " " + ["II", "III", "IV", "V"][Math.min(3, round - 3)] : "");
+    return { kind: "notable", name, fx: scaled(fx, rr) };
+  }
+  centers.forEach((c) => {
+    const sec = sectorAt(c.x, c.y), rr = Math.hypot(c.x, c.y), ids = [];
+    const mk = (o, p) => { const n = add(Object.assign({ sector: sec }, o, p)); ids.push(n.id); return n; };
+    const sm = (p) => mk({ kind: "small", name: SECTORS.find((s) => s.id === sec).name, fx: smallFx(sec, rr) }, p);
+    const t = rand(), rot = rand() * 360;
+    if (t < 0.42) { // wheel: notable in the middle, a ring of small nodes
+      const mid = mk(notable(sec, rr), c);
+      const k = 5 + Math.floor(rand() * 3), ring = [];
+      for (let i = 0; i < k; i++) ring.push(sm({ x: Math.round(c.x + 58 * Math.cos((rot + i * 360 / k) * Math.PI / 180)), y: Math.round(c.y + 58 * Math.sin((rot + i * 360 / k) * Math.PI / 180)) }));
+      for (let i = 0; i < k - 1; i++) link(ring[i].id, ring[i + 1].id); // open ring
+      link(ring[0].id, mid.id); link(ring[k - 1].id, mid.id);
+    } else if (t < 0.66) { // chain ending on a notable
+      const k = 4 + Math.floor(rand() * 2); let prev = null;
+      for (let i = 0; i < k; i++) {
+        const off = (i - (k - 1) / 2) * 34;
+        const p = { x: Math.round(c.x + off * Math.cos(rot * Math.PI / 180)), y: Math.round(c.y + off * Math.sin(rot * Math.PI / 180)) };
+        const n = i === k - 1 ? mk(notable(sec, rr), p) : sm(p);
+        if (prev) link(prev.id, n.id); prev = n;
+      }
+    } else if (t < 0.82) { // fork: one entry, two branches, two notables
+      const base = sm(c), dir = rot * Math.PI / 180;
+      [-1, 1].forEach((side) => {
+        const a1 = dir + side * 0.55;
+        const s1 = sm({ x: Math.round(c.x + 42 * Math.cos(a1)), y: Math.round(c.y + 42 * Math.sin(a1)) });
+        const no = mk(notable(sec, rr), { x: Math.round(c.x + 86 * Math.cos(a1)), y: Math.round(c.y + 86 * Math.sin(a1)) });
+        link(base.id, s1.id); link(s1.id, no.id);
+      });
+    } else { // stat hub: big stat node in the middle of a triangle
+      const mid = mk({ kind: "major", name: MAJOR[sec].name, fx: scaled(MAJOR[sec].fx, rr) }, c);
+      const tri = [0, 1, 2].map((i) => sm({ x: Math.round(c.x + 50 * Math.cos((rot + i * 120) * Math.PI / 180)), y: Math.round(c.y + 50 * Math.sin((rot + i * 120) * Math.PI / 180)) }));
+      tri.forEach((n, i) => { link(n.id, mid.id); link(n.id, tri[(i + 1) % 3].id); });
+    }
+    clusters.push({ x: c.x, y: c.y, nodes: ids, sector: sec });
+  });
+  // 5. join the clusters: relative neighbourhood graph of their centers (always connected)
+  const C = clusters;
+  for (let i = 0; i < C.length; i++) for (let j = i + 1; j < C.length; j++) {
+    const dij = dist(C[i], C[j]);
+    if (dij > 420) continue;
+    let blocked = false;
+    for (let k = 0; k < C.length && !blocked; k++) if (k !== i && k !== j && Math.max(dist(C[i], C[k]), dist(C[j], C[k])) < dij) blocked = true;
+    if (blocked) continue;
+    // closest pair of nodes between the two clusters (notables are not used as doors)
+    let best = null;
+    C[i].nodes.forEach((a) => C[j].nodes.forEach((b) => {
+      const A = byId[a], B = byId[b];
+      if ((A.kind === "notable" && C[i].nodes.length > 1) || (B.kind === "notable" && C[j].nodes.length > 1)) return;
+      const d = dist(A, B); if (!best || d < best.d) best = { a, b, d };
+    }));
+    if (!best) continue;
+    // path nodes every ~80 px
+    const steps = Math.max(0, Math.round(best.d / 80) - 1);
+    let prev = best.a;
+    for (let s = 1; s <= steps; s++) {
+      const A = byId[best.a], B = byId[best.b];
+      const p = { x: Math.round(A.x + (B.x - A.x) * s / (steps + 1)), y: Math.round(A.y + (B.y - A.y) * s / (steps + 1)) };
+      const sec = sectorAt(p.x, p.y);
+      const n = add(Object.assign({ kind: "small", sector: sec, name: SECTORS.find((x) => x.id === sec).name, fx: smallFx(sec, Math.hypot(p.x, p.y)) }, p));
+      link(prev, n.id); prev = n.id;
+    }
+    link(prev, best.b);
+  }
+  // 5b. style notables: in each sector, the notables 6, 9 and 12 steps away from its start
+  SECTORS.forEach((s) => {
+    const st = s.id + "-start", d = { [st]: 0 }, q = [st];
+    while (q.length) { const id = q.shift(); byId[id].links.forEach((l) => { if (d[l] == null) { d[l] = d[id] + 1; q.push(l); } }); }
+    const cand = NODES.filter((n) => n.kind === "notable" && n.sector === s.id && d[n.id] != null);
+    const want = [6, 9, 12];
+    STYLE[s.id].forEach(([name, fx], i) => {
+      cand.sort((a, b) => Math.abs(d[a.id] - want[i]) - Math.abs(d[b.id] - want[i]));
+      const n = cand.find((x) => !x.style);
+      if (n) { n.name = name; n.fx = fx; n.style = true; }
+    });
+  });
+  // 6. keystones: 4 per sector on the outer edge, each joined to the closest node
+  SECTORS.forEach((s) => KEYSTONE[s.id].forEach(([name, fx], i) => {
+    const p = polar(s.angle + (i - 1.5) * 12, 1680);
+    const near = NODES.filter((n) => n.kind === "small").sort((a, b) => dist(a, p) - dist(b, p))[0];
+    const k = add(Object.assign({ kind: "keystone", sector: s.id, name, fx }, p));
+    const mid = add(Object.assign({ kind: "small", sector: s.id, name: s.name, fx: smallFx(s.id, 1500) }, { x: Math.round((near.x + p.x) / 2), y: Math.round((near.y + p.y) / 2) }));
+    link(near.id, mid.id); link(mid.id, k.id);
+  }));
+  NODES.forEach((n) => { n.text = fxText(n.fx); });
+})();
 
 // ---------- rules ----------
 const sectorOf = (cls) => CLASS_SECTOR[R.familyOf(cls)] || "force";
 const startOf = (cls) => sectorOf(cls) + "-start";
-// points: 1 every 5 levels; a promoted hero (tier 2) keeps the 4 of its first 20 levels
+// 1 point per level (a promoted hero keeps its first 20), +5 per awakening
 function points(unit) {
   const info = R.classInfo(unit.cls);
   const promoted = unit.kind === "created" && info && info.tier === 2;
-  return Math.floor((unit.level || 1) / 5) + (promoted ? Math.floor(R.MAX_LEVEL / 5) : 0);
+  return (unit.level || 1) + (promoted ? R.MAX_LEVEL : 0) + 5 * (unit.awaken || 0);
 }
-// can `id` be taken by a unit of class `cls` that already has `taken`?
 function canTake(cls, taken, id) {
   const n = byId[id];
   if (!n || n.kind === "start" || taken.includes(id)) return false;
   const start = startOf(cls);
   return n.links.some((l) => l === start || taken.includes(l));
 }
-// a saved list may be broken (tree changed, old save): keep only a connected path
-function clean(cls, taken) {
-  const out = [];
-  let grew = true;
-  const want = (taken || []).filter((id) => byId[id] && byId[id].kind !== "start");
-  while (grew) {
-    grew = false;
-    for (const id of want) if (!out.includes(id) && canTake(cls, out, id)) { out.push(id); grew = true; }
+// shortest list of nodes to take to reach `id` (like PoE: click far away, the path is taken)
+function pathTo(cls, taken, id) {
+  const n = byId[id];
+  if (!n || n.kind === "start" || taken.includes(id)) return null;
+  const owned = new Set(taken.concat([startOf(cls)]));
+  // search from the target back toward what the unit owns; other classes' starts are walls
+  const next = { [id]: null }, q = [id];
+  while (q.length) {
+    const cur = q.shift();
+    for (const l of byId[cur].links) {
+      if (l in next) continue;
+      if (owned.has(l)) { const out = []; let x = cur; while (x) { out.push(x); x = next[x]; } return out; } // owned side first
+      if (byId[l].kind === "start") continue;
+      next[l] = cur; q.push(l);
+    }
   }
-  return out;
+  return null;
 }
-// total effect of the nodes taken
+// keep only nodes that form a path from the start (old save, changed tree...)
+function clean(cls, taken) {
+  const want = new Set((taken || []).filter((id) => byId[id] && byId[id].kind !== "start"));
+  const out = [], seen = new Set([startOf(cls)]), queue = [startOf(cls)];
+  while (queue.length) {
+    const id = queue.shift();
+    byId[id].links.forEach((l) => { if (!seen.has(l) && want.has(l)) { seen.add(l); out.push(l); queue.push(l); } });
+  }
+  // keep the original order where possible (the order the player took them)
+  return (taken || []).filter((id) => out.includes(id));
+}
+const NUM = ["dmg", "heal", "hp", "hit", "crit", "mine", "gold", "pierce", "leech", "thorns", "armor", "dodge", "execute", "regen", "chain"];
+const FLAG = ["multi", "smite", "alwaysHit", "noCrit"];
 function bonus(taken) {
-  const b = { stats: {}, dmg: 0, heal: 0, hp: 0, hit: 0, crit: 0, mine: 0 };
+  const b = { stats: {}, element: null, conv: null };
+  NUM.forEach((k) => { b[k] = 0; });
+  const elw = {};
   (taken || []).forEach((id) => {
     const n = byId[id];
     if (!n) return;
-    Object.entries(n.fx.stats || {}).forEach(([k, v]) => { b.stats[k] = (b.stats[k] || 0) + v; });
-    ["dmg", "heal", "hp", "hit", "crit", "mine"].forEach((k) => { b[k] += n.fx[k] || 0; });
+    const fx = n.fx;
+    Object.entries(fx.stats || {}).forEach(([k, v]) => { b.stats[k] = (b.stats[k] || 0) + v; });
+    NUM.forEach((k) => { b[k] += fx[k] || 0; });
+    FLAG.forEach((k) => { if (fx[k]) b[k] = 1; });
+    // the damage style with the most weight wins (keystone = 3, notable = 1; tie: the latest)
+    if (fx.element) elw[fx.element] = (elw[fx.element] || 0) + (n.kind === "keystone" ? 3 : 1) + 0.001 * Object.keys(elw).length;
+    if (fx.conv) b.conv = fx.conv;
   });
+  let best = 0;
+  Object.entries(elw).forEach(([el, w]) => { if (w >= best) { best = w; b.element = el; } });
   return b;
 }
-// apply to a unit source (stats + "perks" read by the combat rules)
 function apply(stats, taken) {
   const b = bonus(taken);
   const out = Object.assign({}, stats);
   Object.entries(b.stats).forEach(([k, v]) => { out[k] = Math.max(0, (out[k] || 0) + v); });
   if (b.hp) out.hp = Math.max(1, Math.round(out.hp * (1 + b.hp / 100)));
-  return { stats: out, perks: { dmg: b.dmg, heal: b.heal, hit: b.hit, crit: b.crit, mine: b.mine } };
+  const perks = { element: b.element, conv: b.conv };
+  NUM.concat(FLAG).forEach((k) => { if (k !== "hp" && b[k]) perks[k] = b[k]; });
+  return { stats: out, perks };
 }
-const resetCost = (n) => 50 * n * n; // gold, n = points spent
+// short summary for the phone: "Style Feu · +35 % dégâts, ..."
+function summary(taken) {
+  const b = bonus(taken);
+  const fx = Object.assign({}, b); delete fx.element;
+  return { element: b.element, text: fxText(Object.assign(fx, { element: b.element })) };
+}
+const resetCost = (n) => 10 * n * n;
 
-// what the phone needs to draw the tree
-const data = () => ({
-  sectors: SECTORS.map((s) => ({ id: s.id, name: s.name, color: s.color })),
-  classSector: CLASS_SECTOR,
-  nodes: NODES.map((n) => ({ id: n.id, kind: n.kind, sector: n.sector, name: n.name, text: n.text, x: n.x, y: n.y, links: n.links })),
-});
+// what the phone needs to draw the tree (short keys: the tree is big)
+const KIND = { start: "t", small: "s", major: "m", notable: "n", keystone: "k" };
+let cached = null;
+function data() {
+  if (cached) return cached;
+  const idx = {};
+  NODES.forEach((n, i) => { idx[n.id] = i; });
+  cached = {
+    sectors: SECTORS.map((s) => ({ id: s.id, name: s.name, color: s.color })),
+    elements: ELEMENTS,
+    // [id, kind, sectorIndex, x, y, name ("" for small nodes), text, style(0/1), links as indexes]
+    nodes: NODES.map((n) => [n.id, KIND[n.kind], SECTORS.findIndex((s) => s.id === n.sector), n.x, n.y,
+      n.kind === "small" ? "" : n.name, n.text, n.style ? 1 : 0, n.links.map((l) => idx[l])]),
+  };
+  return cached;
+}
 
-module.exports = { SECTORS, CLASS_SECTOR, NODES, byId, sectorOf, startOf, points, canTake, clean, bonus, apply, resetCost, fxText, data };
+module.exports = { SEED, SECTORS, CLASS_SECTOR, ELEMENTS, NODES, byId, sectorOf, startOf, points, canTake, pathTo, clean, bonus, apply, summary, resetCost, fxText, data };
