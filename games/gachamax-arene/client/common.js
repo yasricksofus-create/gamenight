@@ -34,7 +34,18 @@ window.ARN = (function () {
     document.head.appendChild(s);
   });
   const upgrade = (root) => spriteReady.then(() => window.GMSprite && GMSprite.upgrade(root));
-  const play = (box, name) => !!(window.GMSprite && GMSprite.play(box, name));
+  // play a sprite animation; a still picture (no animated sheet) leans toward its
+  // target to attack (the left side faces right, the right side faces left) and hops to cast
+  const play = (box, name) => {
+    if (window.GMSprite && GMSprite.play(box, name)) return true;
+    const a = box && box.querySelector && box.querySelector(".arn-art");
+    if (!a || (name !== "attack" && name !== "cast")) return false;
+    const right = !!a.querySelector('img[data-flip="1"]');
+    const cls = name === "cast" ? (right ? "arn-hopR" : "arn-hop") : right ? "arn-leanR" : "arn-leanL";
+    a.classList.remove(cls); void a.offsetWidth; a.classList.add(cls);
+    setTimeout(() => a.classList.remove(cls), 420);
+    return true;
+  };
   function miss(url, img, label) { missing[url] = true; if (img && img.parentNode) img.parentNode.textContent = label; }
 
   if (!document.getElementById("arn-css")) {
@@ -61,6 +72,14 @@ window.ARN = (function () {
 .arn-unit{display:flex;gap:8px;align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:6px 8px;position:relative;transition:transform .15s, opacity .4s 1s, filter .4s 1s}
 .arn-unit.act{transform:scale(1.08);border-color:var(--gold);box-shadow:0 0 18px rgba(224,176,74,.5)}
 .arn-unit.hit{animation:arnShake .3s}
+.arn-art.arn-leanR,.arn-art.arn-leanL,.arn-art.arn-hop,.arn-art.arn-hopR{overflow:visible}
+.arn-art>img{transform-origin:50% 100%}
+.arn-art.arn-leanR>img{animation:arnLeanR .4s ease-out}.arn-art.arn-leanL>img{animation:arnLeanL .4s ease-out}.arn-art.arn-hop>img{animation:arnHop .4s ease-out}.arn-art.arn-hopR>img{animation:arnHopR .4s ease-out}
+@keyframes arnLeanR{0%,100%{transform:scaleX(-1)}30%{transform:translateX(-3px) rotate(-6deg) scaleX(-1)}60%{transform:translateX(14px) rotate(16deg) scaleX(-1)}}
+@keyframes arnLeanL{30%{transform:translateX(3px) rotate(6deg)}60%{transform:translateX(-14px) rotate(-16deg)}100%{transform:none}}
+@keyframes arnHop{40%{transform:translateY(-12px) scale(1.05)}70%{transform:translateY(0) scale(.97,1.03)}100%{transform:none}}
+@keyframes arnHopR{0%,100%{transform:scaleX(-1)}40%{transform:translateY(-12px) scale(-1.05,1.05)}70%{transform:translateY(0) scale(-.97,1.03)}}
+@media (prefers-reduced-motion:reduce){.arn-art>img{animation:none!important}}
 .arn-unit.ko{opacity:.3;filter:grayscale(1)}
 @keyframes arnShake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
 .arn-pop{position:absolute;right:6px;top:-6px;font-weight:900;font-size:1.3rem;color:#fff;text-shadow:0 2px 0 #000;animation:arnPop .9s ease forwards;pointer-events:none}

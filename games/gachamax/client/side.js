@@ -340,6 +340,13 @@
 .gm-sts img{width:11px;height:11px;image-rendering:pixelated}
 .gm-ft.act{transform:translateX(10px)}.gm-ft.foe.act{transform:translateX(-10px)}
 .gm-ft.hit .gm-spr{animation:gmFoeHit .22s}
+.gm-ft .gm-spr{transform-origin:50% 100%}
+.gm-ft.hero.lean .gm-spr{animation:gmLeanR .38s ease-out}
+.gm-ft.foe.lean .gm-spr{animation:gmLeanL .38s ease-out}
+.gm-ft.hop .gm-spr{animation:gmHop .38s ease-out}
+@keyframes gmLeanR{0%{transform:none}30%{transform:translateX(-2px) rotate(-6deg)}60%{transform:translateX(8px) rotate(18deg)}100%{transform:none}}
+@keyframes gmLeanL{0%{transform:none}30%{transform:translateX(2px) rotate(6deg)}60%{transform:translateX(-8px) rotate(-18deg)}100%{transform:none}}
+@keyframes gmHop{0%,100%{transform:none}40%{transform:translateY(-7px) scale(1.05)}70%{transform:translateY(0) scale(.97,1.03)}}
 .gm-ft.ko{opacity:.25;filter:grayscale(1)}
 .gm-round{position:absolute;left:6px;top:4px;font:400 8px "Press Start 2P",monospace;color:#fff;text-shadow:0 1px 0 #000}
 .gm-banner{position:absolute;left:0;right:0;top:22px;text-align:center;font:400 11px/1.4 "Press Start 2P",monospace;text-shadow:0 2px 0 #000,1px 0 0 #000,-1px 0 0 #000;opacity:0;transform:scale(.8);transition:opacity .15s,transform .15s;pointer-events:none;z-index:4}
@@ -356,7 +363,7 @@
 .gm-foeinfo.rare b{color:#ffb43a}
 .gm-mods{display:flex;flex-direction:column;gap:4px;margin:8px 0}
 .gm-mods label{display:flex;gap:6px;align-items:center}
-@media (prefers-reduced-motion:reduce){.gm-ft{transition:none}.gm-stage.ultfx,.gm-tap.ult{animation:none}}
+@media (prefers-reduced-motion:reduce){.gm-ft.lean .gm-spr,.gm-ft.hop .gm-spr{animation:none}.gm-ft{transition:none}.gm-stage.ultfx,.gm-tap.ult{animation:none}}
 /* ---------- computer (wide screen): 2 columns, scenes x2, bigger text ---------- */
 @media (min-width:900px){
   body:not(.mini) .gm{max-width:1240px;margin:0 auto;font-size:.7rem}
@@ -460,6 +467,14 @@
     b.classList.remove("on"); void b.offsetWidth; b.classList.add("on");
     clearTimeout(b._t); b._t = setTimeout(() => b.classList.remove("on"), long ? 1600 : 1000);
   }
+  // play a sprite animation; a character without an animated sheet (a still chibi)
+  // leans toward its target to attack and hops to cast instead
+  function playOr(uid, name) {
+    const el = ftEl(uid); if (!el) return;
+    if (window.GMSprite && GMSprite.play(el, name)) return;
+    if (name === "attack") anim(uid, "lean", 380);
+    else if (name === "cast") anim(uid, "hop", 380);
+  }
   function anim(uid, cls, ms) { const el = ftEl(uid); if (!el) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); setTimeout(() => el.classList.remove(cls), ms || 300); }
   function applyEvent(e, silent) {
     const U = scene.units;
@@ -470,20 +485,20 @@
       case "attack": {
         setHp(e.d, e.hp); refreshUnit(e.d);
         if (silent) break;
-        if (!e.thorns && !e.chain && !e.combo) { anim(e.a, "act", 260); if (window.GMSprite) GMSprite.play(ftEl(e.a), "attack"); }
+        if (!e.thorns && !e.chain && !e.combo) { anim(e.a, "act", 260); playOr(e.a, "attack"); }
         if (e.hit) { anim(e.d, "hit", 260); if (window.GMSprite) GMSprite.play(ftEl(e.d), "hurt"); }
         const tag = e.thorns ? "Épines " : e.chain ? "⚡" : "";
         const txt = !e.hit ? "Raté" : e.weak === 0 ? "Immunisé" : tag + (e.crit ? "CRIT " : "") + "-" + fmt(e.dmg) + (e.weak > 1 ? "!" : e.weak && e.weak < 1 ? "↓" : "");
         popAt(e.d, txt, e.hit ? EL_COLOR[e.el] || "#fff" : "#a39fcc", e.crit || e.weak > 1);
         break;
       }
-      case "heal": setHp(e.d, e.hp); refreshUnit(e.d); if (!silent) { if (!e.leech && window.GMSprite) GMSprite.play(ftEl(e.a), "cast"); popAt(e.d, "+" + fmt(e.amount), "#7dff8a"); } break;
+      case "heal": setHp(e.d, e.hp); refreshUnit(e.d); if (!silent) { if (!e.leech) playOr(e.a, "cast"); popAt(e.d, "+" + fmt(e.amount), "#7dff8a"); } break;
       case "dot": setHp(e.u, e.hp); refreshUnit(e.u); if (!silent) popAt(e.u, "-" + fmt(e.dmg), e.s === "burn" ? EL_COLOR.feu : e.s === "poison" ? EL_COLOR.poison : "#ff6b6b"); break;
       case "status": if (U[e.u] && ST_ICON[e.s]) { U[e.u].st[e.s] = { left: ST_ICON[e.s][1], n: e.n || 1 }; refreshUnit(e.u); } break;
       case "cleanse": if (U[e.u]) { ["burn", "poison", "bleed", "freeze", "chill", "stun", "curse", "shock", "mark"].forEach((k) => delete U[e.u].st[k]); refreshUnit(e.u); } if (!silent) popAt(e.u, "Purifié", "#fff3b0"); break;
       case "skip": if (U[e.u]) { delete U[e.u].st[e.s]; refreshUnit(e.u); } if (!silent) popAt(e.u, e.s === "freeze" ? "Gelé !" : "Étourdi !", "#7fe0ff"); break;
       case "ko": if (U[e.u]) { U[e.u].alive = false; U[e.u].st = {}; refreshUnit(e.u); } if (!silent && window.GMSprite) GMSprite.play(ftEl(e.u), "death"); break;
-      case "skill": if (!silent) { anim(e.a, "act", 400); if (window.GMSprite) GMSprite.play(ftEl(e.a), "cast"); banner(e.name + " !", "#fff"); } break;
+      case "skill": if (!silent) { anim(e.a, "act", 400); playOr(e.a, "cast"); banner(e.name + " !", "#fff"); } break;
       case "combo": if (!silent) banner("COMBO : " + e.name + " !", "#ff8ad8", true); break;
       case "ult": if (!silent) { banner("ULTIME !", "#ffe14a", true); const st = scene.el; st.classList.remove("ultfx"); void st.offsetWidth; st.classList.add("ultfx"); clearTimeout(st._ult); st._ult = setTimeout(() => st.classList.remove("ultfx"), 950); } break;
       case "special": if (!silent) banner(e.text, "#ff6b6b", true); break;
