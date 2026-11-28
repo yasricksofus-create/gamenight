@@ -7,7 +7,7 @@ const MODES = {
   usurp:     { label: "Usurpation",   emoji: "🎭", rule: "Tu reçois un joueur à imiter : mets un son qu'IL aurait mis. +1 par vote qui tombe sur lui." },
   truebluff: { label: "Vrai ou Bluff", emoji: "🃏", rule: "2 sons chacun : un vrai coup de cœur, un piège. On devine aussi sincère ou bluff." },
   mashup:    { label: "Mashup",       emoji: "🔀", rule: "Deux extraits de deux joueurs différents à la suite : trouve les deux." },
-  playlist:  { label: "Playlist",     emoji: "💿", rule: "Chacun envoie sa playlist (Deezer ou Spotify). Manches de 6 sons d'une playlist : après chaque son, tente (à qui ? quel titre ?) ou passe. 2 essais par manche, plus tu trouves tôt, plus ça paye." },
+  playlist:  { label: "Playlist",     emoji: "💿", rule: "Chacun envoie sa playlist (Deezer ou Spotify). Manches de 6 sons d'une playlist : après chaque son, tente (à qui ? quel titre ?) ou passe, puis le son est révélé. 2 essais par manche, plus tu trouves tôt, plus ça paye." },
 };
 
 // Themes drawn at random when "Thème imposé" is on.

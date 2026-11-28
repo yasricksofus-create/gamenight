@@ -635,13 +635,13 @@ function ownerOfRound(t, part) { return t.s().round.parts[part || 0].owner; }
     assert.strictEqual(r.plp[v1].tries, 2); assert.strictEqual(r.plp[v2].tries, 1);
     t.act({ seatId: v1 }, "plOwner", { target: o });
     assert.strictEqual(r.plp[v1].foundAt, null, "one choice per song");
-    // song 2: v1 finds the owner (5 pts); song 3: v1 names song 1 (+1), v2 names a song not heard yet (refused, try lost)
+    // song 2: v1 finds the owner (5 pts); song 3: v1 names song 3 (+1), v2 names song 1 (only the current song counts)
     at(1);
     t.act({ seatId: v1 }, "plOwner", { target: o });
     assert.strictEqual(r.plp[v1].foundAt, 1);
     at(2);
-    t.act({ seatId: v1 }, "plTitle", { title: r.pl6[0].title.toUpperCase() });
-    t.act({ seatId: v2 }, "plTitle", { title: r.pl6[5].title });
+    t.act({ seatId: v1 }, "plTitle", { title: r.pl6[2].title.toUpperCase() });   // the song that just played
+    t.act({ seatId: v2 }, "plTitle", { title: r.pl6[0].title });                 // an older song: refused, try lost
     assert.strictEqual(r.plp[v2].tries, 0);
     at(3);
     t.act({ seatId: v2 }, "plOwner", { target: o });

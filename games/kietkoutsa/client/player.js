@@ -197,6 +197,7 @@
     }
     // playlist: the song timeline moves when everyone has chosen early
     if (s.pl) root.querySelectorAll("[data-pl-start]").forEach((el) => el.setAttribute("data-pl-start", s.startsAt));
+    kktPlSlotsPatch(s, true);
     // (the pause screen on phones is the engine's now)
     root.querySelectorAll("[data-countdown]").forEach((el) => el.setAttribute("data-countdown", s.endsAt));
     root.querySelectorAll("[data-bar-end]").forEach((el) => el.setAttribute("data-bar-end", s.endsAt));

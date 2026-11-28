@@ -517,3 +517,10 @@ body.kkt-contrast .kkt-sub,body.kkt-contrast .kkt-small,body.kkt-contrast .kkt-e
 .pd-slots + .pd-phone-r{top:36%}
 .pd-phone-r .pd-opt{margin:3px 6px;padding:2px 5px}
 .pd-phone-r .pd-cap{margin:4px 6px}
+/* playlist: a song revealed after its decision time */
+.kkt-plshown{display:flex;flex-direction:column;align-items:center;gap:2px;max-width:130px;animation:pdPop .4s both}
+.kkt-plshown img{border:2px solid var(--z-ink);object-fit:cover}
+.kkt-plshown .t{font-weight:700;font-size:.8rem;text-align:center;line-height:1.1;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.kkt-plshown .a{font-size:.72rem;text-align:center;opacity:.85}
+.kkt-plrow-wrap .kkt-plrow .kkt-plslot.past{opacity:1}
+.pd-cover{width:34px;height:34px;border:2px solid var(--z-ink);background:var(--z-hl);display:flex;align-items:center;justify-content:center;animation:pdPop .4s both;animation-delay:calc(.6s + var(--i) * .6s)}

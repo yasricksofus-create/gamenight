@@ -258,9 +258,15 @@ function scheduleRoundTimers(api, room) {
   const s = room.gameState;
   const roundNo = s.roundNo;
   const guard = (fn) => () => { if (room.gameState === s && s.phase === "playing" && s.roundNo === roundNo) fn(); };
-  ["end", "hint", "trend"].forEach((k) => clearTimeout(s.timers[k]));
+  ["end", "hint", "trend", "plStep"].forEach((k) => clearTimeout(s.timers[k]));
   const now = Date.now();
   s.timers.end = setTimeout(guard(() => endRound(api, room)), Math.max(0, s.endsAt - now));
+  // playlist: when a song's decision time ends, its title + artist are shown
+  // (one broadcast at each song boundary; re-armed after a pause or an early advance)
+  if (isPl(s) && s.round.pl6) {
+    const ck = plClock(s, now);
+    if (ck.step < PL_SONGS - 1) s.timers.plStep = setTimeout(guard(() => { broadcast(api, room); scheduleRoundTimers(api, room); }), Math.max(0, ck.stepEnd - now + 30));
+  }
   if (s.settings.hints && s.roundMs >= 15000 && !isPl(s)) {
     const hintAt = s.endsAt - CFG.HINT_BEFORE_MS;
     if (!s.round.hintDone) s.timers.hint = setTimeout(guard(() => giveHint(api, room)), Math.max(0, hintAt - now));
@@ -678,7 +684,10 @@ function broadcast(api, room, force) {
       pl: isPl(s) && r.pl6 ? { previews: r.pl6.map((t) => t.preview), song: r.plSong, dec: r.plDec, n: PL_SONGS,
         acted: Array.from({ length: PL_SONGS }, (_, k) => Object.values(r.plp).filter((p) => p.acted && p.acted[k]).length),
         guessers: voters(s).filter((id) => id !== r.parts[0].owner).length,
-        found: Object.values(r.plp).filter((p) => p.foundAt != null).length } : null,
+        found: Object.values(r.plp).filter((p) => p.foundAt != null).length,
+        // songs whose decision time is over: shown with title + artist
+        // (during a pause the clock is frozen at the moment of the pause)
+        shown: r.pl6.slice(0, plClock(s, s.paused ? s.paused.at : Date.now()).step).map((t) => ({ title: t.title, artist: t.artist, cover: t.cover })) } : null,
       suspects: r.parts.map((p) => suspects(s, p.owner)),
       startsAt: s.startsAt, endsAt: s.endsAt, roundMs: s.roundMs,
       eliminated: r.eliminated.slice(0, r.parts.length), trend: r.trend, duo: duoOn(s),
@@ -1069,10 +1078,11 @@ module.exports = {
             if (t === r.parts[0].owner) { p.foundAt = ck.step; res = { ok: true, msg: "✅ Trouvé au son " + (ck.step + 1) + " : +" + (PL_SONGS - ck.step) + " pts à la révélation !" }; }
             else res = { ok: false, msg: "❌ Ce n'est pas " + (s.names[t] || "lui/elle") + "." };
           } else {
-            const k = r.pl6.findIndex((x, i) => i <= ck.step && !p.titles.includes(i) && fuzzyEq(String(payload.title || ""), x.title));
+            // only the song that has just played (it is revealed right after)
+            const k = ck.step, ok = !p.titles.includes(k) && fuzzyEq(String(payload.title || ""), r.pl6[k].title);
             p.tries--; p.acted[ck.step] = "title";
-            if (k >= 0) { p.titles.push(k); res = { ok: true, msg: "✅ « " + r.pl6[k].title + " » : +1 pt !" }; }
-            else res = { ok: false, msg: "❌ Pas un des titres entendus." };
+            if (ok) { p.titles.push(k); res = { ok: true, msg: "✅ C'est bien « " + r.pl6[k].title + " » : +1 pt !" }; }
+            else res = { ok: false, msg: "❌ Ce n'est pas le titre de ce son." };
           }
         }
         res.tries = p.tries;

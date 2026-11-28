@@ -439,6 +439,7 @@
     root.querySelectorAll("[data-countdown]").forEach((el) => el.setAttribute("data-countdown", s.endsAt));
     root.querySelectorAll("[data-bar-end]").forEach((el) => el.setAttribute("data-bar-end", s.endsAt));
     // playlist: the timeline moves when everyone has chosen early; live "x/y ont choisi"
+    kktPlSlotsPatch(s, false);
     if (s.pl) root.querySelectorAll("[data-pl-start]").forEach((el) => {
       el.setAttribute("data-pl-start", s.startsAt); el.setAttribute("data-pl-acted", JSON.stringify(s.pl.acted)); el.setAttribute("data-pl-g", s.pl.guessers);
     });

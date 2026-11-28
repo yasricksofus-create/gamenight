@@ -452,10 +452,17 @@ async function checkContrast(label, page) {
   // a wrong title costs a try; the others pass -> the next song starts at once
   await guessers[0].p.fill("#kkt-plt", "pas un titre");
   await guessers[0].p.click("[data-pltitle]");
-  await guessers[0].p.waitForFunction(() => /Pas un des titres/.test(document.body.innerText) && /Essais ●○/.test(document.body.innerText), null, { timeout: 5000 })
+  await guessers[0].p.waitForFunction(() => /Ce n.est pas le titre/.test(document.body.innerText) && /Essais ●○/.test(document.body.innerText), null, { timeout: 5000 })
     .catch(async (e) => { console.log("GUESSER SEES:", (await guessers[0].p.innerText("body")).slice(0, 600)); throw e; });
   for (const g of guessers.slice(1)) await g.p.click("[data-plpass]");
   await host.waitForFunction(() => /Son 2/.test((document.querySelector("[data-pl-st]") || {}).textContent || ""), null, { timeout: 4000 });
+  // song 1 is now revealed (title + artist) on the screen and on the phones
+  await host.waitForSelector("#kkt-pls-0 .kkt-plshown", { timeout: 3000 });
+  await guessers[0].p.waitForSelector("#kkt-pls-0 .kkt-plshown", { timeout: 3000 });
+  if (await host.$("#kkt-pls-1 .kkt-plshown")) throw new Error("song 2 revealed too early");
+  await wait(300);
+  await host.screenshot({ path: path.join(SHOTS, "9-host-playlist-song-revealed.png") });
+  await checkContrast("9-host-playlist-song-revealed", host);
   await host.click("#kkt-drawer-btn"); await host.click("[data-cheat='skip-track']");
   await host.waitForSelector("#kkt-owner-box.show .kkt-plreveal .kkt-pltable", { timeout: 6000 });
   await wait(400);

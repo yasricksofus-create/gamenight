@@ -747,9 +747,21 @@
     const p = s.pl, sz = small ? 40 : 92;
     return `<div class="kkt-plrow-wrap" data-pl-start="${s.startsAt}" data-pl-song="${p.song}" data-pl-dec="${p.dec}" data-pl-acted="${kktEsc(JSON.stringify(p.acted))}" data-pl-g="${p.guessers}">
       <div class="kkt-plrow">${Array.from({ length: p.n }, (_, i) =>
-        `<div class="kkt-plslot" data-pls="${i}"><div class="kkt-vinyl" style="width:${sz}px;height:${sz}px"></div>
-          <span class="kkt-small">Son ${i + 1}</span><span class="kkt-plpts">${p.n - i} pt${p.n - i > 1 ? "s" : ""}</span></div>`).join("")}</div>
+        `<div class="kkt-plslot" data-pls="${i}"><div id="kkt-pls-${i}">${kktPlSlot(s, i, small)}</div>
+          <span class="kkt-plpts">${p.n - i} pt${p.n - i > 1 ? "s" : ""}</span></div>`).join("")}</div>
       <p class="kkt-plst" data-pl-st></p></div>`;
+  };
+  // One slot: a spinning vinyl until the song's decision time is over, then
+  // its cover, title and artist (the owner of the playlist stays secret).
+  window.kktPlSlot = function (s, i, small) {
+    const sz = small ? 40 : 92, t = (s.pl.shown || [])[i];
+    if (!t) return `<div class="kkt-vinyl" style="width:${sz}px;height:${sz}px"></div><span class="kkt-small">Son ${i + 1}</span>`;
+    return `<div class="kkt-plshown"><img src="${kktEsc(t.cover)}" alt="" style="width:${sz}px;height:${sz}px" onerror="this.style.visibility='hidden'"/>
+      <span class="t">${kktEsc(t.title)}</span>${small ? "" : `<span class="a">${kktEsc(t.artist)}</span>`}</div>`;
+  };
+  // Called on every update: flips the slots of the songs now revealed.
+  window.kktPlSlotsPatch = function (s, small) {
+    if (s.pl) for (let i = 0; i < s.pl.n; i++) kktPatch("kkt-pls-" + i, kktPlSlot(s, i, small));
   };
   // Phone: what this player can do right now.
   //   owner      -> just bluff, +1 per player who misses
@@ -777,8 +789,8 @@
       h += `<h4>C'est la playlist de qui ? <span class="kkt-plpts">${pts} pt${pts > 1 ? "s" : ""}</span></h4><div class="kkt-plwho">` +
         sus.map((id) => `<button class="kkt-vb" data-plown="${kktEsc(id)}">${kktAvatar(byId[id].avatar, 28)} ${kktEsc(byId[id].name)}</button>`).join("") + `</div>`;
     }
-    h += `<h4>Ou un titre déjà entendu <span class="kkt-plpts">1 pt</span></h4>
-      <div class="kkt-row"><input class="kkt-input" id="kkt-plt" style="flex:1;min-width:0" placeholder="Titre d'un des sons" autocomplete="off"/>
+    h += `<h4>Ou le titre de ce son <span class="kkt-plpts">1 pt</span></h4>
+      <div class="kkt-row"><input class="kkt-input" id="kkt-plt" style="flex:1;min-width:0" placeholder="Titre du son ${ck.step + 1}" autocomplete="off"/>
       <button class="kkt-btn sm" data-pltitle>OK</button></div>${found}</div>`;
     return h;
   };
@@ -905,11 +917,14 @@
     { t: "Une manche = <b>6 sons d'UNE seule playlist</b>, tirée au hasard. La question : <b>à qui est-elle ?</b>",
       h: slots(-1) + `<div class="pd-q">❓</div>` },
     { t: "On écoute un son… puis <b>tout le monde décide en même temps</b> sur son téléphone.",
-      h: slots(0) + mini(`<p class="pd-cap">🤔 À toi ! 5s</p><div class="pd-opt">⏭️ Passer</div><div class="pd-opt">🦊🐸🐙 À qui ?</div><div class="pd-opt">🎵 Un titre entendu</div>`) },
+      h: slots(0) + mini(`<p class="pd-cap">🤔 À toi ! 5s</p><div class="pd-opt">⏭️ Passer</div><div class="pd-opt">🦊🐸🐙 À qui ?</div><div class="pd-opt">🎵 Le titre</div>`) },
     { t: "Trouve le joueur <b>le plus tôt possible</b> : 6 pts après le son 1, 5 pts après le son 2… 1 pt après le son 6.",
       h: `<div class="pd-slots pd-run">${[6, 5, 4, 3, 2, 1].map((p, i) => `<div class="pd-slot" style="--i:${i}"><div class="pd-vin"></div><b>${p} pt${p > 1 ? "s" : ""}</b></div>`).join("")}</div>` },
-    { t: "Tu reconnais un son déjà passé ? Donne son <b>titre</b> : +1 pt par bon titre.",
-      h: mini(`<p class="pd-cap">🎵 Un titre entendu</p><div class="pd-field"><span>Bohemian Rhapsody</span></div><p class="pd-cap pd-ok">✅ +1 pt !</p>`) },
+    { t: "Tu reconnais le son qui vient de passer ? Donne son <b>titre</b> avant qu'il soit révélé : +1 pt.",
+      h: mini(`<p class="pd-cap">🎵 Le titre de ce son</p><div class="pd-field"><span>Bohemian Rhapsody</span></div><p class="pd-cap pd-ok">✅ +1 pt !</p>`) },
+    { t: "Le temps de décision fini, le son est <b>révélé</b> : titre et artiste. Mais toujours pas à qui est la playlist !",
+      h: `<div class="pd-slots">${[0, 1, 2, 3, 4, 5].map((i) => `<div class="pd-slot" style="--i:${i}">${i < 2 ? `<div class="pd-cover" style="--i:${i}">🎵</div><b>Titre · Artiste</b>`
+        : `<div class="pd-vin"></div><b>Son ${i + 1}</b>`}</div>`).join("")}</div><div class="pd-q">❓</div>` },
     { t: "<b>2 essais par manche.</b> Passer garde ton essai. Une erreur fait juste perdre l'essai, sans malus. Pas de choix à temps = tu passes.",
       h: `<div class="pd-tries"><div class="pd-try"><span>●●</span><small>⏭️ Passer</small><span>●●</span></div>
         <div class="pd-try ko"><span>●●</span><small>❌ Raté</small><span>●○</span></div></div>` },
