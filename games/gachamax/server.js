@@ -265,7 +265,7 @@ module.exports = {
       const { s, now, gains } = await loadState(api);
       // "Pendant ton absence…" summary if the phone was away more than 2 minutes
       send(api, s, now, { offline: gains.secs > 120 ? gains : null, info: {
-        classes: Object.keys(R.CLASSES), tree: SV.TREE.data(), forge: SV.FORGE.info(), roster: SV.ROSTER.map((e) => ({ id: e.id, name: e.name, cls: e.cls, rarity: e.rarity, art: e.art || null })) } });
+        classes: Object.keys(R.CLASSES), tree: SV.TREE.data(), forge: SV.FORGE.info(), passives: require("./data/passives").info(), roster: SV.ROSTER.map((e) => ({ id: e.id, name: e.name, cls: e.cls, rarity: e.rarity, art: e.art || null })) } });
     },
     async handle(api, type, payload) {
       const { s, now } = await loadState(api);

@@ -351,6 +351,14 @@
 .gm-stage{height:150px!important;background-size:auto 100%!important}
 .gm-mini .gm-stage{height:128px!important}
 .gm-heroes{position:absolute;left:4px;bottom:10px;display:flex;align-items:flex-end;gap:0;max-width:47%}
+.gm-ft.barrier .gm-hb{box-shadow:0 0 0 2px #6fe0a0,0 0 6px #6fe0a0}
+.gm-ch{font-size:9px;color:#b8a0ff;font-weight:800}
+.gm-ft.spectre img{opacity:.55;filter:hue-rotate(220deg) brightness(1.3) drop-shadow(0 0 4px #b8a0ff)}
+.gm-build{margin:6px 0;padding:6px 8px;border:1px solid var(--line);border-radius:10px;background:rgba(0,0,0,.15)}
+.gm-build .fams{display:flex;flex-wrap:wrap;gap:4px 8px;margin:4px 0}
+.gm-build .fam{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:.72rem;max-width:100%}
+.gm-build .pips{display:inline-flex;gap:2px}.gm-build .pips i{width:7px;height:7px;border-radius:2px;background:#2a2540}
+.gm-build details div{font-size:.75rem;margin:3px 0}
 .gm-foes{position:absolute;right:4px;bottom:10px;display:flex;align-items:flex-end;flex-direction:row-reverse;flex-wrap:wrap-reverse;gap:2px 2px;max-width:50%}
 /* many monsters: smaller, on two rows, never over the heroes */
 .gm-stage.many .gm-ft.foe .gm-spr,.gm-stage.many .gm-ft.foe .gm-spr img{width:32px;height:32px}
@@ -460,8 +468,9 @@ body.mini .gm-snd input{display:none}
   const EL_NAME = { phys: "Physique", mag: "Magie", feu: "Feu", glace: "Glace", foudre: "Foudre", poison: "Poison", sacre: "Sacré", ombre: "Ombre" };
   // status icon (PixelLab pictures in ui/, or a symbol) and how many rounds it shows
   const ST_ICON = { burn: ["el-feu.png", 3], poison: ["el-poison.png", 3], bleed: ["el-bleed.png", 2], freeze: ["el-glace.png", 1], chill: ["el-glace.png", 2], shock: ["el-foudre.png", 2],
-    curse: ["el-ombre.png", 2], mark: ["el-sacre.png", 2], stun: ["💫", 1], taunt: ["st-def.png", 2], rage: ["st-str.png", 2], fort: ["st-def.png", 2] };
-  const ST_NAME = { burn: "Brûlure", poison: "Poison", bleed: "Saignement", freeze: "Gelé", chill: "Ralenti", shock: "Choc", curse: "Malédiction", mark: "Éclipse", stun: "Étourdi", taunt: "Provocation", rage: "Rage", fort: "Protégé" };
+    curse: ["el-ombre.png", 2], mark: ["el-sacre.png", 2], stun: ["💫", 1], taunt: ["st-def.png", 2], rage: ["st-str.png", 2], fort: ["st-def.png", 2],
+    weak: ["🥀", 2], slow: ["🐌", 2], brittle: ["💔", 2] };
+  const ST_NAME = { burn: "Brûlure", poison: "Poison", bleed: "Saignement", freeze: "Gelé", chill: "Ralenti", shock: "Choc", curse: "Malédiction", mark: "Éclipse", stun: "Étourdi", taunt: "Provocation", rage: "Rage", fort: "Protégé", weak: "Affaibli", slow: "Lenteur", brittle: "Brisure" };
   const stIcon = (k) => /\.png$/.test(ST_ICON[k][0]) ? `<img src="${ui(ST_ICON[k][0])}" alt="">` : ST_ICON[k][0];
   const elList = (l) => (l || []).map((e) => `<b style="color:${EL_COLOR[e] || "#fff"}">${EL_NAME[e] || e}</b>`).join(", ");
   function fighterHtml(u, side) {
@@ -518,7 +527,8 @@ body.mini .gm-snd input{display:none}
     if (!u || !el) return;
     el.querySelector(".gm-hb>i").style.width = Math.max(0, Math.round((u.hp / u.max) * 100)) + "%";
     el.classList.toggle("ko", !u.alive);
-    el.querySelector(".gm-sts").innerHTML = Object.keys(u.st).filter((k) => ST_ICON[k]).map((k) => `<span title="${ST_NAME[k]}">${stIcon(k)}${k === "poison" && u.st[k].n > 1 ? u.st[k].n : ""}</span>`).join("");
+    el.querySelector(".gm-sts").innerHTML = Object.keys(u.st).filter((k) => ST_ICON[k]).map((k) => `<span title="${ST_NAME[k]}">${stIcon(k)}${["poison", "bleed", "burn"].includes(k) && u.st[k].n > 1 ? u.st[k].n : ""}</span>`).join("") + (u.ch ? `<span class="gm-ch" title="Charges">⚡${u.ch}</span>` : "");
+    el.classList.toggle("barrier", !!(u.barrier > 0));
     const sh = el.querySelector(".gm-shb");
     if (sh) { sh.style.display = u.shield && u.shield.hp > 0 ? "block" : "none"; if (u.shield) { sh.firstChild.style.width = Math.round((u.shield.hp / u.shield.max) * 100) + "%"; sh.firstChild.style.background = EL_COLOR[u.shield.el]; } }
   }
@@ -602,7 +612,7 @@ body.mini .gm-snd input{display:none}
         if (!silent && e.s === "stun") FX("burst", ftEl(e.u), ["#ffe14a", "#ffffff"], 8);
         if (!silent && e.s === "rage") FX("burst", ftEl(e.u), ["#ff6b4a", "#ffb43a"], 8);
         if (U[e.u] && ST_ICON[e.s]) { U[e.u].st[e.s] = { left: ST_ICON[e.s][1], n: e.n || 1 }; refreshUnit(e.u); } break;
-      case "cleanse": if (U[e.u]) { ["burn", "poison", "bleed", "freeze", "chill", "stun", "curse", "shock", "mark"].forEach((k) => delete U[e.u].st[k]); refreshUnit(e.u); } if (!silent) popAt(e.u, "Purifié", "#fff3b0"); break;
+      case "cleanse": if (U[e.u]) { ["burn", "poison", "bleed", "freeze", "chill", "stun", "curse", "shock", "mark", "weak", "slow", "brittle"].forEach((k) => delete U[e.u].st[k]); refreshUnit(e.u); } if (!silent) popAt(e.u, "Purifié", "#fff3b0"); break;
       case "skip": if (U[e.u]) { delete U[e.u].st[e.s]; refreshUnit(e.u); } if (!silent) popAt(e.u, e.s === "freeze" ? "Gelé !" : "Étourdi !", "#7fe0ff"); break;
       case "ko": if (U[e.u]) { U[e.u].alive = false; U[e.u].st = {}; refreshUnit(e.u); } if (!silent) { sfx(U[e.u] && U[e.u].side === 0 ? "ko-hero" : "ko-monster"); if (window.GMSprite) GMSprite.play(ftEl(e.u), "death"); FX("ko", ftEl(e.u)); if (U[e.u] && U[e.u].boss) FX("shake", true); } break;
       case "skill": if (!silent) { anim(e.a, "act", 400); playOr(e.a, "cast"); FX("ring", ftEl(e.a), "#ffe14a", 24); sfx(e.sid ? "sk-" + e.sid : "skill", { vol: 0.85, fallback: "skill" }); banner(e.name + " !", "#fff", false, e.icon); } break;
@@ -617,12 +627,17 @@ body.mini .gm-snd input{display:none}
         break;
       case "weak": if (!silent) banner("Nouveau point faible : " + EL_NAME[e.el], EL_COLOR[e.el], true); break;
       case "summon": {
-        U[e.u.uid] = { hp: e.u.hp, max: e.u.maxHp, alive: true, st: {}, side: 1, name: e.u.name };
-        const box = scene.el.querySelector(".gm-foes");
-        if (box) { box.insertAdjacentHTML("beforeend", fighterHtml(Object.assign({}, e.u), 1)); refreshUnit(e.u.uid); crowd(); }
-        if (!silent) banner("Invocation !", "#ff6b6b");
+        const mine = e.u.side === 0; // a spectre of the build "Invocation" fights with the heroes
+        U[e.u.uid] = { hp: e.u.hp, max: e.u.maxHp, alive: true, st: {}, side: mine ? 0 : 1, name: e.u.name };
+        const box = scene.el.querySelector(mine ? ".gm-heroes" : ".gm-foes");
+        if (box) { box.insertAdjacentHTML("beforeend", fighterHtml(Object.assign({}, e.u), mine ? 0 : 1)); if (mine) { const f = box.lastElementChild; if (f) f.classList.add("spectre"); } refreshUnit(e.u.uid); crowd(); }
+        if (!silent) banner(mine ? "Spectre !" : "Invocation !", mine ? "#b8a0ff" : "#ff6b6b");
         break;
       }
+      // build passives (data/passives.js): a small coloured name over the unit
+      case "passive": if (!silent) { const P = info && info.passives; const f = P && P.families[e.fam]; popAt(e.u, e.name, f ? f.color : "#ffc94a"); } break;
+      case "charge": if (U[e.u]) { U[e.u].ch = e.n; refreshUnit(e.u); } if (!silent && e.spent) popAt(e.u, "Décharge ×" + e.spent, "#8a6bff", true); break;
+      case "barrier": if (U[e.u]) { U[e.u].barrier = e.v; refreshUnit(e.u); } break;
       case "end": scene.ended = true; if (!silent) { banner(e.winner === 0 ? "Victoire !" : "Défaite…", e.winner === 0 ? "#7dff8a" : "#ff6b6b", true); if (e.winner === 0) FX("confetti"); else FX("flash", "#400010"); sfx(e.winner === 0 ? "victory" : "defeat", { vol: 0.7, exact: true }); } break;
       default: break;
     }
@@ -816,6 +831,19 @@ body.mini .gm-snd input{display:none}
     const open = R.skillsFor(u.cls, u.level).map((x) => x.i);
     return `<div class="gm-skills">${list.map((sk, i) => `<div class="${open.includes(i) ? "" : "locked"}">${sk.icon ? `<img class="gm-skico" src="${ui(sk.icon)}" alt="">` : ""}<b>${esc(sk.name)}</b>${open.includes(i) ? "" : ` <span class="gm-mut">(niveau ${sk.lvl})</span>`}<br><span class="gm-mut">${esc(R.skillText(sk, u.stats, u.might))}</span></div>`).join("")}</div>`;
   }
+  // BUILD: the families of the unit's passives (tree + weapon), with their effects
+  function buildHtml(u) {
+    const P = info && info.passives;
+    const pass = (u.perks && u.perks.pass) || [];
+    if (!P || !pass.length) return "";
+    const count = {}, power = {};
+    pass.forEach((x) => { const p = P.list[x.id]; if (!p) return; power[x.id] = (power[x.id] || 0) + (x.k || 1); p.fam.forEach((f) => { count[f] = (count[f] || 0) + 1; }); });
+    const fams = Object.entries(count).sort((a, b) => b[1] - a[1]);
+    const pip = (n, c) => `<span class="pips">${Array.from({ length: Math.max(5, Math.min(10, n)) }, (_, i) => `<i style="${i < n ? "background:" + c : ""}"></i>`).join("")}</span>`;
+    return `<div class="gm-build"><b>Build</b> <span class="gm-mut">· ${Object.keys(power).length} passif(s)</span>
+      <div class="fams">${fams.map(([f, n]) => { const F = P.families[f]; return F ? `<span class="fam"><img class="gm-elico" src="${ui(F.icon)}" alt="" onerror="this.remove()"><b style="color:${F.color}">${esc(F.name)}</b>${pip(n, F.color)}</span>` : ""; }).join("")}</div>
+      <details><summary class="gm-mut">Voir les passifs</summary>${Object.entries(power).map(([id, k]) => { const p = P.list[id]; const F = P.families[p.fam[0]] || {}; return `<div><b style="color:${F.color || "#fff"}">${esc(p.name)}</b>${k > 1.05 ? ` <span class="gm-mut">×${String(Math.round(k * 10) / 10).replace(".", ",")}</span>` : ""} : <span class="gm-mut">${esc(p.text)}</span></div>`; }).join("")}</details></div>`;
+  }
   // rarity tier badge (Commun … Secret)
   const stars = (rar) => { const t = R.rarityOf(rar); return `<span class="gm-rar r-${t.id}" style="color:${t.color}">${esc(t.name)}</span>`; };
 
@@ -838,6 +866,7 @@ body.mini .gm-snd input{display:none}
       ${xpBar(u)}
       <div class="gm-stats">${statHtml}</div>
       ${skillsHtml(u)}
+      ${buildHtml(u)}
       <details class="gm-help"><summary>À quoi servent les stats ?</summary>${R.STATS.map((k) => `<div>${esc(STAT_HELP[k])}</div>`).join("")}</details>
       <span class="gm-mut">${u.weaponIcon ? wIcon({ icon: u.weaponIcon, tint: u.weaponTint }, 22) : ic("forge")} ${esc(u.weaponName)} (puiss. ${u.might})</span>
       ${u.wskill ? `<div class="gm-skills"><div class="wsk">${u.wskill.icon ? `<img class="gm-skico" src="${ui(u.wskill.icon)}" alt="">` : ""}<b>${esc(u.wskill.name)}</b> <span class="gm-mut">(arme)</span><br><span class="gm-mut">${esc(u.wskill.text)}</span></div></div>` : ""}

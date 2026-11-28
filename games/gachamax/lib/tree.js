@@ -25,6 +25,7 @@
 //   chain % of damage that jumps to a 2nd enemy   multi 1 = always strikes twice
 //   smite 1 = healers hit at full power           alwaysHit / noCrit
 const R = require("./rules");
+const PS = require("../data/passives"); // the build passives (notables and keystones carry them)
 
 const SEED = 20261128;
 const SECTORS = [
@@ -164,6 +165,16 @@ const KEYSTONE = {
   agile:  [["Tempête", { stats: { spd: 8 }, hp: -15 }], ["Rafale", { multi: 1, dmg: -25 }], ["Danse des ombres", { dodge: 25, element: "ombre" }], ["Main d'or", { gold: 40, mine: 30, dmg: -10 }]],
 };
 
+// ---------- build families of each sector (data/passives.js) ----------
+const SECTOR_FAMILIES = {
+  force: ["sang", "berserk", "charges"], garde: ["epines", "barriere", "gel"], soin: ["sacre", "barriere", "invoc"],
+  arcane: ["feu", "gel", "chaine", "ombre", "invoc", "poison"], preci: ["crit", "poison", "sang", "chaine"], agile: ["vitesse", "ombre", "charges", "crit"],
+};
+const FAMILY_KEYS = {
+  force: ["sang-key", "be-key", "chg-key"], garde: ["ep-key", "ba-key"], soin: ["sa-key"],
+  arcane: ["feu-key", "gel-key", "ch-key", "in-key"], preci: ["crit-key", "poi-key"], agile: ["vi-key", "om-key"],
+};
+
 // ---------- weapon masteries: only a unit holding that weapon can take them ----------
 // weapon groups = the forge types (a dagger counts as a sword, dark magic as a tome)
 const WEAPON_NAMES = { sword: "Épée", lance: "Lance", axe: "Hache", bow: "Arc", tome: "Grimoire", staff: "Bâton" };
@@ -200,6 +211,8 @@ function fxText(fx) {
   if (fx.crit) out.push(`${sign(fx.crit)} critique`);
   if (fx.dodge) out.push(`${sign(fx.dodge)} esquive`);
   if (fx.regen) out.push(`${sign(fx.regen)} PV d'équipe par tour`);
+  // build passives: their own text (power above 1 shown as "x1,3")
+  [].concat(fx.passive || []).forEach((id) => { const p = PS.BY_ID[id]; if (p) out.push(`${p.name}${fx.pk && fx.pk > 1.05 ? " (×" + String(Math.round(fx.pk * 10) / 10).replace(".", ",") + ")" : ""} : ${p.text}`); });
   return out.join(", ");
 }
 
@@ -358,6 +371,31 @@ function scaled(fx, r) {
     const mid = add(Object.assign({ kind: "small", sector: s.id, name: s.name, fx: smallFx(s.id, 1500) }, { x: Math.round((near.x + p.x) / 2), y: Math.round((near.y + p.y) / 2) }));
     link(near.id, mid.id); link(mid.id, k.id);
   }));
+  // 7. BUILD PASSIVES (data/passives.js): the plain notables of a sector carry the passives of
+  //    its families (the same passive appears several times: taking it again makes it stronger);
+  //    one keystone per family on the outer edge. Added after the rest: the old node ids do not move.
+  SECTORS.forEach((s) => {
+    const pool = PS.LIST.filter((p) => p.src.includes("t") && SECTOR_FAMILIES[s.id].includes(p.fam[0]));
+    const list = NODES.filter((n) => n.kind === "notable" && n.sector === s.id && !n.style && !n.weapon).sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y));
+    list.forEach((n, i) => {
+      if (!pool.length) return;
+      const p = pool[i % pool.length], round = Math.floor(i / pool.length);
+      const pk = Math.round((1 + Math.max(0, Math.hypot(n.x, n.y) - 300) / 1200 * 0.6) * 10) / 10;
+      n.name = p.name + (round ? " " + ["II", "III", "IV", "V", "VI", "VII", "VIII"][Math.min(6, round - 1)] : "");
+      n.fx = Object.assign({}, n.fx, { passive: p.id, pk }); n.fam = p.fam[0];
+    });
+  });
+  Object.entries(FAMILY_KEYS).forEach(([sec, keys]) => {
+    const s = SECTORS.find((x) => x.id === sec);
+    keys.forEach((id, j) => {
+      const p = PS.BY_ID[id];
+      const pos = polar(s.angle + (j - (keys.length - 1) / 2) * 11, 1830);
+      const near = NODES.filter((n) => n.kind === "small").sort((a, b) => dist(a, pos) - dist(b, pos))[0];
+      const k = add(Object.assign({ id: "key-" + id, kind: "keystone", sector: sec, name: p.name, fx: { passive: id }, fam: p.fam[0] }, pos));
+      const mid = add(Object.assign({ id: "key-" + id + "-path", kind: "small", sector: sec, name: s.name, fx: smallFx(sec, 1600) }, { x: Math.round((near.x + pos.x) / 2), y: Math.round((near.y + pos.y) / 2) }));
+      link(near.id, mid.id); link(mid.id, k.id);
+    });
+  });
   NODES.forEach((n) => { n.text = (n.weapon ? WEAPON_NAMES[n.weapon] + " seulement : " : "") + fxText(n.fx); n.icon = iconOf(n); });
 })();
 // picture shown in the node (games/gachamax/ui/)
@@ -428,7 +466,7 @@ const NUM = ["dmg", "heal", "hp", "hit", "crit", "mine", "gold", "pierce", "leec
 const FLAG = ["multi", "smite", "alwaysHit", "noCrit"];
 // extra: more effects in the same format (the passives of the weapon, lib/forge.js)
 function bonus(taken, extra) {
-  const b = { stats: {}, element: null, conv: null };
+  const b = { stats: {}, element: null, conv: null, pass: [] };
   NUM.forEach((k) => { b[k] = 0; });
   const elw = {};
   (taken || []).map((id) => byId[id]).concat((extra || []).map((fx) => ({ fx, kind: "extra" }))).forEach((n) => {
@@ -440,6 +478,7 @@ function bonus(taken, extra) {
     // the damage style with the most weight wins (keystone = 3, notable = 1; tie: the latest)
     if (fx.element) elw[fx.element] = (elw[fx.element] || 0) + (n.kind === "keystone" ? 3 : 1) + 0.001 * Object.keys(elw).length;
     if (fx.conv) b.conv = fx.conv;
+    [].concat(fx.passive || []).forEach((id) => { [id].concat(PS.KEY_EXTRA[id] || []).forEach((x) => b.pass.push({ id: x, k: fx.pk || 1 })); });
   });
   let best = 0;
   Object.entries(elw).forEach(([el, w]) => { if (w >= best) { best = w; b.element = el; } });
@@ -450,7 +489,7 @@ function apply(stats, taken, extra) {
   const out = Object.assign({}, stats);
   Object.entries(b.stats).forEach(([k, v]) => { out[k] = Math.max(0, (out[k] || 0) + v); });
   if (b.hp) out.hp = Math.max(1, Math.round(out.hp * (1 + b.hp / 100)));
-  const perks = { element: b.element, conv: b.conv };
+  const perks = { element: b.element, conv: b.conv, pass: b.pass };
   NUM.concat(FLAG).forEach((k) => { if (k !== "hp" && b[k]) perks[k] = b[k]; });
   return { stats: out, perks };
 }

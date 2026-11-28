@@ -8,6 +8,11 @@
 const R = require("./rules");
 const TREE = require("./tree");
 const D = require("../data/forge");
+const PS = require("../data/passives");
+// build passives a weapon type likes (data/passives.js families); the others stay possible
+const TYPE_FAMILIES = { sword: ["crit", "sang", "vitesse"], lance: ["epines", "chaine", "crit"], axe: ["sang", "berserk", "charges"],
+  bow: ["crit", "poison", "vitesse", "chaine"], tome: ["feu", "gel", "chaine", "ombre", "invoc", "poison"], staff: ["sacre", "barriere", "invoc", "gel"] };
+const BUILD_W = PS.bySrc("w").filter((p) => p.src !== "k");
 
 const modelById = Object.fromEntries(D.MODELS.map((m) => [m.id, m]));
 D.MODELS.forEach((m) => { m.skill.icon = "skill-" + R.skillIcon(m.skill, m.type) + ".png"; }); // its icon (ui/skill-*.png)
@@ -29,10 +34,19 @@ function fromComponents(ids) {
   });
   return { minQ, el, add, passives };
 }
-// passives for a quality: the sure ones (components) first, then at random
-function rollPassives(q, sure, r) {
-  const n = passiveCount(q), out = sure.slice(0, n), pool = Object.keys(D.PASSIVES).filter((p) => !out.includes(p));
-  while (out.length < n && pool.length) out.push(pool.splice(Math.floor(r() * pool.length), 1)[0]);
+// passives for a quality: the sure ones (components) first, then at random:
+// 1 in 4 a plain bonus (+dégâts, +critique...), else a BUILD passive, mostly of the type's families
+function rollPassives(q, sure, r, type) {
+  const n = passiveCount(q), out = sure.slice(0, n);
+  for (let tries = 0; out.length < n && tries < 50; tries++) {
+    const x = r();
+    let pool;
+    if (x < 0.25) pool = Object.keys(D.PASSIVES);
+    else if (x < 0.75 && TYPE_FAMILIES[type]) pool = BUILD_W.filter((p) => TYPE_FAMILIES[type].includes(p.fam[0])).map((p) => p.id);
+    else pool = BUILD_W.map((p) => p.id);
+    pool = pool.filter((p) => !out.includes(p));
+    if (pool.length) out.push(pool[Math.floor(r() * pool.length)]);
+  }
   return out;
 }
 // a new weapon (forge, loot, chest)
@@ -43,14 +57,14 @@ function makeWeapon(id, modelId, tier, quality, comps, r) {
   const mod = m.mod || {};
   return { id, type: m.type, tier, quality, plus: 0, base: m.id, bname: m.name,
     bmod: { might: (mod.might || 0) + c.add.might, hit: (mod.hit || 0) + c.add.hit, crit: (mod.crit || 0) + c.add.crit },
-    el: c.el || null, passives: rollPassives(quality, c.passives, r) };
+    el: c.el || null, passives: rollPassives(quality, c.passives, r, m.type) };
 }
 // old saves: give every weapon a model and the passives of its quality
 function normalize(w, r) {
   if (w.unique) return w;
   if (!w.base || !modelById[w.base]) { const m = classicOf(w.type); w.base = m.id; w.bname = m.name; w.bmod = w.bmod || {}; }
   if (!Array.isArray(w.passives)) w.passives = [];
-  if (w.passives.length < passiveCount(w.quality)) w.passives = rollPassives(w.quality, w.passives, r);
+  if (w.passives.length < passiveCount(w.quality)) w.passives = rollPassives(w.quality, w.passives, r, w.type);
   return w;
 }
 // the effects of the passives (tree format)
@@ -58,6 +72,7 @@ function passiveFx(w) {
   if (!w || w.unique || !w.passives) return [];
   const k = passiveScale(w.quality);
   return w.passives.map((id) => {
+    if (!D.PASSIVES[id] && PS.BY_ID[id]) return { passive: id, pk: k }; // a build passive (data/passives.js)
     const fx = D.PASSIVES[id]; if (!fx) return null;
     const o = {};
     Object.entries(fx).forEach(([key, v]) => { o[key] = key === "stats" ? Object.fromEntries(Object.entries(v).map(([s, n]) => [s, Math.round(n * k)])) : Math.round(v * k); });

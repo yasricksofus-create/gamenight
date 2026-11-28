@@ -381,6 +381,55 @@ const unit = (cls, lvl, extra) => R.makeUnit(Object.assign({ id: cls + lvl, name
     assert.ok(hits(true) < hits(false), "ice should lower the enemy hit rate");
   });
 
+  await test("build passives: every family does something in a real battle", async () => {
+    const PS = require("./games/gachamax/data/passives");
+    const mk = (cls, ids) => R.makeUnit({ id: cls, name: cls, cls, stats: R.averageStats(cls, 30), perks: { pass: ids.map((id) => ({ id, k: 1 })) } });
+    const runWith = (cls, ids) => {
+      let procs = 0, dmg = 0;
+      for (let seed = 1; seed <= 12; seed++) {
+        const team = [mk(cls, ids), mk("armure", []), mk("mage", [])]; team.forEach((u, i) => { u.uid = "h" + i; });
+        const foes = [0, 1, 2].map((i) => Object.assign(R.monster(20), { uid: "f" + i }));
+        R.runBattle(R.createBattle([team, foes], { seed, maxRounds: 25 })).forEach((e) => {
+          if ((e.t === "passive" || e.t === "charge" || e.t === "barrier" || e.t === "summon") && (e.u === "h0" || e.a === "h0" || (e.u && e.u.uid))) procs++;
+          if ((e.t === "attack" || e.t === "dot") && e.a === "h0") dmg += e.dmg;
+        });
+      }
+      return { procs, dmg };
+    };
+    const FAM_CLS = { sang: "hachier", crit: "epeiste", feu: "mage", poison: "archer", gel: "mage", chaine: "pegase", ombre: "chaman", sacre: "soigneur", epines: "armure", berserk: "hachier", vitesse: "voleur", charges: "hachier", barriere: "soigneur", invoc: "chaman" };
+    Object.keys(PS.FAMILIES).forEach((f) => {
+      const ids = PS.LIST.filter((p) => p.fam[0] === f).map((p) => p.id);
+      const base = runWith(FAM_CLS[f], []), withP = runWith(FAM_CLS[f], ids);
+      assert.ok(withP.procs > 0 || withP.dmg !== base.dmg, "family " + f + " changes nothing");
+    });
+    // a keystone that changes a rule: Vitesse pure puts the Défense at 0
+    const v = mk("voleur", ["vi-key"]); R.createBattle([[v], [R.monster(5)]], { seed: 1 });
+    assert.strictEqual(v.stats.def, 0);
+    // stacking: Hémorragie lets the bleed stack up to 3
+    const h = mk("hachier", ["sang-hemo", "sang-lames"]); h.uid = "h"; h.stats.skl = 400;
+    const m = Object.assign(R.monster(3), { uid: "m", maxHp: 1e7, hp: 1e7 }); m.stats.hp = 1e7; m.stats.lck = 0;
+    const b = R.createBattle([[h], [m]], { seed: 3, maxRounds: 6 });
+    const ev = R.runBattle(b);
+    assert.ok(ev.some((e) => e.t === "status" && e.s === "bleed" && e.n >= 2), "bleed should stack");
+  });
+
+  await test("build passives in the tree (notables + family keystones) and on forged weapons", async () => {
+    const T = SV.TREE, PS = require("./games/gachamax/data/passives");
+    const withP = T.NODES.filter((n) => n.fx.passive);
+    assert.ok(withP.length > 100, "notables carry build passives");
+    Object.keys(PS.FAMILIES).forEach((f) => assert.ok(T.NODES.some((n) => n.kind === "keystone" && n.fam === f), "keystone for " + f));
+    const t = T.apply({ str: 10, hp: 50 }, [withP[0].id], []);
+    assert.ok(t.perks.pass.some((p) => p.id === withP[0].fx.passive));
+    // a keystone brings its price too (Inquisition)
+    assert.ok(T.apply({ hp: 50 }, ["key-sa-key"], []).perks.pass.some((p) => p.id === "sa-key2"));
+    // forged legendary weapons mostly get build passives
+    const r = R.rng(9); let build = 0;
+    for (let i = 0; i < 40; i++) { const w = SV.FORGE.makeWeapon("x" + i, "hache", 2, 4, [], r); build += w.passives.filter((id) => PS.BY_ID[id]).length; }
+    assert.ok(build > 30, "build passives on weapons: " + build);
+    const w = SV.FORGE.makeWeapon("y", "hache", 2, 5, [], R.rng(4));
+    assert.ok(SV.FORGE.passiveFx(w).length === 3);
+  });
+
   await test("forge: craft, wait, the weapon appears; equip only on the right class", async () => {
     const t0 = Date.now();
     const s = SV.emptySave(t0);

@@ -353,7 +353,8 @@
     ["Toxine électrique", "poison", "foudre", "Foudre sur un ennemi empoisonné : le poison passe à tous les autres."],
     ["Éclipse", "ombre", "sacre", "Sacré sur un ennemi maudit : +30 % du coup, puis il prend +30 % de dégâts (2 tours)."],
   ];
-  const STATUS_NAMES = { burn: "Brûlure", poison: "Poison", bleed: "Saignement", freeze: "Gelé", chill: "Ralenti", shock: "Choc", curse: "Malédiction", mark: "Éclipse", stun: "Étourdi", taunt: "Provocation" };
+  const STATUS_NAMES = { burn: "Brûlure", poison: "Poison", bleed: "Saignement", freeze: "Gelé", chill: "Ralenti", shock: "Choc", curse: "Malédiction", mark: "Éclipse", stun: "Étourdi", taunt: "Provocation",
+    weak: "Affaibli", slow: "Lenteur", brittle: "Brisure" };
 
   // Class skills: TWO per class family (the 2nd at level 10, or right away for a promoted
   // hero). Their power comes from the unit's STATS: `scale` adds stat x coef to the attack
@@ -487,6 +488,8 @@
     if (pk.conv === "phys" || pk.conv === "def") kind = "phys";
     const el = o.el || pk.element || kind;
     const elemental = el !== "phys" && el !== "mag";
+    a._el = el;
+    const pm = (a.pas && a.pas.length) || (d.pas && d.pas.length) ? passiveMods(a, d) : null;
     let might = a.weapon.might;
     if (a.weaponType === "bow" && d.tags.includes("flying")) might *= 3;          // arcs x3 contre les volants
     if (kind === "mag" && d.tags.includes("armored")) might *= 2;                 // magie efficace contre les armures
@@ -497,7 +500,7 @@
     const useRes = kind === "mag" || (elemental && el !== "poison");
     let defv = (useRes ? Math.max(0, d.stats.res - d.debuff.res) : Math.max(0, d.stats.def - d.debuff.def)) * guard;
     if (el === "poison") defv *= 0.5;
-    const pierce = (pk.pierce || 0) + (o.pierce || 0);
+    const pierce = (pk.pierce || 0) + (o.pierce || 0) + (pm ? pm.pierce : 0);
     if (pierce) defv *= Math.max(0, 1 - pierce / 100);
     let dmg = Math.max(1, Math.round(atk - defv));
     if (battleBonus) dmg = Math.round(dmg * (1 + battleBonus));
@@ -507,18 +510,31 @@
     if (dk.armor) mult *= Math.max(0.2, 1 - dk.armor / 100);
     if (dst.shock) mult *= 1.15;
     if (dst.mark) mult *= 1.3;
+    if (dst.brittle) mult *= 1.2;                                              // "Brisure"
+    if (ast.weak) mult *= 0.8;                                                 // "Affaibli"
+    if (a.tmpMult) mult *= a.tmpMult;                                          // charges spent by a skill
+    if (pm) mult *= pm.mult;
+    const ar = a.rule || {}, dr = d.rule || {};
+    if (ar.dmgPct) mult *= Math.max(0.1, 1 + ar.dmgPct / 100);
+    if (ar.dmgSpd) mult *= 1 + a.stats.spd * ar.dmgSpd / 100;
+    if (dr.takenPct) mult *= 1 + dr.takenPct / 100;
     if (ast.curse) mult *= 0.85;
     if (ast.rage) mult *= 1 + (ast.ragePct || 0) / 100;                       // "Cri de guerre", "Étendard"
     if (dst.fort) mult *= 1 - Math.min(60, dst.fortPct || 0) / 100;           // "Provocation"
     if (a.enraged) mult *= a.boss ? 2 : 1.5;
     dmg = mult === 0 ? 0 : Math.max(1, Math.round(dmg * mult));
     let hit = (pk.hit || 0) + a.weapon.hit + a.stats.skl * 2 + Math.floor(a.stats.lck / 2) + tri * 15 - (a.tags.includes("clumsy") ? 10 : 0) - (a.guarding ? 15 : 0) - (ast.chill ? 15 : 0);
-    hit -= d.stats.spd * 2 + d.stats.lck + (dk.dodge || 0);
+    hit -= d.stats.spd * 2 + d.stats.lck + (dk.dodge || 0) + ((d.rule || {}).dodge || 0);
+    if (pm) hit += pm.hit;
+    hit += (a.rule || {}).hit || 0;
     hit = pk.alwaysHit || o.sure || o.crit >= 100 ? 100 : clamp(Math.round(hit), 5, 100);
-    let crit = (pk.crit || 0) + (o.crit || 0) + a.weapon.crit + Math.floor(a.stats.skl / 2) + (a.tags.includes("crit") ? 15 : 0) - d.stats.lck;
+    let crit = (pk.crit || 0) + (o.crit || 0) + a.weapon.crit + Math.floor(a.stats.skl / 2) + (a.tags.includes("crit") ? 15 : 0) - d.stats.lck + (pm ? pm.crit : 0) + ((a.rule || {}).critLck ? a.stats.lck / a.rule.critLck : 0);
     crit = pk.noCrit ? 0 : clamp(Math.round(crit), 0, 100);
     const doubles = !o.noDouble && (!!pk.multi || a.stats.spd >= d.stats.spd + 4);
-    return { dmg, hit, crit, doubles, el };
+    const critMult = 3 + (((a.rule || {}).critMult || 0) + (pm ? pm.critMult : 0)) / 100;
+    // "Vitesse": one more swing every N points of Speed above the target
+    const extraSwings = !o.noDouble && (a.rule || {}).spdSwing ? Math.min(3, Math.floor(Math.max(0, a.stats.spd - d.stats.spd) / a.rule.spdSwing)) : 0;
+    return { dmg, hit, crit, doubles, el, critMult, extraSwings };
   }
   // average damage of one action (dungeon estimates)
   function expectedDamage(a, d) {
@@ -534,6 +550,213 @@
   const isHealer = (u) => WEAPONS[u.weaponType].dmg === "heal";
   const isHealerClass = (cls) => { try { return WEAPONS[classInfo(cls).weapon].dmg === "heal"; } catch (e) { return false; } };
 
+  // ======================================================================
+  // 5b. PASSIVES ("Quand · Si · Alors · Échelle") -- the build system
+  // ======================================================================
+  // A unit carries perks.pass = [{ id, k }] (k = power: tree position, item quality,
+  // enchantment tier). The definitions are game data (data/passives.js, server only);
+  // the browser never simulates, so it does not need them.
+  //   when: "always" (rules, conversions, at the start of the battle)
+  //         "mod" (my outgoing damage), "guard" (damage I take)
+  //         "hit" "crit" "kill" "hurt" "dodge" "skill" "preskill" "turn" "start" "status" "heal" "allyDown" "barrier"
+  //   cond: { tSt, tNoSt, tAny, boss, tLow, tFull, meLow, meFull, faster, ch, el, crit, skill, s, alone, chance }
+  //   fx:   rule {...} / convert [from, to, pct] / dmg crit pierce critMult reduce dodge (mods)
+  //         st + n + self / bonus + el / heal / healTeam / shield / ch / cdr / extra / explode / spread / summon / buff / taunt / spend
+  //   value spec: a number, or { b, str, mag, skl, spd, lck, def, res, hp, ch, lost, spdDiff, tSt, maxHp, dmg }
+  let PDEF = {};
+  try { if (typeof module === "object" && typeof require === "function") PDEF = require("../data/passives").BY_ID || {}; } catch (e) { PDEF = {}; }
+  function setPassives(byId) { PDEF = byId || {}; }
+  const BAD_ST = ["burn", "poison", "bleed", "freeze", "chill", "stun", "curse", "shock", "mark", "weak", "slow", "brittle"];
+  const badCount = (d) => BAD_ST.filter((k) => d.st && d.st[k]).length;
+  function pval(spec, u, k, ctx) {
+    if (spec == null) return 0;
+    if (typeof spec === "number") return spec * (k == null ? 1 : k);
+    let v = spec.b || 0;
+    for (const s of STATS) if (spec[s]) v += (u.stats[s] || 0) * spec[s];
+    if (spec.ch) v += (u.ch || 0) * spec.ch;
+    if (spec.lost) v += Math.max(0, 1 - u.hp / u.maxHp) * 100 * spec.lost;
+    const d = ctx && ctx.d;
+    if (spec.spdDiff && d) v += Math.max(0, u.stats.spd - d.stats.spd) * spec.spdDiff;
+    if (spec.tSt && d) v += badCount(d) * spec.tSt;
+    if (spec.maxHp) v += u.maxHp * spec.maxHp / 100;
+    if (spec.tMaxHp && d) v += d.maxHp * spec.tMaxHp / 100;
+    if (spec.dmg && ctx) v += (ctx.dmg || 0) * spec.dmg / 100;
+    if (spec.over && ctx) v += (ctx.over || 0) * spec.over / 100;
+    return v * (k == null ? 1 : k);
+  }
+  function pcond(c, u, ctx, b) {
+    if (!c) return true;
+    const d = ctx && ctx.d;
+    if (c.tSt && !(d && d.st && d.st[c.tSt])) return false;
+    if (c.tNoSt && d && d.st && d.st[c.tNoSt]) return false;
+    if (c.tAny && !(d && badCount(d) > 0)) return false;
+    if (c.boss && !(d && d.boss)) return false;
+    if (c.tLow && !(d && d.hp < d.maxHp * c.tLow / 100)) return false;
+    if (c.tFull && !(d && d.hp >= d.maxHp * 0.9)) return false;
+    if (c.meLow && !(u.hp < u.maxHp * c.meLow / 100)) return false;
+    if (c.meFull && u.hp < u.maxHp * 0.9) return false;
+    if (c.faster && !(d && u.stats.spd > d.stats.spd)) return false;
+    if (c.ch && (u.ch || 0) < c.ch) return false;
+    if (c.el && !(ctx && (Array.isArray(c.el) ? c.el.includes(ctx.el) : ctx.el === c.el))) return false;
+    if (c.crit && !(ctx && ctx.crit)) return false;
+    if (c.skill && !(ctx && ctx.skill)) return false;
+    if (c.s && !(ctx && ctx.s === c.s)) return false;
+    if (c.alone && b && aliveOf(b, u.side).length > 1) return false;
+    if (c.poisonN && !(d && d.st && d.st.poison && d.st.poison.n >= c.poisonN)) return false;
+    if (c.barrier && !(u.barrier > 0)) return false;
+    if (c.spectre && !(d && d.spectre)) return false;
+    if (c.over && !(ctx && ctx.over > 0)) return false;
+    return true;
+  }
+  // once per battle: rules and stat conversions of the "always" passives
+  function initPassives(u) {
+    if (u._pi) return;
+    Object.defineProperty(u, "_pi", { value: 1, enumerable: false, writable: true });
+    u.pas = []; u.rule = {}; u.ch = u.ch || 0; u.barrier = u.barrier || 0; u.pst = {};
+    const merged = {};
+    ((u.perks && u.perks.pass) || []).forEach((p) => { if (PDEF[p.id]) merged[p.id] = (merged[p.id] || 0) + (p.k || 1); });
+    Object.entries(merged).forEach(([id, k]) => u.pas.push({ d: PDEF[id], k }));
+    const ratio = u.maxHp ? u.hp / u.maxHp : 1;
+    u.pas.filter((p) => p.d.when === "always").forEach(({ d, k }) => {
+      const fx = d.fx || {};
+      if (fx.rule) Object.entries(fx.rule).forEach(([key, v]) => { u.rule[key] = (u.rule[key] || 0) + v * k; });
+      if (fx.convert) { const [from, to, pct] = fx.convert; u.stats[to] = (u.stats[to] || 0) + Math.round((u.stats[from] || 0) * pct * k / 100); }
+      if (fx.stat) Object.entries(fx.stat).forEach(([st, v]) => { u.stats[st] = Math.max(0, (u.stats[st] || 0) + Math.round(pval(v, u, k))); });
+    });
+    if (u.rule.hpPct) { u.maxHp = Math.max(1, Math.round(u.maxHp * (1 + u.rule.hpPct / 100))); u.hp = Math.max(1, Math.round(u.maxHp * ratio)); }
+    if (u.rule.zeroDef) u.stats.def = 0;
+    if (u.rule.shieldStart) u.barrier = Math.round(u.maxHp * u.rule.shieldStart / 100);
+    if (u.rule.chStart) u.ch = Math.min(10 + (u.rule.chMax || 0), Math.round(u.rule.chStart));
+  }
+  // effects of one passive that triggered
+  function doPassive(b, u, p, ctx, ev) {
+    const fx = p.d.fx || {}, k = p.k, r = b._r, d = ctx.d;
+    const tell = () => ev.push({ t: "passive", u: u.uid, name: p.d.name, fam: p.d.tags && p.d.tags[0] });
+    let told = false; const once = () => { if (!told) { told = true; tell(); } };
+    if (fx.st) { const tgt = fx.self ? u : d; if (tgt && tgt.alive) { addStatus(b, u, tgt, fx.st, { n: fx.n || 1, dmg: fx.stDmg ? pval(fx.stDmg, u, k, ctx) : null, turns: fx.turns }, ev); once(); } }
+    if (fx.bonus && d && d.alive) { const v = Math.round(pval(fx.bonus, u, k, ctx) * (fx.el ? elementMult(d, fx.el) : 1)); if (v > 0) { once(); hurt(b, u, d, v, ev, { el: fx.el, pas: p.d.name }); } }
+    if (fx.heal && u.alive && !(u.rule && u.rule.noHeal)) { const v = Math.min(u.maxHp - u.hp, Math.round(pval(fx.heal, u, k, ctx))); if (v > 0) { u.hp += v; ev.push({ t: "heal", a: u.uid, d: u.uid, amount: v, hp: u.hp }); once(); } }
+    if (fx.healTeam) { const v = Math.round(pval(fx.healTeam, u, k, ctx)); aliveOf(b, u.side).forEach((x) => { const a = x.rule && x.rule.noHeal ? 0 : Math.min(x.maxHp - x.hp, v); if (a > 0) { x.hp += a; ev.push({ t: "heal", a: u.uid, d: x.uid, amount: a, hp: x.hp }); } }); once(); }
+    if (fx.shield && u.alive) { u.barrier = Math.min(u.maxHp, (u.barrier || 0) + Math.round(pval(fx.shield, u, k, ctx))); ev.push({ t: "barrier", u: u.uid, v: u.barrier }); once(); }
+    if (fx.ch) { const max = 10 + (u.rule.chMax || 0); const before = u.ch || 0; u.ch = Math.min(max, before + Math.round(pval(fx.ch, u, k, ctx))); if (u.ch !== before) ev.push({ t: "charge", u: u.uid, n: u.ch }); }
+    if (fx.cdr) { (u.skills || []).forEach((sl) => { sl.cd = Math.max(0, sl.cd - fx.cdr); }); once(); }
+    if (fx.buff && u.alive) { u.st.rage = fx.turns || 2; u.st.ragePct = Math.max(u.st.ragePct || 0, Math.round(pval(fx.buff, u, k, ctx))); ev.push({ t: "status", u: u.uid, s: "rage" }); once(); }
+    if (fx.taunt && u.alive) { u.st.taunt = fx.taunt; ev.push({ t: "status", u: u.uid, s: "taunt" }); once(); }
+    if (fx.spend) { const n = u.ch || 0; if (n > 0) { u.tmpMult = 1 + n * pval(fx.spend, u, k, ctx) / 100; u.ch = 0; ev.push({ t: "charge", u: u.uid, n: 0, spent: n }); once(); } }
+    if (fx.extra && d && d.alive && u.alive && !b._extra) { b._extra = true; once(); strike(b, u, d, r, ev, pval(fx.extra, u, k, ctx) / 100, { noDouble: true, extra: true }); b._extra = false; }
+    if (fx.explode && d) { // the victim (or the target) bursts on its neighbours
+      const v = Math.round(pval(fx.explode, u, k, ctx));
+      const near = aliveOf(b, d.side).filter((x) => x !== d);
+      if (v > 0 && near.length) { once(); ev.push({ t: "combo", name: p.d.name, d: d.uid }); near.forEach((x) => hurt(b, u, x, v, ev, { el: fx.el, pas: p.d.name })); }
+    }
+    if (fx.spread && d) { // copy the damage over time of the target on others
+      const others = aliveOf(b, d.side).filter((x) => x !== d);
+      const to = fx.spread === "all" ? others : others.length ? [r.pick(others)] : [];
+      ["bleed", "burn", "poison"].forEach((s) => { if (d.st[s]) to.forEach((x) => { x.st[s] = Object.assign({}, d.st[s], { t: Math.max(2, d.st[s].t) }); ev.push({ t: "status", u: x.uid, s }); }); });
+      if (to.length) once();
+    }
+    if (fx.summon && u.alive) { spawnSpectre(b, u, pval(fx.summon, u, k, ctx) + ((u.rule || {}).spectrePct || 0), ev); once(); }
+    if (fx.consume && d && d.st && d.st[fx.consume]) { delete d.st[fx.consume]; }
+    if (fx.stOther && d) { const o = aliveOf(b, d.side).filter((x) => x !== d && !(x.st && x.st[fx.stOther])); if (o.length) { addStatus(b, u, r.pick(o), fx.stOther, { turns: fx.turns }, ev); once(); } }
+    if (fx.stAll) { aliveOf(b, 1 - u.side).forEach((x) => addStatus(b, u, x, fx.stAll, { turns: fx.turns, n: fx.n || 1 }, ev)); once(); }
+    if (fx.sunder && d && d.alive) { const cap = d.boss ? 8 : 14; d.debuff.def = Math.min(cap, (d.debuff.def || 0) + fx.sunder); d.debuff.res = Math.min(cap, (d.debuff.res || 0) + fx.sunder); ev.push({ t: "debuff", d: d.uid }); }
+    if (fx.smite) { const foes = aliveOf(b, 1 - u.side); const v = Math.round(pval(fx.smite, u, k, ctx)); if (foes.length && v > 0) { once(); const t = r.pick(foes); hurt(b, u, t, Math.round(v * (fx.el ? elementMult(t, fx.el) : 1)), ev, { el: fx.el, pas: p.d.name }); } }
+    if (fx.smiteAll) { const v = Math.round(pval(fx.smiteAll, u, k, ctx)); if (v > 0) { once(); aliveOf(b, 1 - u.side).forEach((t) => hurt(b, u, t, v, ev, { el: fx.el, pas: p.d.name })); } }
+    if (fx.shieldTeam) { const v = Math.round(pval(fx.shieldTeam, u, k, ctx)); aliveOf(b, u.side).forEach((x) => { x.barrier = Math.min(x.maxHp, (x.barrier || 0) + v); ev.push({ t: "barrier", u: x.uid, v: x.barrier }); }); once(); }
+    if (fx.shieldD && d && d.alive && d.side === u.side) { d.barrier = Math.min(d.maxHp, (d.barrier || 0) + Math.round(pval(fx.shieldD, u, k, ctx))); ev.push({ t: "barrier", u: d.uid, v: d.barrier }); once(); }
+    if (fx.buffTeam) { const v = Math.round(pval(fx.buffTeam, u, k, ctx)); aliveOf(b, u.side).forEach((x) => { x.st.rage = fx.turns || 2; x.st.ragePct = Math.max(x.st.ragePct || 0, v); ev.push({ t: "status", u: x.uid, s: "rage" }); }); once(); }
+    if (fx.cleave && u.alive && !b._extra) { const o = aliveOf(b, 1 - u.side); if (o.length) { b._extra = true; once(); strike(b, u, r.pick(o), r, ev, pval(fx.cleave, u, k, ctx) / 100, { noDouble: true, extra: true }); b._extra = false; } }
+  }
+  // a passive event: every passive of `u` with this trigger whose condition holds
+  function fire(b, u, when, ctx, ev) {
+    if (!u || !u.pas || !u.pas.length || !b._r) return;
+    if ((b._depth || 0) > 3) return; // passives can trigger passives, but not forever
+    b._depth = (b._depth || 0) + 1;
+    ctx = ctx || {};
+    const list = when === "preskill" ? u.pas.slice().sort((x, y) => (x.d.fx && x.d.fx.spend ? 1 : 0) - (y.d.fx && y.d.fx.spend ? 1 : 0)) : u.pas;
+    for (const p of list) {
+      if (p.d.when !== when) continue;
+      if (!pcond(p.d.cond, u, ctx, b)) continue;
+      if (p.d.cond && p.d.cond.chance != null && b._r() * 100 >= Math.min(100, pval(p.d.cond.chance, u, p.k, ctx))) continue;
+      if (p.d.once) { if (u.pst[p.d.id]) continue; u.pst[p.d.id] = 1; }
+      if (p.d.cd) { if ((u.pst["cd" + p.d.id] || 0) > b.round) continue; u.pst["cd" + p.d.id] = b.round + p.d.cd; }
+      doPassive(b, u, p, ctx, ev);
+    }
+    b._depth--;
+  }
+  // "mod" and "guard" passives change the numbers of one attack
+  function passiveMods(a, d) {
+    const m = { mult: 1, crit: 0, pierce: 0, critMult: 0, hit: 0 };
+    (a.pas || []).forEach((p) => {
+      if (p.d.when !== "mod" || !pcond(p.d.cond, a, { d, el: a._el }, null)) return;
+      const fx = p.d.fx;
+      if (fx.dmg) m.mult *= 1 + pval(fx.dmg, a, p.k, { d }) / 100;
+      if (fx.crit) m.crit += pval(fx.crit, a, p.k, { d });
+      if (fx.pierce) m.pierce += pval(fx.pierce, a, p.k, { d });
+      if (fx.critMult) m.critMult += pval(fx.critMult, a, p.k, { d });
+      if (fx.hit) m.hit += pval(fx.hit, a, p.k, { d });
+    });
+    (d.pas || []).forEach((p) => {
+      if (p.d.when !== "guard" || !pcond(p.d.cond, d, { d: a }, null)) return;
+      const fx = p.d.fx;
+      if (fx.reduce) m.mult *= Math.max(0.1, 1 - pval(fx.reduce, d, p.k, { d: a }) / 100);
+      if (fx.dodge) m.hit -= pval(fx.dodge, d, p.k, { d: a });
+    });
+    return m;
+  }
+  // a status put by an attack or a passive, with the stacking rules of the attacker's build
+  function addStatus(b, a, d, s, o, ev) {
+    o = o || {};
+    const st = d.st, ru = (a && a.rule) || {}, dot = 1 + (ru.dotPct || 0) / 100;
+    if (d.immune && d.immune.includes(s)) return;
+    if (s === "bleed" || s === "burn") {
+      const max = 1 + Math.round(ru[s + "Max"] || 0);
+      const per = Math.max(1, Math.round((o.dmg != null ? o.dmg : s === "bleed" ? a.stats.str / 5 + 2 : a.stats.mag / 4 + 2) * dot));
+      const cur = st[s] || { n: 0, t: 0, dmg: 0 };
+      cur.n = Math.min(max, (cur.n || 1) * (st[s] ? 1 : 0) + (o.n || 1)); cur.t = Math.max(cur.t, o.turns || (s === "bleed" ? 2 : 3) + Math.round(ru[s + "Turns"] || 0)); cur.dmg = Math.max(cur.dmg, per); cur.src = a.uid;
+      st[s] = cur; ev.push({ t: "status", u: d.uid, s, n: cur.n });
+    } else if (s === "poison") {
+      const p = st.poison || { n: 0, t: 3, dmg: 0 };
+      p.n = Math.min(5 + Math.round(ru.poisonMax || 0), p.n + (o.n || 1)); p.t = Math.max(p.t, 3 + Math.round(ru.poisonTurns || 0));
+      p.dmg = Math.max(p.dmg, Math.max(1, Math.round((o.dmg != null ? o.dmg : a.stats.mag / 5 + 1) * dot))); p.src = a.uid;
+      st.poison = p; ev.push({ t: "status", u: d.uid, s: "poison", n: p.n });
+    } else if (s === "freeze" || s === "stun") {
+      st[s] = 1 + Math.round(ru.freezeTurns && s === "freeze" ? ru.freezeTurns : 0); ev.push({ t: "status", u: d.uid, s });
+    } else if (s === "taunt") { st.taunt = o.turns || 2; ev.push({ t: "status", u: d.uid, s });
+    } else { st[s] = Math.max(st[s] || 0, o.turns || 2); ev.push({ t: "status", u: d.uid, s }); }
+    if (a && a !== d) fire(b, a, "status", { d, s }, ev);
+  }
+  // Invocation: a spectre with a part of the caster's stats (4 at most per battle)
+  function spawnSpectre(b, a, pct, ev) {
+    b.spectres = b.spectres || 0;
+    if (b.spectres >= 4 + Math.round((a.rule || {}).spectreMax || 0) || pct <= 0) return;
+    b.spectres++;
+    const f = Math.min(1, pct / 100);
+    const st = {}; STATS.forEach((s) => { st[s] = Math.max(1, Math.round((a.stats[s] || 0) * f)); });
+    const hp = Math.max(5, Math.round(a.maxHp * f));
+    const m = { uid: a.uid + "-sp" + b.spectres, name: "Spectre", cls: a.cls, tags: [], weaponType: a.weaponType === "staff" ? "tome" : a.weaponType, weapon: a.weapon,
+      stats: Object.assign(st, { hp }), maxHp: hp, hp, row: "front", side: a.side, debuff: { def: 0, res: 0 }, alive: true, boss: null, art: a.art, perks: { element: (a.perks || {}).element },
+      st: {}, weakEl: [], resistEl: [], immune: [], affixes: [], skills: [], spectre: true };
+    b.units.push(m); b.queue.push(m.uid);
+    ev.push({ t: "summon", a: a.uid, u: { uid: m.uid, name: m.name, hp, maxHp: hp, img: null, art: a.art, side: m.side, row: m.row, cls: a.cls } });
+  }
+  // a unit falls: "kill" for the killer, "allyDown" for its side, last stand
+  function ko(b, src, d, ev) {
+    if (d.rule && d.rule.survive && !d.pst.survived) { d.pst.survived = 1; d.hp = 1; d.alive = true; ev.push({ t: "passive", u: d.uid, name: "Dernier souffle" }); return false; }
+    d.alive = false; ev.push({ t: "ko", u: d.uid });
+    if (src && src !== d && src.side !== d.side) fire(b, src, "kill", { d }, ev);
+    aliveOf(b, d.side).forEach((x) => fire(b, x, "allyDown", { d }, ev));
+    return true;
+  }
+  // a magic barrier (passives) takes the damage before the HP
+  function eatBarrier(b, d, dmg, ev) {
+    if (!d.barrier || dmg <= 0) return dmg;
+    const take = Math.min(d.barrier, dmg);
+    d.barrier -= take; ev.push({ t: "barrier", u: d.uid, v: d.barrier });
+    if (d.barrier <= 0) fire(b, d, "barrier", { dmg: take }, ev);
+    return dmg - take;
+  }
+
   // ---------- step-by-step battle (the TV and the phone show one action at a time) ----------
   // sides: [unitsOfSide0, unitsOfSide1]. opts: { seed, maxRounds, timeoutWinner }
   function createBattle(sides, opts) {
@@ -544,6 +767,7 @@
       // units built elsewhere (monsters, old saves) get the fields the engine reads
       u.st = u.st || {}; u.affixes = u.affixes || []; u.weakEl = u.weakEl || []; u.resistEl = u.resistEl || []; u.immune = u.immune || []; u.perks = u.perks || {};
       if (!Array.isArray(u.skills)) u.skills = [];
+      initPassives(u);
     }));
     return { units, round: 0, queue: [], rng: (opts.seed >>> 0) || 1, maxRounds: opts.maxRounds || 40,
       timeoutWinner: opts.timeoutWinner == null ? null : opts.timeoutWinner, over: false, winner: null, bonus: [0, 0], summons: 0 };
@@ -551,7 +775,7 @@
   const aliveOf = (b, side) => b.units.filter((u) => u.alive && u.side === side);
   function startRound(b, r, ev) {
     b.round++;
-    const order = b.units.filter((u) => u.alive).map((u) => ({ u, k: (u.tags.includes("first") ? 1000 : 0) + u.stats.spd + (u.affixes.includes("rapide") ? 8 : 0) + r() }));
+    const order = b.units.filter((u) => u.alive).map((u) => ({ u, k: (u.tags.includes("first") ? 1000 : 0) + u.stats.spd - (u.st && u.st.slow ? 10 : 0) + (u.affixes.includes("rapide") ? 8 : 0) + r() }));
     order.sort((x, y) => y.k - x.k);
     b.queue = order.map((x) => x.u.uid);
     // a boss in phase 2+ and "Rapide" monsters act twice per round
@@ -559,8 +783,10 @@
     b.units.forEach((u) => { u.guarding = false; (u.skills || []).forEach((k) => { if (k.cd > 0) k.cd--; }); });
     // "regen" perks (tree): each unit heals its whole side a little at the start of a round
     b.units.filter((u) => u.alive && u.perks && u.perks.regen).forEach((u) => {
-      aliveOf(b, u.side).forEach((x) => { x.hp = Math.min(x.maxHp, x.hp + u.perks.regen); });
+      aliveOf(b, u.side).forEach((x) => { if (!(x.rule && x.rule.noHeal)) x.hp = Math.min(x.maxHp, x.hp + u.perks.regen); });
     });
+    // passives "au 1er tour" / "début de combat" (and "Vitesse pure": act twice in round 1)
+    if (b.round === 1) b.units.filter((u) => u.alive).forEach((u) => { fire(b, u, "start", {}, ev); if (u.rule && u.rule.firstTwice) b.queue.push(u.uid); });
     // bosses get angry after 20 rounds
     if (b.round === 21) b.units.filter((u) => u.alive && u.boss && !u.enraged).forEach((u) => { u.enraged = true; ev.push({ t: "special", a: u.uid, text: `${u.name} entre en rage ! (dégâts x2)` }); });
   }
@@ -580,9 +806,10 @@
   function hurt(b, src, d, dmg, ev, extra) {
     if (!d.alive || dmg <= 0) return;
     dmg = absorb(b, d, dmg, extra && extra.el, ev);
+    dmg = eatBarrier(b, d, dmg, ev);
     d.hp = Math.max(0, d.hp - dmg);
     ev.push(Object.assign({ t: "attack", a: src.uid, d: d.uid, hit: true, crit: false, dmg, hp: d.hp }, extra));
-    if (d.hp <= 0) { d.alive = false; ev.push({ t: "ko", u: d.uid }); }
+    if (d.hp <= 0) ko(b, src, d, ev);
   }
   // boss shield: only its element breaks it fast; everything else does 25 %
   function absorb(b, d, dmg, el, ev) {
@@ -606,29 +833,34 @@
       if (st.freeze || st.chill) { delete st.freeze; delete st.chill; combo("Vapeur", dmg * 0.5); }
       else if (st.poison) { const n = st.poison.n; delete st.poison; combo("Explosion toxique", dmg * 0.15 * n, aliveOf(b, d.side)); }
       // burn: 20 % of the hit + Magie / 4 per turn
-      if (d.alive) { st.burn = { t: 3, dmg: Math.max(1, Math.round(dmg * 0.2 + a.stats.mag / 4)) }; ev.push({ t: "status", u: d.uid, s: "burn" }); }
+      if (d.alive) addStatus(b, a, d, "burn", { dmg: dmg * 0.2 + a.stats.mag / 4 }, ev);
     } else if (el === "glace") {
       if (st.burn) { delete st.burn; combo("Choc thermique", dmg * 0.4); }
       // freeze chance: 15 % + (Technique + Chance) / 4 - target's Résistance / 3 (bosses: a third)
-      const fz = clamp(15 + (a.stats.skl + a.stats.lck) / 4 - d.stats.res / 3, 5, 60) * (d.boss ? 0.35 : 1);
-      if (d.alive && r() * 100 < fz) { st.freeze = 1; ev.push({ t: "status", u: d.uid, s: "freeze" }); }
-      else if (d.alive) { st.chill = 2; ev.push({ t: "status", u: d.uid, s: "chill" }); }
+      const fz = clamp(15 + (a.stats.skl + a.stats.lck) / 4 - d.stats.res / 3 + ((a.rule || {}).freezePct || 0), 5, 80) * (d.boss ? 0.35 : 1);
+      if (d.alive && r() * 100 < fz) addStatus(b, a, d, "freeze", {}, ev);
+      else if (d.alive) addStatus(b, a, d, "chill", { turns: 2 }, ev);
     } else if (el === "foudre") {
-      if (st.poison) { const p = st.poison; foesOfD().forEach((x) => { x.st.poison = { n: p.n, t: 3, dmg: p.dmg }; }); combo("Toxine électrique", dmg * 0.2, foesOfD()); }
-      if (d.alive) { st.shock = 2; ev.push({ t: "status", u: d.uid, s: "shock" }); }
-      const other = foesOfD();
-      if (other.length) hurt(b, a, r.pick(other), Math.max(1, Math.round(dmg * (35 + ((a.perks || {}).chain || 0)) / 100)), ev, { chain: true, el: "foudre" });
+      if (st.poison) { const p = st.poison; foesOfD().forEach((x) => { x.st.poison = { n: p.n, t: 3, dmg: p.dmg, src: a.uid }; }); combo("Toxine électrique", dmg * 0.2, foesOfD()); }
+      if (d.alive) addStatus(b, a, d, "shock", { turns: 2 }, ev);
+      // chain lightning: 1 bounce (+ the build's extra bounces), 35 % of the hit (+ chain perks)
+      const other = foesOfD().slice(), ru = a.rule || {};
+      const bounces = 1 + Math.round(ru.chain || 0) + (ru.chainSpd ? Math.floor(Math.max(0, a.stats.spd - d.stats.spd) / ru.chainSpd) : 0);
+      for (let i = 0; i < bounces && other.length; i++) {
+        const t = other.splice(Math.floor(r() * other.length), 1)[0];
+        hurt(b, a, t, Math.max(1, Math.round(dmg * (35 + ((a.perks || {}).chain || 0) + (ru.chainPct || 0)) / 100)), ev, { chain: true, el: "foudre" });
+        fire(b, a, "chain", { d: t, el: "foudre" }, ev);
+        if (ru.chainShock && t.alive) addStatus(b, a, t, "shock", { turns: 2 }, ev);
+      }
     } else if (el === "poison") {
       // poison: up to 5 doses, each 10 % of the hit + Magie / 5 per turn
-      const p = st.poison || { n: 0, t: 3, dmg: 0 };
-      p.n = Math.min(5, p.n + (stacks || 1)); p.t = 3; p.dmg = Math.max(p.dmg, Math.max(1, Math.round(dmg * 0.1 + a.stats.mag / 5)));
-      st.poison = p; ev.push({ t: "status", u: d.uid, s: "poison", n: p.n });
+      addStatus(b, a, d, "poison", { n: stacks || 1, dmg: dmg * 0.1 + a.stats.mag / 5 }, ev);
     } else if (el === "sacre") {
       if (st.curse) { delete st.curse; st.mark = 2; combo("Éclipse", dmg * 0.3); }
     } else if (el === "ombre") {
-      st.curse = 2; ev.push({ t: "status", u: d.uid, s: "curse" });
+      addStatus(b, a, d, "curse", { turns: 2 }, ev);
     } else if (el === "phys" && crit) {
-      st.bleed = { t: 2, dmg: Math.max(1, Math.round(dmg * 0.25 + a.stats.str / 5)) }; ev.push({ t: "status", u: d.uid, s: "bleed" });
+      addStatus(b, a, d, "bleed", { dmg: dmg * 0.25 + a.stats.str / 5 }, ev);
     }
   }
   function strike(b, a, d, r, ev, mult, o) {
@@ -636,30 +868,42 @@
     if (mult) o.mult = (o.mult || 1) * mult;
     const pv = attackPreview(a, d, a.side === 0 ? b.bonus[0] : b.bonus[1], o);
     const pk = a.perks || {}, dk = d.perks || {};
-    const swings = pv.doubles ? 2 : 1;
-    for (let i = 0; i < swings && d.alive; i++) {
+    const swings = (pv.doubles ? 2 : 1) + (pv.extraSwings || 0);
+    for (let i = 0; i < swings && d.alive && a.alive; i++) {
       // GLACE: each ice unit of the other side makes this attacker aim worse (-5, up to -20)
       const ice = Math.min(4, b.units.filter((u) => u.alive && u.side !== a.side && (u.perks || {}).element === "glace").length);
       const hit = r() * 100 < (pv.hit >= 100 ? 100 : Math.max(5, pv.hit - 5 * ice));
       const crit = hit && r() * 100 < pv.crit;
-      let dmg = hit ? pv.dmg * (crit ? 3 : 1) : 0;
+      let dmg = hit ? Math.round(pv.dmg * (crit ? pv.critMult : 1)) : 0;
+      const raw = dmg;
       dmg = absorb(b, d, dmg, pv.el, ev);
+      dmg = eatBarrier(b, d, dmg, ev);
       d.hp = Math.max(0, d.hp - dmg);
       ev.push({ t: "attack", a: a.uid, d: d.uid, hit, crit, dmg, hp: d.hp, second: i > 0, el: pv.el, skill: o.skill || undefined, weak: elementMult(d, pv.el) });
       if (hit) {
         if (a.tags.includes("debuff")) { const cap = d.boss ? 4 : 6, step = d.boss ? 1 : 2; d.debuff.def = Math.min(cap, d.debuff.def + step); d.debuff.res = Math.min(cap, d.debuff.res + step); ev.push({ t: "debuff", d: d.uid }); }
-        if (d.hp <= 0) { d.alive = false; ev.push({ t: "ko", u: d.uid }); }
-        if (dmg > 0) {
-          const leech = (pk.leech || 0) + (pv.el === "ombre" ? 8 : 0) + (a.affixes.includes("vampire") ? 20 : 0);
+        const died = d.hp <= 0 && ko(b, a, d, ev);
+        // passives of the attacker ("au coup", "au critique") and of the target ("quand on me frappe")
+        const ctx = { d, dmg: raw, crit, el: pv.el, skill: !!o.skill };
+        fire(b, a, "hit", ctx, ev);
+        if (crit) fire(b, a, "crit", ctx, ev);
+        if (!died && d.alive) fire(b, d, "hurt", { d: a, dmg: raw, crit, el: pv.el }, ev);
+        if (dmg > 0 || raw > 0) {
+          const leech = (pk.leech || 0) + ((a.rule || {}).leech || 0) + (pv.el === "ombre" ? 8 : 0) + (a.affixes.includes("vampire") ? 20 : 0);
           if (leech && a.alive && a.hp < a.maxHp) { const amount = Math.min(a.maxHp - a.hp, Math.max(1, Math.round(dmg * leech / 100))); a.hp += amount; ev.push({ t: "heal", a: a.uid, d: a.uid, amount, hp: a.hp, leech: true }); }
           applyElement(b, a, d, pv.el, dmg, crit, r, ev, o.stacks);
           // stun chance: the skill's base + Force / 2 - target's Défense / 3 (bosses: a third)
           const stun = o.stun ? clamp(o.stun + a.stats.str / 2 - d.stats.def / 3, 5, 80) * (d.boss ? 0.35 : 1) : 0;
           if (stun && d.alive && r() * 100 < stun) { d.st.stun = 1; ev.push({ t: "status", u: d.uid, s: "stun" }); }
-          const thorns = (dk.thorns || 0) + (d.affixes.includes("reflet") ? 30 : 0);
-          if (thorns && a.alive) hurt(b, d, a, Math.max(1, Math.round(dmg * thorns / 100)), ev, { thorns: true });
+          const thorns = (dk.thorns || 0) + ((d.rule || {}).thorns || 0) + (d.affixes.includes("reflet") ? 30 : 0);
+          // "Épines" builds: a part of the Défense is sent back as flat damage
+          const flat = (d.rule && d.rule.thornsDef ? d.stats.def * d.rule.thornsDef / 100 : 0) * (d.st && d.st.taunt && d.rule.thornsTaunt ? 1 + d.rule.thornsTaunt / 100 : 1);
+          if ((thorns || flat) && a.alive && !o.extra) hurt(b, d, a, Math.max(1, Math.round(raw * thorns / 100 + flat)), ev, { thorns: true });
         }
-      } else if (d.hp <= 0) { d.alive = false; ev.push({ t: "ko", u: d.uid }); }
+      } else {
+        if (d.hp <= 0) ko(b, a, d, ev);
+        else fire(b, d, "dodge", { d: a }, ev); // missed: the target dodged
+      }
     }
   }
   // start of a unit's action: damage over time, frozen/stunned units lose their turn
@@ -669,28 +913,32 @@
       if (!st[k] || !u.alive) return;
       // Résistance softens burn and poison, Défense softens bleeding (down to 40 %)
       const soft = Math.max(0.4, 1 - (k === "bleed" ? u.stats.def : u.stats.res) / 150);
-      const dmg = Math.max(1, Math.round(st[k].dmg * (k === "poison" ? st[k].n : 1) * soft));
+      const dmg = Math.max(1, Math.round(st[k].dmg * (st[k].n || 1) * soft));
+      const src = st[k].src ? b.units.find((x) => x.uid === st[k].src) : null;
       u.hp = Math.max(0, u.hp - dmg);
-      ev.push({ t: "dot", u: u.uid, s: k, dmg, hp: u.hp });
+      ev.push({ t: "dot", u: u.uid, s: k, dmg, hp: u.hp, a: src ? src.uid : undefined });
       if (--st[k].t <= 0) delete st[k];
-      if (u.hp <= 0) { u.alive = false; ev.push({ t: "ko", u: u.uid }); }
+      if (u.hp <= 0) ko(b, src, u, ev);
     });
     if (u.alive && u.affixes.includes("regen") && u.hp < u.maxHp) { const amount = Math.min(u.maxHp - u.hp, Math.round(u.maxHp * 0.05)); u.hp += amount; ev.push({ t: "heal", a: u.uid, d: u.uid, amount, hp: u.hp }); }
     if (u.alive && u.affixes.includes("enrage") && !u.enraged && u.hp < u.maxHp / 2) { u.enraged = true; ev.push({ t: "special", a: u.uid, text: `${u.name} s'enrage !` }); }
     let skip = null;
-    if (st.freeze) { skip = "freeze"; delete st.freeze; }
+    if (st.freeze === 1 || st.freeze === true) { skip = "freeze"; delete st.freeze; }
     else if (st.stun) { skip = "stun"; delete st.stun; }
-    ["chill", "shock", "curse", "mark", "taunt", "rage", "fort"].forEach((k) => { if (st[k] && --st[k] <= 0) { delete st[k]; delete st[k + "Pct"]; } });
+    else if (st.freeze > 1) { skip = "freeze"; st.freeze--; }
+    ["chill", "shock", "curse", "mark", "taunt", "rage", "fort", "weak", "slow", "brittle"].forEach((k) => { if (st[k] && --st[k] <= 0) { delete st[k]; delete st[k + "Pct"]; } });
     if (skip && u.alive) ev.push({ t: "skip", u: u.uid, s: skip });
     return !u.alive || !!skip;
   }
-  const BAD = ["burn", "poison", "bleed", "freeze", "chill", "stun", "curse", "shock", "mark"];
+  const BAD = BAD_ST;
   // a class skill (also used by the ultimate, with power x1.5). slot: an entry of a.skills
   function useSkill(b, a, r, ev, power, slot) {
     const sk = skillDef(slot);
     if (!sk) return false;
     const foes = aliveOf(b, 1 - a.side), allies = aliveOf(b, a.side);
-    const pw = power || 1;
+    const pw = (power || 1) * (1 + ((a.rule || {}).skillPower || 0) / 100);
+    const offensive = !["ward", "heal", "cleanse", "buff", "taunt"].includes(sk.kind);
+    if (offensive) fire(b, a, "preskill", {}, ev);
     if (sk.kind === "ward") { // "Bouclier de foi", "Forteresse": the whole team takes less damage
       ev.push({ t: "skill", a: a.uid, name: sk.name, sid: sk.id, icon: sk.icon });
       const pct = Math.min(50, Math.round(Object.entries(sk.ward).reduce((t, [k, c]) => t + (a.stats[k] || 0) * c, 0) * pw));
@@ -703,8 +951,9 @@
       const base = healOf(sk, a) * pw * (1 + ((a.perks || {}).heal || 0) / 100);
       allies.forEach((u) => {
         if (sk.kind === "cleanse") { const had = BAD.filter((k) => u.st[k]); had.forEach((k) => delete u.st[k]); if (had.length) ev.push({ t: "cleanse", u: u.uid }); }
-        const amount = Math.min(u.maxHp - u.hp, Math.max(1, Math.round(base)));
+        const amount = u.rule && u.rule.noHeal ? 0 : Math.min(u.maxHp - u.hp, Math.max(1, Math.round(base * (1 + ((a.rule || {}).healPct || 0) / 100))));
         if (amount > 0) { u.hp += amount; ev.push({ t: "heal", a: a.uid, d: u.uid, amount, hp: u.hp }); }
+        fire(b, a, "heal", { d: u, amount, over: Math.max(0, Math.round(base) - amount) }, ev);
       });
     } else if (sk.kind === "buff") {
       ev.push({ t: "skill", a: a.uid, name: sk.name, sid: sk.id, icon: sk.icon });
@@ -735,6 +984,8 @@
       }
     }
     slot.cd = skillCd(sk, a.stats);
+    a.tmpMult = 0;
+    fire(b, a, "skill", { skill: true }, ev);
     // global cooldown: after a skill, the unit's other skills wait at least 2 rounds (skills ≈ half of the damage, not all)
     (a.skills || []).forEach((o) => { if (o !== slot) o.cd = Math.max(o.cd, GCD); });
     return true;
@@ -762,6 +1013,7 @@
   // ULTIMATE (dungeon, the player taps it): every unit of the side uses its best skill at once, x1.5
   function ultimate(b, side, ev) {
     const r = rng(b.rng);
+    setR(b, r);
     ev.push({ t: "ult", side });
     aliveOf(b, side).forEach((u) => {
       if (b.over) return;
@@ -796,8 +1048,11 @@
     ev.push({ t: "summon", a: a.uid, u: { uid: m.uid, name: m.name, hp: m.hp, maxHp: m.maxHp, img: m.img, side: m.side, row: m.row } });
   }
   // One action of the next unit in the queue. Returns the events of that action.
+  // the random generator of the current action, for the passives (not saved: functions are not data)
+  const setR = (b, r) => Object.defineProperty(b, "_r", { value: r, enumerable: false, writable: true, configurable: true });
   function step(b) {
     const r = rng(b.rng);
+    setR(b, r);
     const ev = [];
     if (b.over) return ev;
     while (!b.queue.length) {
@@ -810,6 +1065,8 @@
     if (!a || !a.alive) { b.rng = r.state(); return ev; }
     a.st = a.st || {};
     if (tickStatus(b, a, ev)) { endStep(b, ev); b.rng = r.state(); return ev; }
+    fire(b, a, "turn", {}, ev);
+    if (!a.alive || b.over) { endStep(b, ev); b.rng = r.state(); return ev; }
     const allies = aliveOf(b, a.side);
     if (a.tactic === "defense") a.guarding = true;
     summon(b, a, ev);
@@ -821,9 +1078,12 @@
       const limit = a.tactic === "soin" ? 0.9 : 0.7;
       const hurtAlly = allies.filter((u) => u.hp < u.maxHp * limit).sort((x, y) => x.hp / x.maxHp - y.hp / y.maxHp)[0];
       if (hurtAlly) {
-        const amount = Math.min(hurtAlly.maxHp - hurtAlly.hp, Math.round((a.stats.mag + a.weapon.might) * (1 + ((a.perks || {}).heal || 0) / 100)));
+        const full = Math.round((a.stats.mag + a.weapon.might) * (1 + ((a.perks || {}).heal || 0) / 100) * (1 + ((a.rule || {}).healPct || 0) / 100));
+        const amount = hurtAlly.rule && hurtAlly.rule.noHeal ? 0 : Math.min(hurtAlly.maxHp - hurtAlly.hp, full);
         hurtAlly.hp += amount;
         ev.push({ t: "heal", a: a.uid, d: hurtAlly.uid, amount, hp: hurtAlly.hp });
+        fire(b, a, "heal", { d: hurtAlly, amount, over: Math.max(0, full - amount) }, ev);
+        endStep(b, ev);
         b.rng = r.state(); return ev;
       }
       const smite = (a.perks || {}).smite;
@@ -1050,7 +1310,7 @@
     classInfo, familyOf, classColor, xpToNext, newCharacter, levelUp, giveXp, canPromote, promote,
     ELEMENT_GUIDE, COMBOS, SKILLS, skillDef, skillIcon, skillsFor, skillText, skillCd, skillFlat, AFFIXES, ELEMENT_NAMES, STATUS_NAMES, elementMult, ultimate, RARITY, RARITIES, rarityOf, gachaMaxLevel, giveXpGacha, AWAKEN_COST, AWAKEN_MAX, averageStats, gachaStats,
     TIERS, QUALITIES, MAX_PLUS, UNIQUE_MULT, UNIQUE_DROP, FORGE_TYPES, forgeTypeOf, weaponStats, craftCost, upgradeCost, rollQuality,
-    makeUnit, attackPreview, expectedDamage, isHealer, createBattle, step, runBattle, aliveOf,
+    setPassives, initPassives, BAD_ST, makeUnit, attackPreview, expectedDamage, isHealer, createBattle, step, runBattle, aliveOf,
     DUNGEON, monster, killRewards, teamDps, bossCheck, teamSustain, isHealerClass,
     MATERIALS, MINE_MAX, mineRates, mineCap, mineUpgradeCost,
     GACHA, rollRarity, isPityTier, DAILY_POOL, DAILY_REWARD, DAILY_BONUS, dayKey, dailyFor, CREATE_UNLOCK, TEAM_MAX, OFFLINE_MAX_MS,
