@@ -28,3 +28,8 @@ FAIT (27 nov.) avec PixelLab
    - isolde.png (chibi 64 x 64) + chibi-isolde-planche.png (16 variantes)
    - animations de combat : liriel-sheet.png + liriel.json, isolde-sheet.png + isolde.json
      (repos, sort, dégâts, mort ; perso tourné vers la gauche ; 64 x 64)
+
+AJOUTÉ (28 nov.) avec PixelLab
+   - 25 chibis 64 x 64 : chibi-g313/314, g409-g415, g451-g460, g501, g503, g601, g602, g701, g801
+     (deux planches 3 x 3 générées + les 7 chibis de chibis-en-reserve.png).
+     Tous les persos du gacha ont maintenant une image.

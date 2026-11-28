@@ -283,7 +283,7 @@
     }
     const tabs = `<div class="gm-tabs">${TABS.map(([id, label]) => `<button data-tab="${id}" class="${tab === id ? "on" : ""}">${ic(id)}${label}</button>`).join("")}</div>`;
     const body = { donjon: donjonView, equipe: equipeView, mine: mineView, forge: forgeView, gacha: gachaView, defis: defisView }[tab]();
-    root.innerHTML = `<div class="gm">${top}${tabs}${body}</div>`;
+    root.innerHTML = `<div class="gm">${top}${tabs}<div class="gm-body t-${tab}">${body}</div></div>`;
     const slot = root.querySelector("#gm-stage-slot");
     if (slot) { slot.replaceWith(sceneEl()); encInfo(); }
     if (window.GMSprite) GMSprite.upgrade(root);
@@ -356,7 +356,31 @@
 .gm-foeinfo.rare b{color:#ffb43a}
 .gm-mods{display:flex;flex-direction:column;gap:4px;margin:8px 0}
 .gm-mods label{display:flex;gap:6px;align-items:center}
-@media (prefers-reduced-motion:reduce){.gm-ft{transition:none}.gm-stage.ultfx,.gm-tap.ult{animation:none}}`;
+@media (prefers-reduced-motion:reduce){.gm-ft{transition:none}.gm-stage.ultfx,.gm-tap.ult{animation:none}}
+/* ---------- computer (wide screen): 2 columns, scenes x2, bigger text ---------- */
+@media (min-width:900px){
+  body:not(.mini) .gm{max-width:1240px;margin:0 auto;font-size:.7rem}
+  body:not(.mini) .gm-body{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:0 16px;align-items:start}
+  body:not(.mini) .gm-body>.gm-card:first-child{grid-row:1/span 30}
+  body:not(.mini) .gm-body>.gm-card:only-child{grid-column:1/-1}
+  body:not(.mini) .gm-stage,body:not(.mini) .gm-scene{zoom:2}
+  body:not(.mini) .gm-units{grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
+  body:not(.mini) .gm-body>.gm-card:not(:first-child) .gm-units{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+  body:not(.mini) .gm-unit .gm-row>.gm-art{zoom:1.4}
+  body:not(.mini) .gm-pulls{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}
+  body:not(.mini) .gm-pull .gm-art{zoom:1.5}
+  body:not(.mini) .gm-tabs{gap:6px;margin:0 0 14px;padding:0}
+  body:not(.mini) .gm-tabs button{min-width:110px;padding:10px 14px 8px;font-size:.62rem!important}
+  body:not(.mini) .gm-tabs .gm-ic{width:40px;height:40px}
+  body:not(.mini) .gm-res span{font-size:.8rem!important;padding:6px 14px}
+  body:not(.mini) .gm-res .gm-ic{width:26px;height:26px}
+  body:not(.mini) .gm-tap{max-width:520px;margin-left:auto;margin-right:auto}
+  body:not(.mini) .gm-classes{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
+  .gm-treeov .gm-th,.gm-treeov .gm-tinfo{padding-left:max(10px,calc(50vw - 520px));padding-right:max(10px,calc(50vw - 520px))}
+  .gm-treeov .gm-tinfo{font-size:.66rem}
+  .gm-tzoom .gm-btn{width:48px}
+}
+@media (min-width:1400px){ body:not(.mini) .gm-stage,body:not(.mini) .gm-scene{zoom:2.4} }`;
   document.head.appendChild(sst);
   // ---------- the dungeon fight, replayed blow by blow ----------
   // The server simulates each encounter at once (lib/dungeon.js) and sends its events
@@ -732,7 +756,7 @@
     const u = V.units.find((x) => x.id === id);
     treeOpen = id; treeSel = -1; treeSumOpen = false; treeKey = "";
     const st = TD.byId[u.treeSector + "-start"];
-    tv.x = st.x * 1.6; tv.y = st.y * 1.6; tv.z = 0.75;
+    tv.x = st.x * 1.6; tv.y = st.y * 1.6; tv.z = window.innerWidth >= 900 ? 1.1 : 0.75; // a computer screen shows more: come closer
     buildTreeShell();
     drawTree();
   }
@@ -763,7 +787,7 @@
     ov.querySelectorAll("[data-z]").forEach((b) => { b.onclick = () => {
       const z = b.dataset.z, r = map.getBoundingClientRect();
       const u = V.units.find((x) => x.id === treeOpen);
-      if (z === "home") { const st = TD.byId[u.treeSector + "-start"]; tv.x = st.x * 1.6; tv.y = st.y * 1.6; tv.z = 0.75; setView(); }
+      if (z === "home") { const st = TD.byId[u.treeSector + "-start"]; tv.x = st.x * 1.6; tv.y = st.y * 1.6; tv.z = window.innerWidth >= 900 ? 1.1 : 0.75; setView(); }
       else if (z === "all") { tv.x = 0; tv.y = 0; tv.z = Math.min(r.width, r.height) / 3500; setView(); }
       else zoomAt(+z, r.width / 2, r.height / 2);
     }; });
