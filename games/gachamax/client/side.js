@@ -287,13 +287,26 @@
   const TABS = [["donjon", "Donjon"], ["equipe", "Équipe"], ["mine", "Mine"], ["forge", "Forge"], ["gacha", "Gacha"], ["defis", "Défis"]];
   // Text fields (hero name, rename…) must survive the automatic refresh every 5 s:
   // while the player is typing we don't redraw, and otherwise we put back what was typed.
-  const typing = () => { const a = document.activeElement; return !!(a && root.contains(a) && a.tagName === "INPUT" && a.type !== "checkbox"); };
+  // A dropdown list that is open (focused <select>) would close too: same rule.
+  const typing = () => { const a = document.activeElement; return !!(a && root.contains(a) && ((a.tagName === "INPUT" && a.type !== "checkbox" && a.type !== "range") || a.tagName === "SELECT")); };
+  // What the player has opened must survive a redraw: folded panels (<details>), "Sûr ?"
+  // buttons waiting for the 2nd tap, the scroll of the page and of the lists.
+  const keyOf = (el) => el.id ? "#" + el.id : ["data-scrap", "data-lock", "data-treset"].map((k) => el.hasAttribute(k) ? `[${k}="${el.getAttribute(k)}"]` : "").join("") || null;
   function render() {
     if (!V || !R) return;
     const typed = {};
     root.querySelectorAll("input[id]").forEach((i) => { if (i.type !== "checkbox") typed[i.id] = i.value; });
+    // a folded panel = its title + its rank among panels of the same title (every hero has "Voir les passifs")
+    const dkeys = () => { const seen = {}; return [...root.querySelectorAll("details>summary")].map((x) => { const t = x.textContent; seen[t] = (seen[t] || 0) + 1; return [x, t + "#" + seen[t]]; }); };
+    const open = new Set(dkeys().filter(([x]) => x.parentNode.open).map(([, k]) => k));
+    const armed = [...root.querySelectorAll("[data-armed]")].map((b) => ({ k: keyOf(b), text: b.textContent })).filter((x) => x.k);
+    const sy = window.scrollY, lists = [...root.querySelectorAll(".gm-log,.gm-tabs")].map((x) => [x.scrollTop, x.scrollLeft]);
     draw();
     Object.keys(typed).forEach((id) => { const i = root.querySelector("#" + id); if (i && !i.value) i.value = typed[id]; });
+    dkeys().forEach(([x, k]) => { if (open.has(k)) x.parentNode.open = true; });
+    armed.forEach(({ k, text }) => { const b = root.querySelector(k); if (b) { b.dataset.armed = "1"; b.textContent = text; } });
+    root.querySelectorAll(".gm-log,.gm-tabs").forEach((x, i) => { if (lists[i]) { x.scrollTop = lists[i][0]; x.scrollLeft = lists[i][1]; } });
+    if (Math.abs(window.scrollY - sy) > 2) window.scrollTo(0, sy);
   }
   // a small dot on a tab with something to do
   function badge(id) {
