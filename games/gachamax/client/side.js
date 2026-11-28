@@ -476,6 +476,8 @@
     else if (name === "cast") anim(uid, "hop", 380);
   }
   function anim(uid, cls, ms) { const el = ftEl(uid); if (!el) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); setTimeout(() => el.classList.remove(cls), ms || 300); }
+  // visual effects (lib/fx.js): particles in the element's colours, lightning, shake, flash
+  const FX = (fn, ...a) => { if (window.GMFX && scene.el && scene.el.isConnected) GMFX[fn](scene.el, ...a); };
   function applyEvent(e, silent) {
     const U = scene.units;
     const setHp = (uid, hp) => { if (U[uid] && hp != null) U[uid].hp = hp; };
@@ -490,20 +492,32 @@
         const tag = e.thorns ? "Épines " : e.chain ? "⚡" : "";
         const txt = !e.hit ? "Raté" : e.weak === 0 ? "Immunisé" : tag + (e.crit ? "CRIT " : "") + "-" + fmt(e.dmg) + (e.weak > 1 ? "!" : e.weak && e.weak < 1 ? "↓" : "");
         popAt(e.d, txt, e.hit ? EL_COLOR[e.el] || "#fff" : "#a39fcc", e.crit || e.weak > 1);
+        if (e.hit && e.dmg > 0) {
+          if (e.chain) FX("bolt", ftEl(e.a), ftEl(e.d));
+          else FX("hit", ftEl(e.d), e.thorns ? "phys" : e.el, e.crit || e.weak > 1);
+          if (e.crit) FX("shake", false);
+        } else if (e.hit && e.weak === 0) FX("ring", ftEl(e.d), "#ffffff", 18);
         break;
       }
-      case "heal": setHp(e.d, e.hp); refreshUnit(e.d); if (!silent) { if (!e.leech) playOr(e.a, "cast"); popAt(e.d, "+" + fmt(e.amount), "#7dff8a"); } break;
-      case "dot": setHp(e.u, e.hp); refreshUnit(e.u); if (!silent) popAt(e.u, "-" + fmt(e.dmg), e.s === "burn" ? EL_COLOR.feu : e.s === "poison" ? EL_COLOR.poison : "#ff6b6b"); break;
-      case "status": if (U[e.u] && ST_ICON[e.s]) { U[e.u].st[e.s] = { left: ST_ICON[e.s][1], n: e.n || 1 }; refreshUnit(e.u); } break;
+      case "heal": setHp(e.d, e.hp); refreshUnit(e.d); if (!silent) { if (!e.leech) playOr(e.a, "cast"); popAt(e.d, "+" + fmt(e.amount), "#7dff8a"); FX("heal", ftEl(e.d)); } break;
+      case "dot": setHp(e.u, e.hp); refreshUnit(e.u); if (!silent) FX("dot", ftEl(e.u), e.s); if (!silent) popAt(e.u, "-" + fmt(e.dmg), e.s === "burn" ? EL_COLOR.feu : e.s === "poison" ? EL_COLOR.poison : "#ff6b6b"); break;
+      case "status": if (!silent && e.s === "freeze") FX("burst", ftEl(e.u), ["#7fe0ff", "#ffffff"], 14);
+        if (!silent && e.s === "stun") FX("burst", ftEl(e.u), ["#ffe14a", "#ffffff"], 8);
+        if (!silent && e.s === "rage") FX("burst", ftEl(e.u), ["#ff6b4a", "#ffb43a"], 8);
+        if (U[e.u] && ST_ICON[e.s]) { U[e.u].st[e.s] = { left: ST_ICON[e.s][1], n: e.n || 1 }; refreshUnit(e.u); } break;
       case "cleanse": if (U[e.u]) { ["burn", "poison", "bleed", "freeze", "chill", "stun", "curse", "shock", "mark"].forEach((k) => delete U[e.u].st[k]); refreshUnit(e.u); } if (!silent) popAt(e.u, "Purifié", "#fff3b0"); break;
       case "skip": if (U[e.u]) { delete U[e.u].st[e.s]; refreshUnit(e.u); } if (!silent) popAt(e.u, e.s === "freeze" ? "Gelé !" : "Étourdi !", "#7fe0ff"); break;
-      case "ko": if (U[e.u]) { U[e.u].alive = false; U[e.u].st = {}; refreshUnit(e.u); } if (!silent && window.GMSprite) GMSprite.play(ftEl(e.u), "death"); break;
-      case "skill": if (!silent) { anim(e.a, "act", 400); playOr(e.a, "cast"); banner(e.name + " !", "#fff"); } break;
-      case "combo": if (!silent) banner("COMBO : " + e.name + " !", "#ff8ad8", true); break;
-      case "ult": if (!silent) { banner("ULTIME !", "#ffe14a", true); const st = scene.el; st.classList.remove("ultfx"); void st.offsetWidth; st.classList.add("ultfx"); clearTimeout(st._ult); st._ult = setTimeout(() => st.classList.remove("ultfx"), 950); } break;
+      case "ko": if (U[e.u]) { U[e.u].alive = false; U[e.u].st = {}; refreshUnit(e.u); } if (!silent) { if (window.GMSprite) GMSprite.play(ftEl(e.u), "death"); FX("ko", ftEl(e.u)); if (U[e.u] && U[e.u].boss) FX("shake", true); } break;
+      case "skill": if (!silent) { anim(e.a, "act", 400); playOr(e.a, "cast"); FX("ring", ftEl(e.a), "#ffe14a", 24); banner(e.name + " !", "#fff"); } break;
+      case "combo": if (!silent) { banner("COMBO : " + e.name + " !", "#ff8ad8", true); FX("ring", ftEl(e.d), "#ff8ad8", 40, 3); FX("burst", ftEl(e.d), ["#ff8ad8", "#ffffff", "#ffe14a"], 20); FX("flash", "#ff8ad8"); FX("shake", false); } break;
+      case "ult": if (!silent) { banner("ULTIME !", "#ffe14a", true); FX("flash", "#ffe14a"); FX("shake", true);
+        scene.el.querySelectorAll(".gm-ft.hero").forEach((h) => { FX("burst", h, window.GMFX ? GMFX.COLORS.gold : "#ffe14a", 14); FX("ring", h, "#ffe14a", 30, 3); }); const st = scene.el; st.classList.remove("ultfx"); void st.offsetWidth; st.classList.add("ultfx"); clearTimeout(st._ult); st._ult = setTimeout(() => st.classList.remove("ultfx"), 950); } break;
       case "special": if (!silent) banner(e.text, "#ff6b6b", true); break;
-      case "phase": if (U[e.u]) U[e.u].boss = { phase: e.phase }; if (!silent && e.text) banner(e.text, "#ff6b6b", true); break;
-      case "shield": if (U[e.u]) { U[e.u].shield = { hp: e.hp, max: e.max, el: e.el }; refreshUnit(e.u); } if (!silent && e.up) banner("Bouclier de " + EL_NAME[e.el] + " !", EL_COLOR[e.el], true); break;
+      case "phase": if (U[e.u]) U[e.u].boss = { phase: e.phase }; if (!silent) { if (e.text) banner(e.text, "#ff6b6b", true); FX("flash", "#ff2040"); FX("shake", true); FX("ring", ftEl(e.u), "#ff6b6b", 50, 3); } break;
+      case "shield": if (U[e.u]) { U[e.u].shield = { hp: e.hp, max: e.max, el: e.el }; refreshUnit(e.u); }
+        if (!silent && e.up) { banner("Bouclier de " + EL_NAME[e.el] + " !", EL_COLOR[e.el], true); FX("ring", ftEl(e.u), EL_COLOR[e.el], 44, 3); }
+        if (!silent && !e.up && e.hp <= 0) { FX("burst", ftEl(e.u), [EL_COLOR[e.el], "#ffffff"], 26); FX("shake", true); }
+        break;
       case "weak": if (!silent) banner("Nouveau point faible : " + EL_NAME[e.el], EL_COLOR[e.el], true); break;
       case "summon": {
         U[e.u.uid] = { hp: e.u.hp, max: e.u.maxHp, alive: true, st: {}, side: 1, name: e.u.name };
@@ -512,7 +526,7 @@
         if (!silent) banner("Invocation !", "#ff6b6b");
         break;
       }
-      case "end": scene.ended = true; if (!silent) banner(e.winner === 0 ? "Victoire !" : "Défaite…", e.winner === 0 ? "#7dff8a" : "#ff6b6b", true); break;
+      case "end": scene.ended = true; if (!silent) { banner(e.winner === 0 ? "Victoire !" : "Défaite…", e.winner === 0 ? "#7dff8a" : "#ff6b6b", true); if (e.winner === 0) FX("confetti"); else FX("flash", "#400010"); } break;
       default: break;
     }
   }
@@ -1093,6 +1107,10 @@
   s.src = "/games/gachamax/lib/rules.js";
   s.onload = () => { R = window.GMRules; render(); };
   document.body.appendChild(s);
+  // visual effects (shared with the arena)
+  const fxs = document.createElement("script");
+  fxs.src = "/games/gachamax/lib/fx.js";
+  document.body.appendChild(fxs);
   // animated sprites (shared with the arena)
   const sp = document.createElement("script");
   sp.src = "/games/gachamax/lib/sprite.js";
