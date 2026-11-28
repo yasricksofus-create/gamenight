@@ -87,33 +87,80 @@ const unit = (cls, lvl, extra) => R.makeUnit(Object.assign({ id: cls + lvl, name
     assert.strictEqual(SV.view(s, OUT).events.length, 0);
   });
 
-  await test("dungeon: the team has one HP bar; a healer keeps it up; at 0 it steps back a floor", async () => {
-    const mk = (cls, lvl) => unit(cls, lvl);
-    const m = R.monster(20);
-    const without = R.teamSustain([mk("epeiste", 8), mk("hachier", 8)], m);
-    const withHeal = R.teamSustain([mk("epeiste", 8), mk("soigneur", 8)], m);
-    assert.ok(without.lossPerSec > 0);
-    assert.ok(withHeal.lossPerSec < without.lossPerSec, "le soigneur réduit les pertes");
-    // a level-1 hero sent to floor 30 falls and steps back
+  await test("dungeon: real battles; a weak team falls back a floor; the phone gets the fight to play", async () => {
     const s = SV.emptySave(OUT);
     const ch = R.newCharacter("c1", "Test", "epeiste"); s.chars.push(ch); s.team.push("c1");
-    s.dungeon.floor = 27; s.dungeon.best = 26; s.dungeon.recheck = false;
+    s.dungeon.floor = 27; s.dungeon.best = 26;
     SV.advance(s, OUT); SV.advance(s, OUT + 120000);
     assert.ok(s.dungeon.retreats > 0 && s.dungeon.floor < 27, "recule : étage " + s.dungeon.floor);
-    const v = SV.view(s, OUT + 120000).dungeon.team;
-    assert.ok(v.max > 0 && v.hp >= 0 && v.hp <= v.max);
+    const enc = SV.view(s, OUT + 120000).dungeon.enc;
+    assert.ok(enc && enc.events.length && enc.foes.length && enc.team.length, "un combat à rejouer");
+    assert.ok(enc.elapsed >= 0 && enc.elapsed <= enc.dur);
+    assert.ok(enc.events.every((e, i) => i === 0 || e.at >= enc.events[i - 1].at), "événements dans l'ordre");
   });
 
-  await test("guardian: a blocked team trains, is checked again every minute and gets through once strong enough", async () => {
+  await test("guardian: a blocked team trains, tries again and gets through once strong enough", async () => {
     const s = SV.emptySave(OUT);
     const ch = R.newCharacter("c1", "Test", "epeiste"); s.chars.push(ch); s.team.push("c1");
     s.dungeon.floor = 10; s.dungeon.best = 9;
-    SV.advance(s, OUT); SV.advance(s, OUT + 1000);
+    SV.advance(s, OUT); SV.advance(s, OUT + 60000);
     assert.ok(s.dungeon.farming && s.dungeon.blocked, "niveau 1 : bloqué au gardien");
-    // the hero grows (as if promoted / well equipped): the next check lets him through
     ch.level = 20; Object.assign(ch.stats, { hp: 60, str: 30, skl: 25, spd: 25, def: 20, res: 15 });
-    SV.advance(s, OUT + 3 * 60000);
+    SV.advance(s, OUT + 6 * 60000);
     assert.ok(s.dungeon.best >= 10, "le gardien est battu : record " + s.dungeon.best);
+  });
+
+  await test("combat: weaknesses, resistances, statuses, combos, skills, boss shield", async () => {
+    const DG = require("./games/gachamax/lib/dungeon");
+    const r = R.rng(3);
+    const goule = DG.makeFoe(5, DG.ZONES[0].monsters[0], r, { uid: "g" });
+    const mage = (el) => R.makeUnit({ id: "m", name: "M", cls: "mage", stats: R.averageStats("mage", 10), perks: el ? { element: el } : {} });
+    assert.ok(R.attackPreview(mage("sacre"), goule).dmg > R.attackPreview(mage(null), goule).dmg, "faible au sacré");
+    assert.ok(R.attackPreview(mage("ombre"), goule).dmg < R.attackPreview(mage("feu"), goule).dmg, "résiste à l'ombre");
+    // a fire + ice team makes "Vapeur" / "Choc thermique" combos and burns
+    const team = ["feu", "glace", "feu"].map((el, i) => R.makeUnit({ id: "u" + i, name: "U" + i, cls: "mage", stats: R.averageStats("mage", 18), perks: { element: el } }));
+    const foes = DG.makePack(12, R.rng(9), {}).concat(DG.makePack(12, R.rng(10), {})).map((f, i) => Object.assign(f, { uid: "x" + i, hp: f.hp * 3, maxHp: f.maxHp * 3 }));
+    const b = R.createBattle([team, foes], { seed: 5, maxRounds: 25 });
+    const evs = R.runBattle(b);
+    assert.ok(evs.some((e) => e.t === "combo"), "un combo");
+    assert.ok(evs.some((e) => e.t === "dot" && e.s === "burn"), "brûlure");
+    assert.ok(evs.some((e) => e.t === "skill"), "compétence de classe");
+    // guardian: shield in phase 2
+    const boss = DG.makePack(30, R.rng(1), { guardian: true });
+    assert.ok(boss[0].boss && boss[0].boss.shieldEl);
+    const strong = [0, 1, 2].map((i) => R.makeUnit({ id: "s" + i, name: "S" + i, cls: "hachier", stats: { hp: 400, str: 90, mag: 0, skl: 40, spd: 30, lck: 20, def: 60, res: 40 } }));
+    const bb = R.createBattle([strong, boss], { seed: 2, maxRounds: 30 });
+    assert.ok(R.runBattle(bb).some((e) => e.t === "shield" && e.up), "bouclier du gardien");
+  });
+
+  await test("dungeon: the ultimate replays the fight with every skill; rares and maps", async () => {
+    const DG = require("./games/gachamax/lib/dungeon");
+    const s = SV.emptySave(OUT);
+    ["epeiste", "mage", "soigneur"].forEach((cls, i) => { const c = R.newCharacter("c" + i, "T" + i, cls); c.level = 15; Object.assign(c.stats, R.averageStats(cls, 15)); s.chars.push(c); s.team.push(c.id); });
+    SV.normalize(s, OUT); SV.advance(s, OUT);
+    assert.ok(GM.ACTIONS.ult(s), "jauge vide : refusé");
+    s.dungeon.ult = DG.ULT_MAX;
+    SV.advance(s, OUT + 500);
+    const id = s.dungeon.enc.id;
+    assert.ok(!GM.ACTIONS.ult(s));
+    assert.strictEqual(s.dungeon.enc.id, id);
+    assert.ok(s.dungeon.enc.events.some((e) => e.t === "ult"), "l'ultime est dans le combat");
+    assert.strictEqual(s.dungeon.ult, 0);
+    // rare monsters get affixes
+    const rare = DG.makeFoe(25, DG.ZONES[2].monsters[0], R.rng(4), { rare: true, uid: "r" });
+    assert.ok(rare.affixes.length === 2 && rare.name.startsWith("Rare"));
+    // maps: locked before floor 30, then a run with modifiers
+    s.gold = 1e6;
+    assert.ok(GM.ACTIONS.mapStart(s, { tier: 1, mods: ["pv"] }, OUT), "verrouillé");
+    s.dungeon.best = 30;
+    assert.strictEqual(GM.ACTIONS.mapStart(s, { tier: 1, mods: ["pv", "rares", "nope"] }, OUT), undefined);
+    assert.deepStrictEqual(s.maps.active.mods, ["pv", "rares"]);
+    assert.ok(GM.ACTIONS.mapStart(s, { tier: 2 }, OUT), "palier 2 pas débloqué");
+    s.chars.forEach((c) => { c.level = 20; Object.assign(c.stats, { hp: 80, str: 40, mag: 40, skl: 30, spd: 30, def: 30, res: 30 }); });
+    const orbs = s.orbs;
+    SV.advance(s, OUT + 30 * 60000);
+    assert.ok(!s.maps.active && (s.maps.done === 1 || s.dungeon.retreats > 0), "la carte se termine");
+    if (s.maps.done) assert.ok(s.orbs > orbs && s.maps.best === 1);
   });
 
   await test("gacha units gain levels in the team (and their max level grows with awakening)", async () => {
@@ -184,7 +231,7 @@ const unit = (cls, lvl, extra) => R.makeUnit(Object.assign({ id: cls + lvl, name
       perks: { element: k === "x" ? el : styles[i + 3], thorns: 20, leech: 5, regen: 1 } }));
     const b = R.createBattle([side("x"), side("y")], { seed: 7 });
     const evs = R.runBattle(b);
-    assert.ok(b.over && evs.some((e) => e.chain) && evs.some((e) => e.thorns));
+    assert.ok(b.over && evs.some((e) => e.thorns) && evs.some((e) => e.t === "status") && evs.some((e) => e.t === "skill"));
   });
 
   await test("offline progress is capped at 12 h", async () => {

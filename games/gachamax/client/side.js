@@ -17,7 +17,7 @@
   let info = null;       // static info (roster)
   let tab = "donjon";
   let lastAt = 0;        // when V arrived (local clock), to animate between syncs
-  let pendingTaps = 0;
+  let pendingTaps = 0, tapBudget = 20, tapBudgetAt = Date.now();
   let pullResult = null;
   let createOpen = false;
 
@@ -285,7 +285,7 @@
     const body = { donjon: donjonView, equipe: equipeView, mine: mineView, forge: forgeView, gacha: gachaView, defis: defisView }[tab]();
     root.innerHTML = `<div class="gm">${top}${tabs}${body}</div>`;
     const slot = root.querySelector("#gm-stage-slot");
-    if (slot) slot.replaceWith(sceneEl());
+    if (slot) { slot.replaceWith(sceneEl()); encInfo(); }
     if (window.GMSprite) GMSprite.upgrade(root);
     root.querySelectorAll("[data-tab]").forEach((b) => { b.onclick = () => { tab = b.dataset.tab; pullResult = tab === "gacha" ? pullResult : null; render(); }; });
     bind();
@@ -312,99 +312,179 @@
   }
 
   // ----- dungeon scene (kept between redraws so the animations don't restart) -----
-  const scene = { el: null, teamKey: "", foeName: "", turn: 0, lastCur: null };
-  const foeFile = (name) => "monster-" + name.replace(/^Gardien : /, "").split(" ")[0].toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "") + ".png";
-  function heroHtml(u) {
-    const file = u.art ? u.art : "class-" + R.familyOf(u.cls) + ".png";
-    const initials = (u.className || "?").split(/[\s-]+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
-    const ph = `<span class="gm-ph" style="background:${R.classColor(u.cls)}">${esc(initials)}</span>`;
-    return `<span class="gm-hero" data-uid="${esc(u.id)}" data-cls="${esc(u.cls)}" title="${esc(u.name)}"><img src="/games/gachamax/sprites/${encodeURIComponent(file)}" alt="" style="transform:scaleX(-1)"
-      data-gms="${esc(file)}" data-size="48" data-flip="1" onerror="this.outerHTML=this.dataset.ph" data-ph='${ph.replace(/'/g, "&#39;")}'></span>`;
+  const sst = document.createElement("style");
+  sst.textContent = `
+.gm-stage{height:150px!important;background-size:auto 100%!important}
+.gm-mini .gm-stage{height:128px!important}
+.gm-heroes{position:absolute;left:4px;bottom:10px;display:flex;align-items:flex-end;gap:0}
+.gm-foes{position:absolute;right:4px;bottom:10px;display:flex;align-items:flex-end;flex-direction:row-reverse;gap:2px}
+.gm-ft{position:relative;display:flex;flex-direction:column;align-items:center;transition:transform .12s ease-out,opacity .4s}
+.gm-ft.hero{width:42px}
+.gm-ft .gm-spr{position:relative;display:block;width:44px;height:44px}
+.gm-ft .gm-spr img,.gm-ft .gm-spr .gms{position:absolute;left:0;bottom:0;width:44px;height:44px;image-rendering:pixelated}
+.gm-ft .gm-ph{position:absolute;left:7px;bottom:0;width:30px;height:36px;border-radius:4px;display:flex;align-items:center;justify-content:center;font:700 11px system-ui;color:#0d0b18}
+.gm-ft.foe .gm-spr{width:40px;height:40px}.gm-ft.foe .gm-spr img{width:40px;height:40px;object-fit:contain}
+.gm-ft.foe.back{margin-bottom:16px}
+.gm-ft.foe.boss .gm-spr{width:72px;height:72px}.gm-ft.foe.boss .gm-spr img{width:72px;height:72px}
+.gm-ft.foe.rare .gm-spr img{filter:drop-shadow(0 0 3px #ffb43a) drop-shadow(0 0 2px #ffb43a)}
+.gm-hb,.gm-shb{display:block;width:34px;height:4px;background:#2a0f16;border:1px solid #000;margin-top:2px}
+.gm-hb>i,.gm-shb>i{display:block;height:100%;background:#5fd36a;transition:width .2s}
+.gm-ft.foe .gm-hb>i{background:#e0464f}
+.gm-ft.boss .gm-hb,.gm-ft.boss .gm-shb{width:64px}
+.gm-shb{display:none;height:3px;border-color:#fff}
+.gm-sts{position:absolute;top:-12px;left:0;right:0;text-align:center;font-size:9px!important;line-height:1;white-space:nowrap;font-family:system-ui,"Apple Color Emoji","Segoe UI Emoji",sans-serif!important}
+.gm-sts span{font-family:inherit!important}
+.gm-ft.act{transform:translateX(10px)}.gm-ft.foe.act{transform:translateX(-10px)}
+.gm-ft.hit .gm-spr{animation:gmFoeHit .22s}
+.gm-ft.ko{opacity:.25;filter:grayscale(1)}
+.gm-round{position:absolute;left:6px;top:4px;font:400 8px "Press Start 2P",monospace;color:#fff;text-shadow:0 1px 0 #000}
+.gm-banner{position:absolute;left:0;right:0;top:22px;text-align:center;font:400 11px/1.4 "Press Start 2P",monospace;text-shadow:0 2px 0 #000,1px 0 0 #000,-1px 0 0 #000;opacity:0;transform:scale(.8);transition:opacity .15s,transform .15s;pointer-events:none;z-index:4}
+.gm-banner.on{opacity:1;transform:scale(1)}
+.gm-pop.big{font-size:13px}
+.gm-stage.ultfx{animation:gmUlt .9s}
+@keyframes gmUlt{0%{box-shadow:inset 0 0 0 0 #ffe14a}30%{box-shadow:inset 0 0 60px 20px #ffe14a;filter:brightness(1.6)}100%{box-shadow:inset 0 0 0 0 #ffe14a}}
+.gm-tap.ult{animation:gmUltBtn .8s ease-in-out infinite;color:#ffe14a}
+@keyframes gmUltBtn{50%{filter:brightness(1.4)}}
+.gm-ultbar{display:inline-block;width:90px;height:10px;border:2px solid #000;background:#2a0f16;vertical-align:middle}
+.gm-ultbar>i{display:block;height:100%;background:linear-gradient(90deg,#ffb43a,#ffe14a)}
+.gm-encinfo{margin:4px 0}
+.gm-foeinfo{font-size:.5rem!important;line-height:1.7}
+.gm-foeinfo.rare b{color:#ffb43a}
+.gm-mods{display:flex;flex-direction:column;gap:4px;margin:8px 0}
+.gm-mods label{display:flex;gap:6px;align-items:center}
+@media (prefers-reduced-motion:reduce){.gm-ft{transition:none}.gm-stage.ultfx,.gm-tap.ult{animation:none}}`;
+  document.head.appendChild(sst);
+  // ---------- the dungeon fight, replayed blow by blow ----------
+  // The server simulates each encounter at once (lib/dungeon.js) and sends its events
+  // with a time stamp (V.dungeon.enc). The phone plays them at that pace.
+  const scene = { el: null, encId: null, idx: 0, t0: 0, units: {}, round: 0, ended: false, synced: false, events: [], dur: 0 };
+  const EL_COLOR = { phys: "#ffffff", mag: "#c9a8ff", feu: "#ff7a2f", glace: "#7fe0ff", foudre: "#ffe14a", poison: "#8de04f", sacre: "#fff3b0", ombre: "#b06bff" };
+  const EL_NAME = { phys: "Physique", mag: "Magie", feu: "Feu", glace: "Glace", foudre: "Foudre", poison: "Poison", sacre: "Sacré", ombre: "Ombre" };
+  const ST_ICON = { burn: ["🔥", 3], poison: ["☠", 3], bleed: ["🩸", 2], freeze: ["❄", 1], chill: ["🧊", 2], shock: ["⚡", 2], curse: ["🌑", 2], mark: ["✨", 2], stun: ["💫", 1], taunt: ["🛡", 2] };
+  const ST_NAME = { burn: "Brûlure", poison: "Poison", bleed: "Saignement", freeze: "Gelé", chill: "Ralenti", shock: "Choc", curse: "Malédiction", mark: "Éclipse", stun: "Étourdi", taunt: "Provocation" };
+  const elList = (l) => (l || []).map((e) => `<b style="color:${EL_COLOR[e] || "#fff"}">${EL_NAME[e] || e}</b>`).join(", ");
+  function fighterHtml(u, side) {
+    if (side === 0) {
+      const file = u.art ? u.art : "class-" + R.familyOf(u.cls) + ".png";
+      const initials = (R.classInfo(u.cls) ? R.classInfo(u.cls).name : "?").split(/[\s-]+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
+      const ph = `<span class="gm-ph" style="background:${R.classColor(u.cls)}">${esc(initials)}</span>`;
+      return `<span class="gm-ft hero" data-uid="${esc(u.uid)}" data-cls="${esc(u.cls)}" title="${esc(u.name)}"><span class="gm-sts"></span><span class="gm-spr"><img src="/games/gachamax/sprites/${encodeURIComponent(file)}" alt="" style="transform:scaleX(-1)"
+        data-gms="${esc(file)}" data-size="44" data-flip="1" onerror="this.outerHTML=this.dataset.ph" data-ph='${ph.replace(/'/g, "&#39;")}'></span><span class="gm-hb"><i></i></span></span>`;
+    }
+    return `<span class="gm-ft foe ${u.boss ? "boss" : ""} ${u.rare ? "rare" : ""} ${u.row === "back" ? "back" : ""}" data-uid="${esc(u.uid)}" title="${esc(u.name)}"><span class="gm-sts"></span>
+      <span class="gm-spr"><img src="${ui(u.img || "monster-goule.png")}" alt=""></span>${u.boss ? '<span class="gm-shb"><i></i></span>' : ""}<span class="gm-hb"><i></i></span></span>`;
   }
   function sceneEl() {
-    const d = V.dungeon;
-    const team = V.team.map((id) => V.units.find((u) => u.id === id)).filter(Boolean);
+    const E = V.dungeon.enc;
     if (!scene.el) {
       scene.el = document.createElement("div");
       scene.el.className = "gm-stage";
       scene.el.style.backgroundImage = `url("${ui("dungeon-bg.png")}")`;
-      scene.el.innerHTML = '<div class="gm-thp"><i></i><span></span></div><div class="gm-heroes"></div><div class="gm-foe"><img alt=""></div>';
     }
-    const key = team.map((u) => u.id + ":" + u.cls).join(",");
-    if (key !== scene.teamKey) {
-      scene.teamKey = key;
-      scene.el.querySelector(".gm-heroes").innerHTML = team.map(heroHtml).join("");
-    }
-    if (d.monster.name !== scene.foeName) {
-      scene.foeName = d.monster.name;
-      const foe = scene.el.querySelector(".gm-foe");
-      foe.classList.toggle("boss", /^Gardien/.test(d.monster.name));
-      foe.querySelector("img").src = ui(foeFile(d.monster.name));
+    if (E && E.id !== scene.encId) newScene(E);
+    else if (E) { // same fight: maybe replayed by the ultimate -> new events after now
+      scene.events = E.events; scene.dur = E.dur;
+      const t0 = Date.now() - E.elapsed;
+      if (Math.abs(t0 - scene.t0) > 1200) scene.t0 = t0;
     }
     return scene.el;
   }
-  const dmgText = (n) => (n < 10 ? (Math.round(n * 10) / 10).toString().replace(".", ",") : fmt(n));
-  function pop(text, cls) {
-    if (!scene.el || !scene.el.isConnected) return;
-    const foe = scene.el.querySelector(".gm-foe");
+  function newScene(E) {
+    scene.encId = E.id; scene.idx = 0; scene.round = 0; scene.ended = false; scene.synced = false;
+    scene.events = E.events; scene.dur = E.dur; scene.t0 = Date.now() - E.elapsed;
+    scene.units = {};
+    E.team.concat(E.foes).forEach((u, i) => { scene.units[u.uid] = { hp: u.hp, max: u.maxHp, alive: true, st: {}, side: i < E.team.length ? 0 : 1, name: u.name, boss: u.boss, shield: u.shield }; });
+    scene.el.innerHTML = `<span class="gm-round"></span><div class="gm-heroes">${E.team.map((u) => fighterHtml(u, 0)).join("")}</div>
+      <div class="gm-foes">${E.foes.map((u) => fighterHtml(u, 1)).join("")}</div><div class="gm-banner"></div>`;
+    if (window.GMSprite) GMSprite.upgrade(scene.el);
+    // jump to "now" without animations (the phone was away)
+    const el = Date.now() - scene.t0;
+    while (scene.idx < scene.events.length && scene.events[scene.idx].at <= el - 400) applyEvent(scene.events[scene.idx++], true);
+    Object.keys(scene.units).forEach(refreshUnit);
+    encInfo();
+  }
+  const ftEl = (uid) => scene.el && scene.el.querySelector(`.gm-ft[data-uid="${CSS.escape(uid)}"]`);
+  function refreshUnit(uid) {
+    const u = scene.units[uid], el = ftEl(uid);
+    if (!u || !el) return;
+    el.querySelector(".gm-hb>i").style.width = Math.max(0, Math.round((u.hp / u.max) * 100)) + "%";
+    el.classList.toggle("ko", !u.alive);
+    el.querySelector(".gm-sts").innerHTML = Object.keys(u.st).map((k) => `<span title="${ST_NAME[k]}">${ST_ICON[k][0]}${k === "poison" && u.st[k].n > 1 ? u.st[k].n : ""}</span>`).join("");
+    const sh = el.querySelector(".gm-shb");
+    if (sh) { sh.style.display = u.shield && u.shield.hp > 0 ? "block" : "none"; if (u.shield) { sh.firstChild.style.width = Math.round((u.shield.hp / u.shield.max) * 100) + "%"; sh.firstChild.style.background = EL_COLOR[u.shield.el]; } }
+  }
+  function popAt(uid, text, color, big) {
+    const el = ftEl(uid); if (!el || !scene.el.isConnected) return;
     const p = document.createElement("span");
-    p.className = "gm-pop " + (cls || "");
-    p.textContent = text;
-    p.style.right = (20 + Math.random() * 24) + "px";
-    p.style.bottom = (50 + Math.random() * 20) + "px";
+    p.className = "gm-pop" + (big ? " big" : "");
+    p.textContent = text; p.style.color = color || "#fff";
+    p.style.left = (el.offsetLeft + el.offsetWidth / 2 - 10 + (Math.random() * 16 - 8)) + "px";
+    p.style.bottom = (scene.el.offsetHeight - el.offsetTop - 6 + Math.random() * 10) + "px";
     scene.el.appendChild(p);
-    setTimeout(() => p.remove(), 850);
-    foe.classList.remove("hit"); void foe.offsetWidth; foe.classList.add("hit");
+    setTimeout(() => p.remove(), 900);
   }
-  function popHeroes(text, cls, hero) {
-    if (!scene.el || !scene.el.isConnected) return;
-    const p = document.createElement("span");
-    p.className = "gm-pop " + cls;
-    p.textContent = text;
-    const x = hero ? hero.offsetLeft + 12 : 30 + Math.random() * 60;
-    p.style.left = x + "px"; p.style.bottom = (52 + Math.random() * 12) + "px";
-    scene.el.appendChild(p);
-    setTimeout(() => p.remove(), 850);
+  function banner(text, color, long) {
+    const b = scene.el && scene.el.querySelector(".gm-banner"); if (!b) return;
+    b.textContent = text; b.style.color = color || "#ffe14a";
+    b.classList.remove("on"); void b.offsetWidth; b.classList.add("on");
+    clearTimeout(b._t); b._t = setTimeout(() => b.classList.remove("on"), long ? 1600 : 1000);
   }
-  // the monster hits the team once per round; healers answer
-  function foeStrike() {
-    if (!scene.el || !scene.el.isConnected) return;
-    const t = V.dungeon.team; if (!t || !t.max) return;
-    const foe = scene.el.querySelector(".gm-foe");
-    const heroes = [...scene.el.querySelectorAll(".gm-hero")];
-    if (!heroes.length) return;
-    foe.classList.add("atk");
-    setTimeout(() => {
-      foe.classList.remove("atk");
-      const h = heroes[Math.floor(Math.random() * heroes.length)];
-      if (window.GMSprite) GMSprite.play(h, "hurt");
-      if (t.hit > 0) popHeroes("-" + dmgText(t.hit), "hurt", h);
-    }, 150);
-    if (t.heal > 0) setTimeout(() => {
-      const healers = heroes.filter((h) => R.isHealerClass && R.isHealerClass(h.dataset.cls));
-      const hh = healers[Math.floor(Math.random() * healers.length)];
-      if (hh && window.GMSprite) GMSprite.play(hh, "cast");
-      popHeroes("+" + dmgText(t.heal), "heal", hh);
-    }, 600);
+  function anim(uid, cls, ms) { const el = ftEl(uid); if (!el) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); setTimeout(() => el.classList.remove(cls), ms || 300); }
+  function applyEvent(e, silent) {
+    const U = scene.units;
+    const setHp = (uid, hp) => { if (U[uid] && hp != null) U[uid].hp = hp; };
+    switch (e.t) {
+      case "round": scene.round = e.n; Object.values(U).forEach((u) => Object.keys(u.st).forEach((k) => { if (k !== "poison" && --u.st[k].left <= 0) delete u.st[k]; else if (k === "poison" && --u.st[k].left <= 0) delete u.st[k]; }));
+        Object.keys(U).forEach(refreshUnit); { const r = scene.el.querySelector(".gm-round"); if (r) r.textContent = "Tour " + e.n; } break;
+      case "attack": {
+        setHp(e.d, e.hp); refreshUnit(e.d);
+        if (silent) break;
+        if (!e.thorns && !e.chain && !e.combo) { anim(e.a, "act", 260); if (window.GMSprite) GMSprite.play(ftEl(e.a), "attack"); }
+        if (e.hit) { anim(e.d, "hit", 260); if (window.GMSprite) GMSprite.play(ftEl(e.d), "hurt"); }
+        const tag = e.thorns ? "Épines " : e.chain ? "⚡" : "";
+        const txt = !e.hit ? "Raté" : e.weak === 0 ? "Immunisé" : tag + (e.crit ? "CRIT " : "") + "-" + fmt(e.dmg) + (e.weak > 1 ? "!" : e.weak && e.weak < 1 ? "↓" : "");
+        popAt(e.d, txt, e.hit ? EL_COLOR[e.el] || "#fff" : "#a39fcc", e.crit || e.weak > 1);
+        break;
+      }
+      case "heal": setHp(e.d, e.hp); refreshUnit(e.d); if (!silent) { if (!e.leech && window.GMSprite) GMSprite.play(ftEl(e.a), "cast"); popAt(e.d, "+" + fmt(e.amount), "#7dff8a"); } break;
+      case "dot": setHp(e.u, e.hp); refreshUnit(e.u); if (!silent) popAt(e.u, ST_ICON[e.s][0] + "-" + fmt(e.dmg), e.s === "burn" ? EL_COLOR.feu : e.s === "poison" ? EL_COLOR.poison : "#ff6b6b"); break;
+      case "status": if (U[e.u]) { U[e.u].st[e.s] = { left: ST_ICON[e.s][1], n: e.n || 1 }; refreshUnit(e.u); } break;
+      case "skip": if (U[e.u]) { delete U[e.u].st[e.s]; refreshUnit(e.u); } if (!silent) popAt(e.u, e.s === "freeze" ? "Gelé !" : "Étourdi !", "#7fe0ff"); break;
+      case "ko": if (U[e.u]) { U[e.u].alive = false; U[e.u].st = {}; refreshUnit(e.u); } if (!silent && window.GMSprite) GMSprite.play(ftEl(e.u), "death"); break;
+      case "skill": if (!silent) { anim(e.a, "act", 400); if (window.GMSprite) GMSprite.play(ftEl(e.a), "cast"); banner(e.name + " !", "#fff"); } break;
+      case "combo": if (!silent) banner("COMBO : " + e.name + " !", "#ff8ad8", true); break;
+      case "ult": if (!silent) { banner("ULTIME !", "#ffe14a", true); scene.el.classList.remove("ultfx"); void scene.el.offsetWidth; scene.el.classList.add("ultfx"); } break;
+      case "special": if (!silent) banner(e.text, "#ff6b6b", true); break;
+      case "phase": if (U[e.u]) U[e.u].boss = { phase: e.phase }; if (!silent && e.text) banner(e.text, "#ff6b6b", true); break;
+      case "shield": if (U[e.u]) { U[e.u].shield = { hp: e.hp, max: e.max, el: e.el }; refreshUnit(e.u); } if (!silent && e.up) banner("Bouclier de " + EL_NAME[e.el] + " !", EL_COLOR[e.el], true); break;
+      case "weak": if (!silent) banner("Nouveau point faible : " + EL_NAME[e.el], EL_COLOR[e.el], true); break;
+      case "summon": {
+        U[e.u.uid] = { hp: e.u.hp, max: e.u.maxHp, alive: true, st: {}, side: 1, name: e.u.name };
+        const box = scene.el.querySelector(".gm-foes");
+        if (box) { box.insertAdjacentHTML("beforeend", fighterHtml(Object.assign({}, e.u), 1)); refreshUnit(e.u.uid); }
+        if (!silent) banner("Invocation !", "#ff6b6b");
+        break;
+      }
+      case "end": scene.ended = true; if (!silent) banner(e.winner === 0 ? "Victoire !" : "Défaite…", e.winner === 0 ? "#7dff8a" : "#ff6b6b", true); break;
+      default: break;
+    }
   }
-  function heroStrike(text, cls) {
-    if (!scene.el || !scene.el.isConnected) return;
-    const heroes = scene.el.querySelectorAll(".gm-hero");
-    if (!heroes.length) return;
-    const h = heroes[scene.turn++ % heroes.length];
-    h.classList.add("lunge");
-    if (window.GMSprite) GMSprite.play(h, "attack");
-    setTimeout(() => { h.classList.remove("lunge"); pop(text, cls); }, 140);
-  }
-  // the team attacks in turn, one hero at a time, at the real damage rate
-  let strikeAt = 0;
+  // the clock of the fight
   setInterval(() => {
-    if (!V || !R || !onDonjon() || document.hidden || !V.dungeon.dps) return;
-    const n = Math.max(1, V.team.length), every = (R.DUNGEON.roundSeconds * 1000) / n;
-    if (Date.now() - strikeAt < every) return;
-    strikeAt = Date.now();
-    heroStrike(dmgText(V.dungeon.dps * R.DUNGEON.roundSeconds / n));
-  }, 100);
+    if (!V || !R || !scene.el || scene.encId == null) return;
+    const el = Date.now() - scene.t0;
+    const visible = scene.el.isConnected && !document.hidden;
+    let n = 0;
+    while (scene.idx < scene.events.length && scene.events[scene.idx].at <= el) { applyEvent(scene.events[scene.idx++], !visible || n > 6); n++; }
+    // the fight is over on the server side too: ask for the next one
+    if (el > scene.dur + 250 && !scene.synced) { scene.synced = true; send("sync"); }
+  }, 60);
+  function encInfo() {
+    const box = document.getElementById("gm-encinfo"); const E = V && V.dungeon.enc;
+    if (!box || !E) return;
+    box.innerHTML = E.foes.map((f) => `<div class="gm-foeinfo ${f.rare ? "rare" : ""}"><b>${esc(f.name)}</b>${f.affixes.length ? ` <span style="color:#ffb43a">[${f.affixes.map(esc).join(", ")}]</span>` : ""}
+      <span class="gm-mut">${f.weakEl.length ? " · faible : " + elList(f.weakEl) : ""}${f.resistEl.length ? " · résiste : " + elList(f.resistEl) : ""}${f.immune.length ? " · immunisé : " + elList(f.immune) : ""}</span></div>`).join("");
+  }
   // the mine: a piece of ore jumps out now and then (colour of the best unlocked ore)
   setInterval(() => {
     if (!V || !R || tab !== "mine" || document.hidden) return;
@@ -423,20 +503,6 @@
     sc.appendChild(o);
     setTimeout(() => o.remove(), 1200);
   }, 700);
-  let foeAt = 0;
-  setInterval(() => {
-    if (!V || !R || !onDonjon() || document.hidden || !V.dungeon.dps) return;
-    if (Date.now() - foeAt < R.DUNGEON.roundSeconds * 1000) return;
-    foeAt = Date.now() + 350; // a little out of step with the team
-    foeStrike();
-  }, 100);
-  function foeDown() {
-    if (!scene.el) return;
-    const foe = scene.el.querySelector(".gm-foe");
-    foe.classList.add("dead");
-    setTimeout(() => foe.classList.remove("dead"), 450);
-  }
-
   // ----- dungeon -----
   // ----- small floating window (the drawer's "Réduire" mode) -----
   const mini = () => !!(window.SIDE && window.SIDE.mode === "mini");
@@ -445,32 +511,57 @@
   function miniView() {
     const d = V.dungeon;
     const team = V.team.map((id) => V.units.find((u) => u.id === id)).filter(Boolean);
-    const hpPct = Math.max(0, Math.min(100, (d.monster.cur / d.monster.hp) * 100));
     return `<div class="gm gm-mini">
-      <div class="gm-mini-top"><span>${ic("etage")} ${d.farming ? "Entraîn. " + d.fighting : "Étage " + d.floor}</span><span>${ic("or")} ${fmt(V.gold)}</span><span>${ic("orbe")} ${V.orbs}</span></div>
+      <div class="gm-mini-top"><span>${ic("etage")} ${d.maps && d.maps.active ? "Carte " + d.maps.active.tier : d.farming ? "Entraîn. " + d.fighting : "Étage " + d.floor}</span><span>${ic("or")} ${fmt(V.gold)}</span><span>${ic("orbe")} ${V.orbs}</span></div>
       <div id="gm-stage-slot"></div>
-      <div class="gm-row" style="justify-content:space-between;gap:4px"><b>${esc(d.monster.name)}</b><span class="gm-mut" id="gm-mhp">${fmt(d.monster.cur)} / ${fmt(d.monster.hp)}</span></div>
-      <div class="gm-bar"><i id="gm-mbar" style="width:${hpPct}%"></i></div>
       ${d.blocked ? `<p style="color:var(--bad);margin:4px 0 0">${ic("ko")} Gardien trop fort : entraînement</p>` : ""}
-      ${team.length ? `<button class="gm-tap" id="gm-tap">${ic("donjon")} Frapper !</button>` : "<p>Ajoute des persos à ton équipe.</p>"}
+      ${team.length ? ultButton(d) : "<p>Ajoute des persos à ton équipe.</p>"}
     </div>`;
   }
+
   function donjonView() {
     const d = V.dungeon;
     const team = V.team.map((id) => V.units.find((u) => u.id === id)).filter(Boolean);
-    const hpPct = Math.max(0, Math.min(100, (d.monster.cur / d.monster.hp) * 100));
+    const E = d.enc, map = d.maps && d.maps.active;
+    const title = map ? `Carte palier ${map.tier} · étape ${Math.min(map.step + 1, map.packs + 1)}/${map.packs + 1}`
+      : d.farming ? "Entraînement à l'étage " + d.fighting : `Étage ${d.floor} · ${esc(d.zone)}`;
+    const sub = map ? `Butin +${map.loot} % · ${map.modNames.map(esc).join(" · ") || "sans modificateur"}`
+      : E && E.guardian ? "GARDIEN" : `Groupe ${Math.min(d.kills + 1, d.perFloor)} / ${d.perFloor} · record : ${d.best}`;
     return `<div class="gm-card">
-      <h3>${d.farming ? "Entraînement à l'étage " + d.fighting : "Étage " + d.floor} <span class="gm-mut">(record : ${d.best})</span></h3>
+      <h3>${title}</h3><p class="gm-mut" style="margin:0 0 4px">${sub}</p>
       <div id="gm-stage-slot"></div>
-      <div class="gm-row" style="justify-content:space-between"><b>${esc(d.monster.name)}</b><span class="gm-mut" id="gm-mhp">${fmt(d.monster.cur)} / ${fmt(d.monster.hp)} PV</span></div>
-      <div class="gm-bar"><i id="gm-mbar" style="width:${hpPct}%"></i></div>
-      <p class="gm-mut">${d.perFloor > 1 ? `Monstre ${Math.min(d.kills + 1, d.perFloor)} / ${d.perFloor} · ` : ""}${d.dps} dégâts/s · un tap = ${d.tapDamage} dégâts</p>
-      ${d.blocked ? blockedHtml(d) : ""}
-      ${team.length ? `<button class="gm-tap" id="gm-tap">${ic("donjon", "big")} Frapper !</button>` : '<p style="color:var(--bad)">Ajoute des personnages à ton équipe (onglet Équipe).</p>'}
+      <div id="gm-encinfo" class="gm-encinfo"></div>
+      ${d.blocked && !map ? blockedHtml(d) : ""}
+      ${team.length ? ultButton(d) : '<p style="color:var(--bad)">Ajoute des personnages à ton équipe (onglet Équipe).</p>'}
+      <p class="gm-mut">Les taps et les victoires remplissent la jauge. Ultime : chaque perso lance sa compétence (x1,5) tout de suite.</p>
     </div>
+    ${mapsHtml(d)}
     <div class="gm-card"><h3>Équipe (${team.length}/${R.TEAM_MAX})</h3><div class="gm-units">${team.map(unitMini).join("")}</div></div>
     <div class="gm-card"><h3>Journal</h3><ul class="gm-log">${V.log.map((l) => `<li>${esc(l.text)}</li>`).join("") || "<li>Rien pour l'instant.</li>"}</ul></div>`;
   }
+  function ultButton(d) {
+    const full = d.ult >= d.ultMax;
+    return `<button class="gm-tap ${full ? "ult" : ""}" id="gm-tap">${full ? "★ ULTIME ! ★" : `${ic("donjon")} Charger <span class="gm-ultbar"><i style="width:${Math.round((d.ult / d.ultMax) * 100)}%"></i></span>`}</button>`;
+  }
+  // end game: maps with modifiers
+  let mapTier = 1; const mapMods = new Set();
+  function mapsHtml(d) {
+    const M = d.maps;
+    if (!M) return "";
+    if (!M.unlocked) return `<div class="gm-card"><h3>Cartes</h3><p class="gm-mut">Débloquées à l'étage ${M.unlockAt} (record : ${d.best}).</p></div>`;
+    if (M.active) return `<div class="gm-card"><h3>Carte en cours</h3><p>Palier ${M.active.tier} (niveau de l'étage ${M.active.floor}) · étape ${Math.min(M.active.step + 1, M.active.packs + 1)}/${M.active.packs + 1} · butin +${M.active.loot} %</p>
+      <p class="gm-mut">${M.active.modNames.map(esc).join("<br>") || "Aucun modificateur"}</p><button class="gm-btn alt" id="gm-mapquit">Abandonner</button></div>`;
+    mapTier = Math.min(mapTier, M.tiers.length);
+    const t = M.tiers[mapTier - 1];
+    const loot = [...mapMods].reduce((s, id) => s + M.mods[id].loot, 0);
+    return `<div class="gm-card"><h3>Cartes</h3>
+      <p class="gm-mut">${M.done} carte(s) finie(s). ${8} groupes + un boss. Les modificateurs rendent la carte plus dure et le butin meilleur (4 max).</p>
+      <div class="gm-row"><select class="gm-sel" id="gm-maptier">${M.tiers.map((x) => `<option value="${x.tier}" ${x.tier === mapTier ? "selected" : ""}>Palier ${x.tier} (étage ${x.floor})</option>`).join("")}</select></div>
+      <div class="gm-mods">${Object.entries(M.mods).map(([id, m]) => `<label><input type="checkbox" data-mapmod="${id}" ${mapMods.has(id) ? "checked" : ""}> ${esc(m.name)} <span class="gm-mut">+${m.loot} %</span></label>`).join("")}</div>
+      <p>Butin +${loot} % · coût ${ic("or")} ${fmt(t.cost)}</p>
+      <button class="gm-btn gold" id="gm-mapgo" ${V.gold >= t.cost ? "" : "disabled"}>Lancer la carte</button></div>`;
+  }
+
   // Mythique, Céleste and Secret get a full-screen reveal, one after the other (tap to go on).
   // A character with a `portrait` (data/roster.js) gets it too, whatever its tier,
   // and the reveal shows the portrait instead of the combat sprite.
@@ -506,8 +597,10 @@
     const team = V.team.map((id) => V.units.find((u) => u.id === id)).filter(Boolean);
     const tips = [];
     if (promo.length) tips.push(`<b style="color:var(--gold)">Promotion disponible</b> pour ${promo.map((u) => esc(u.name)).join(", ")} (onglet Équipe).`);
-    if (team.some((u) => u.level < (u.maxLevel || 20))) tips.push("Ton équipe s'entraîne à l'étage d'avant et gagne des niveaux : le gardien est réessayé chaque minute.");
-    if (!team.some((u) => R.isHealerClass(u.cls))) tips.push("Un soigneur dans l'équipe garde la barre de PV haute.");
+    if (team.some((u) => u.level < (u.maxLevel || 20))) tips.push("Ton équipe s'entraîne à l'étage d'avant : le gardien est retenté dès un niveau gagné ou après 1 min 30.");
+    if (!team.some((u) => R.isHealerClass(u.cls))) tips.push("Un soigneur garde l'équipe en vie.");
+    const E = V.dungeon.enc, boss = E && E.foes.find((f) => f.boss);
+    if (boss && boss.weakEl.length) tips.push(`Son point faible : ${elList(boss.weakEl)} (styles de l'arbre d'éveil). Son bouclier se brise vite avec ${elList([boss.weakEl[0]])}.`);
     if (team.length < R.TEAM_MAX) tips.push(`Ton équipe n'a que ${team.length} membre(s) sur ${R.TEAM_MAX}.`);
     tips.push("Forge de meilleures armes (onglet Forge) et éveille tes persos du gacha.");
     return `<p style="color:var(--bad);font-weight:600;margin-bottom:0">${ic("ko")} Gardien de l'étage ${d.floor} : ${esc(d.blocked)}</p><ul class="gm-hint">${tips.map((t) => `<li>${t}</li>`).join("")}</ul>`;
@@ -874,7 +967,24 @@
     const $ = (sel) => root.querySelector(sel);
     const all = (sel, fn) => root.querySelectorAll(sel).forEach((el) => fn(el));
     const tapBtn = $("#gm-tap");
-    if (tapBtn) tapBtn.addEventListener("pointerdown", (e) => { e.preventDefault(); pendingTaps++; heroStrike(dmgText(V.dungeon.tapDamage), "tap"); tapBtn.style.filter = "brightness(1.3)"; setTimeout(() => { tapBtn.style.filter = ""; }, 80); });
+    if (tapBtn) tapBtn.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      if (V.dungeon.ult >= V.dungeon.ultMax) { send("ult"); V.dungeon.ult = 0; tapBtn.outerHTML = ultButton(V.dungeon); bind(); return; }
+      // same limit as the server (10 taps per second, 20 in reserve): the gauge never lies
+      const nowT = Date.now();
+      tapBudget = Math.min(20, tapBudget + (nowT - tapBudgetAt) / 100); tapBudgetAt = nowT;
+      if (tapBudget < 1) return;
+      tapBudget--;
+      pendingTaps++;
+      V.dungeon.ult = Math.min(V.dungeon.ultMax, V.dungeon.ult + 1.5);
+      const bar = tapBtn.querySelector(".gm-ultbar>i"); if (bar) bar.style.width = Math.round((V.dungeon.ult / V.dungeon.ultMax) * 100) + "%";
+      if (V.dungeon.ult >= V.dungeon.ultMax) { tapBtn.outerHTML = ultButton(V.dungeon); bind(); return; }
+      tapBtn.style.filter = "brightness(1.3)"; setTimeout(() => { tapBtn.style.filter = ""; }, 80);
+    });
+    const mt = $("#gm-maptier"); if (mt) mt.onchange = () => { mapTier = Number(mt.value); render(); };
+    all("[data-mapmod]", (c) => { c.onchange = () => { if (c.checked) { if (mapMods.size >= 4) { c.checked = false; return toast("4 modificateurs au maximum."); } mapMods.add(c.dataset.mapmod); } else mapMods.delete(c.dataset.mapmod); render(); }; });
+    const mg = $("#gm-mapgo"); if (mg) mg.onclick = () => send("mapStart", { tier: mapTier, mods: [...mapMods] });
+    const mq = $("#gm-mapquit"); if (mq) mq.onclick = () => { if (mq.dataset.armed) send("mapQuit"); else { mq.dataset.armed = "1"; mq.textContent = "Sûr ? (rien gagné)"; } };
     const nb = $("#gm-new"); if (nb) nb.onclick = () => { createOpen = true; render(); };
     all("[data-team]", (b) => { b.onclick = () => {
       const id = b.dataset.team;
@@ -901,24 +1011,6 @@
     if (pendingTaps > 0) { const n = Math.min(10, pendingTaps); pendingTaps -= n; send("tap", { n }); }
   }, 400);
   setInterval(() => { if (!document.hidden) send("sync"); }, 5000);
-  setInterval(() => {
-    if (!V || !onDonjon()) return;
-    const d = V.dungeon, el = document.getElementById("gm-mbar"), txt = document.getElementById("gm-mhp");
-    if (!el || !d.dps) return;
-    let cur = d.monster.cur - d.dps * ((Date.now() - lastAt) / 1000);
-    while (cur < 0) cur += d.monster.hp; // the next monster
-    if (scene.lastCur != null && cur > scene.lastCur + d.monster.hp * 0.2) foeDown();
-    scene.lastCur = cur;
-    const t = d.team, bar = scene.el && scene.el.querySelector(".gm-thp");
-    if (t && t.max && bar) {
-      const hp = Math.max(0, Math.min(t.max, t.hp - t.lossPerSec * ((Date.now() - lastAt) / 1000)));
-      bar.firstChild.style.width = Math.round((hp / t.max) * 100) + "%";
-      bar.classList.toggle("low", hp / t.max < 0.3);
-      bar.lastChild.textContent = "Équipe " + Math.ceil(hp) + " / " + t.max + " PV";
-    }
-    el.style.width = Math.max(0, Math.min(100, (cur / d.monster.hp) * 100)) + "%";
-    if (txt) txt.textContent = fmt(cur) + " / " + fmt(d.monster.hp) + " PV";
-  }, 200);
   setInterval(() => { // forge countdown
     if (!V || !V.forge || tab !== "forge") return;
     const left = Math.max(0, V.forge.left - (Date.now() - lastAt));

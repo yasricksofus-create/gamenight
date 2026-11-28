@@ -6,6 +6,7 @@
 // server checks the costs, changes the save and sends back the new state.
 const R = require("./lib/rules");
 const SV = require("./lib/save");
+const DG = require("./lib/dungeon");
 
 const GAME_ID = "gachamax";
 
@@ -90,8 +91,20 @@ const ACTIONS = {
     b.budget -= ok;
     s.stats.taps += ok;
     SV.bumpDaily(s, "taps", ok, now);
-    // each tap = a quarter of a round of fighting, for free
-    SV.fight(s, ok * R.DUNGEON.roundSeconds * R.DUNGEON.tapShare, now, null);
+    // taps fill the ultimate gauge (lib/dungeon.js)
+    s.dungeon.ult = Math.min(DG.ULT_MAX, (s.dungeon.ult || 0) + ok * 1.5);
+  },
+  ult(s) { return DG.triggerUlt(s); },
+  // ----- maps (end game) -----
+  mapStart(s, p, now) {
+    const problem = DG.startMap(s, p.tier, p.mods);
+    if (problem) return problem;
+    SV.addLog(s, `Carte palier ${s.maps.active.tier} lancée (butin +${DG.mapLoot(s.maps.active.mods)} %) !`, now);
+  },
+  mapQuit(s, p, now) {
+    if (!s.maps.active) return "Pas de carte en cours.";
+    s.maps.active = null; s.dungeon.enc = null; s.dungeon.hp = {};
+    SV.addLog(s, "Carte abandonnée.", now);
   },
   // ----- mine -----
   mineUp(s, p, now) {

@@ -7,6 +7,7 @@ const ROSTER = require("../data/roster");
 const EVENTS = require("../data/events");
 const UNIQUES = require("../data/uniques");
 const TREE = require("./tree");
+const DG = require("./dungeon");
 const uniqueById = (id) => UNIQUES.find((u) => u.id === id) || null;
 // A unique weapon keeps a copy of its name and bonus (refreshed from data/uniques.js on load).
 function stampUnique(w, def) { w.uname = def.name; w.ubonus = def.bonus || {}; w.utext = def.text || ""; return w; }
@@ -56,7 +57,8 @@ function emptySave(now) {
     gold: 50, orbs: 10, mats: { cuivre: 0, fer: 0, argent: 0, mithril: 0, cristal: 0 },
     chars: [], gacha: [], fragments: {}, pity: 0,
     team: [], weapons: [], forge: { job: null },
-    dungeon: { floor: 1, kills: 0, mhp: null, best: 0, farming: false, blocked: null, recheck: true, thp: null, retreats: 0 },
+    dungeon: { floor: 1, kills: 0, best: 0, farming: false, blocked: null, recheck: true, retreats: 0, hp: {}, enc: null, ult: 0, farmSecs: 0 },
+    maps: { active: null, done: 0, best: 0 },
     mine: { depth: 1, pick: 1, carts: 1, slots: 0, miners: [], secretClock: 0 },
     daily: { day: "", list: [], bonus: false },
     stats: { kills: 0, taps: 0, ore: 0, pulls: 0, forged: 0, raids: 0 },
@@ -69,7 +71,9 @@ function normalize(s, now) {
   const e = emptySave(now);
   if (!s || typeof s !== "object") return e;
   for (const k of Object.keys(e)) if (s[k] === undefined || s[k] === null) s[k] = e[k];
-  for (const k of ["mats", "dungeon", "mine", "daily", "stats", "tap", "forge"]) s[k] = Object.assign({}, e[k], s[k]);
+  for (const k of ["mats", "dungeon", "mine", "daily", "stats", "tap", "forge", "maps"]) s[k] = Object.assign({}, e[k], s[k]);
+  if (s.dungeon.enc && !(s.dungeon.enc.setup && Array.isArray(s.dungeon.enc.events))) s.dungeon.enc = null;
+  delete s.dungeon.thp; delete s.dungeon.mhp;
   // unique weapons: name and bonus follow data/uniques.js
   s.weapons.forEach((w) => { if (w.unique) { const def = uniqueById(w.unique); if (def) stampUnique(w, def); } });
   // gacha units used to have a fixed level: they keep it and now level up from there
@@ -133,114 +137,10 @@ function bumpDaily(s, id, n, now) {
   }
 }
 
-// ---------- dungeon fight over `secs` seconds ----------
-// The team has ONE health bar (sum of its HP). The monster hurts it, healers heal
-// it. At 0 the team steps back one floor, heals fully and starts again.
-function fight(s, secs, now, gains) {
-  const team = teamUnits(s);
-  if (!team.length || secs <= 0) return;
-  const D = s.dungeon;
-  const { r, done } = rngOf(s);
-  let guard = 0, retreatLogged = false;
-  const levelOf = (id) => { const c = s.chars.find((x) => x.id === id); if (c) return { u: c, max: R.MAX_LEVEL, gacha: false };
-    const g = s.gacha.find((x) => x.id === id); return g ? { u: g, max: R.gachaMaxLevel(g.awaken), gacha: true } : null; };
-  const growing = () => s.team.map(levelOf).filter((x) => x && x.u.level < x.max);
-  const heal = (maxHp, amount) => { D.thp = R.clamp(D.thp + amount, 0, maxHp); };
-  while (secs > 1e-9 && guard++ < 20000) {
-    const bossFloor = D.floor % R.DUNGEON.bossEvery === 0;
-    // the guardian is (re)checked when something changed, and every minute of training
-    if (bossFloor && D.farming && (D.farmSecs || 0) >= 60) { D.farmSecs = 0; D.recheck = true; }
-    if (bossFloor && D.recheck) {
-      const chk = R.bossCheck(teamUnits(s), R.monster(D.floor));
-      D.recheck = false;
-      if (!chk.ok) {
-        if (!D.farming || D.blocked !== chk.reason) addLog(s, `Le gardien de l'étage ${D.floor} est trop fort : ${chk.reason}`, now);
-        D.farming = true; D.blocked = chk.reason; D.mhp = null;
-      } else {
-        if (D.farming) { D.farming = false; D.mhp = null; addLog(s, `Ton équipe est prête : elle affronte le gardien de l'étage ${D.floor} !`, now); }
-        D.blocked = null;
-        D.thp = null; // the guardian waits until the team is rested
-      }
-    }
-    const floor = D.farming ? Math.max(1, D.floor - 1) : D.floor;
-    const m = R.monster(floor);
-    const units = teamUnits(s);
-    const dps = R.teamDps(units, m);
-    if (dps <= 0) break;
-    const sus = R.teamSustain(units, m);
-    if (D.thp == null) D.thp = sus.maxHp;
-    D.thp = Math.min(D.thp, sus.maxHp);
-    const loss = sus.lossPerSec;
-    if (D.mhp == null || D.mhp <= 0 || D.mhp > m.hp) D.mhp = m.hp;
-    const tFirst = D.mhp / dps;
-    const tDown = loss > 0 ? D.thp / loss : Infinity;
-    // the team falls before this monster (or before the time is up)
-    if (tDown < Math.min(tFirst, secs)) {
-      secs -= tDown;
-      if (D.farming) D.farmSecs = (D.farmSecs || 0) + tDown;
-      D.thp = sus.maxHp; D.mhp = null; D.kills = 0; D.retreats = (D.retreats || 0) + 1;
-      if (!D.farming && bossFloor) { D.farming = true; D.blocked = "Ton équipe tombe avant lui : plus de défense, de PV ou un soigneur."; D.farmSecs = 0; }
-      else if (!D.farming && D.floor > 1) { D.floor--; D.recheck = true; }
-      if (gains) gains.retreats = (gains.retreats || 0) + 1;
-      if (!retreatLogged) { retreatLogged = true; addLog(s, `Ton équipe est à bout de forces : elle recule à l'étage ${D.farming ? floor : D.floor} pour se soigner.`, now); }
-      continue;
-    }
-    if (tFirst > secs) { D.mhp -= dps * secs; heal(sus.maxHp, -loss * secs); if (D.farming) D.farmSecs = (D.farmSecs || 0) + secs; secs = 0; break; }
-    secs -= tFirst;
-    if (D.farming) D.farmSecs = (D.farmSecs || 0) + tFirst;
-    heal(sus.maxHp, -loss * tFirst);
-    const full = m.hp / dps;
-    const rw = R.killRewards(floor, units);
-    // how many MORE monsters can we chain before something changes?
-    const perFloor = floor % R.DUNGEON.bossEvery === 0 ? 1 : R.DUNGEON.perFloor;
-    let more = Math.floor(secs / full);
-    if (!D.farming) more = Math.min(more, perFloor - D.kills - 1);
-    if (loss > 0) more = Math.min(more, Math.floor(D.thp / (loss * full)));
-    growing().forEach(({ u }) => {
-      more = Math.min(more, Math.max(0, Math.ceil((R.xpToNext(u.level) - u.xp) / rw.xp) - 1));
-    });
-    if (D.farming) more = Math.min(more, Math.max(0, Math.floor((60 - (D.farmSecs || 0)) / full))); // recheck every minute
-    more = Math.max(0, Math.min(more, 100000));
-    const k = 1 + more;
-    secs -= more * full;
-    if (D.farming) D.farmSecs = (D.farmSecs || 0) + more * full;
-    heal(sus.maxHp, -loss * full * more);
-    D.mhp = m.hp;
-    s.gold += rw.gold * k;
-    s.stats.kills += k;
-    if (gains) { gains.gold += rw.gold * k; gains.kills += k; }
-    bumpDaily(s, "kills", k, now);
-    let leveled = false;
-    s.team.map(levelOf).filter(Boolean).forEach(({ u, max, gacha }) => {
-      const ups = gacha ? R.giveXpGacha(u, rw.xp * k, max) : R.giveXp(u, rw.xp * k, r);
-      const name = gacha ? (rosterById(u.rosterId) || {}).name : u.name;
-      ups.forEach((x) => { leveled = true; if (gains) gains.levels++; addLog(s, `${name} passe niveau ${x.level} !`, now); });
-    });
-    if (leveled && D.farming) D.recheck = true;
-    if (!D.farming) {
-      D.kills += k;
-      if (D.kills >= perFloor) {
-        D.kills = 0;
-        const cleared = D.floor;
-        if (cleared % R.DUNGEON.bossEvery === 0) secretRoll(s, now, R.GACHA.secretBoss, "gardien vaincu");
-        if (cleared > D.best && cleared % R.DUNGEON.bossEvery === 0) dropUnique(s, now, R.UNIQUE_DROP.guardian, `gardien de l'étage ${cleared}`);
-        if (cleared > D.best) {
-          D.best = cleared;
-          if (cleared % 10 === 0) { s.orbs += 10; addLog(s, `Gardien de l'étage ${cleared} vaincu ! +10 Orbes`, now); }
-          else if (cleared % 5 === 0) { s.orbs += 2; addLog(s, `Étage ${cleared} atteint : +2 Orbes`, now); }
-          bumpDaily(s, "floors", 1, now);
-          if (gains) gains.floors++;
-        }
-        D.floor++;
-        D.recheck = true;
-        D.blocked = null;
-        D.mhp = null;
-        heal(sus.maxHp, sus.maxHp * R.DUNGEON.restOnFloor); // a short rest between floors
-      }
-    }
-  }
-  done();
-}
+// ---------- dungeon: real battles, one encounter after the other (lib/dungeon.js) ----------
+const H = { teamUnits: (s) => teamUnits(s), addLog: (...a) => addLog(...a), bumpDaily: (...a) => bumpDaily(...a),
+  secretRoll: (...a) => secretRoll(...a), dropUnique: (...a) => dropUnique(...a), rosterById: (id) => rosterById(id), rngOf: (s) => rngOf(s) };
+function fight(s, secs, now, gains) { DG.fight(s, secs, now, gains, H); }
 
 // ---------- the whole world moves forward to `now` ----------
 function advance(s, now) {
@@ -287,9 +187,8 @@ function view(s, now) {
   const src = unitSources(s);
   const team = teamUnits(s);
   const D = s.dungeon;
-  const floor = D.farming ? Math.max(1, D.floor - 1) : D.floor;
-  const m = R.monster(floor);
-  const dps = R.teamDps(team, m);
+  const map = s.maps.active;
+  const floor = map ? map.floor : D.farming ? Math.max(1, D.floor - 1) : D.floor;
   const units = src.map((u) => {
     const unit = R.makeUnit(u);
     const ch = u.kind === "created" ? s.chars.find((c) => c.id === u.id) : null;
@@ -312,11 +211,12 @@ function view(s, now) {
       icon: w.unique ? "weapon-" + w.unique + ".png" : "weapon-" + w.type + "-" + R.TIERS[w.tier].id + ".png",
       stats: R.weaponStats(w, w.type), quality: w.quality, owner: (src.find((u) => u.weaponId === w.id) || {}).id || null })),
     forge: s.forge.job ? Object.assign({}, s.forge.job, { left: Math.max(0, s.forge.job.endsAt - now) }) : null,
-    dungeon: { floor: D.floor, fighting: floor, kills: D.kills, perFloor: floor % 10 === 0 ? 1 : R.DUNGEON.perFloor,
-      best: D.best, farming: D.farming, blocked: D.blocked, monster: { name: m.name, hp: m.hp, cur: Math.max(0, Math.round(D.mhp == null ? m.hp : D.mhp)), boss: !!m.boss },
-      dps: Math.round(dps * 10) / 10, tapDamage: Math.round(dps * R.DUNGEON.roundSeconds * R.DUNGEON.tapShare * 10) / 10,
-      team: (() => { const sus = R.teamSustain(team, m); return { hp: Math.round(D.thp == null ? sus.maxHp : Math.min(D.thp, sus.maxHp)), max: sus.maxHp,
-        lossPerSec: Math.round(sus.lossPerSec * 100) / 100, hit: Math.round(sus.hit * 10) / 10, heal: Math.round(sus.heal * 10) / 10 }; })() },
+    dungeon: { floor: D.floor, fighting: floor, kills: D.kills, perFloor: floor % 10 === 0 && !D.farming ? 1 : DG.PER_FLOOR,
+      best: D.best, farming: D.farming, blocked: D.blocked, zone: DG.zoneOf(floor).name, ult: Math.floor(D.ult || 0), ultMax: DG.ULT_MAX,
+      enc: DG.encView(s, now),
+      maps: { unlocked: D.best >= DG.MAP_UNLOCK, unlockAt: DG.MAP_UNLOCK, active: map ? Object.assign({ packs: DG.MAP_PACKS, loot: DG.mapLoot(map.mods), modNames: map.mods.map((m) => DG.MAP_MODS[m].name) }, map) : null,
+        best: s.maps.best || 0, done: s.maps.done || 0, mods: DG.MAP_MODS,
+        tiers: Array.from({ length: Math.min(20, (s.maps.best || 0) + 1) }, (_, i) => ({ tier: i + 1, floor: DG.mapFloor(i + 1), cost: DG.mapCost(i + 1) })) } },
     mine: Object.assign({}, s.mine, { rates: R.mineRates(s.mine, minerUnits(s)), cap: R.mineCap(s.mine),
       costs: { pick: R.mineUpgradeCost(s.mine, "pick"), carts: R.mineUpgradeCost(s.mine, "carts"), slots: R.mineUpgradeCost(s.mine, "slots"), depth: R.mineUpgradeCost(s.mine, "depth") } }),
     pity: s.pity, fragments: s.fragments,

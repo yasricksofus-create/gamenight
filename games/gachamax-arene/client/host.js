@@ -142,7 +142,9 @@
       if (a) { a.classList.add("act"); setTimeout(() => a.classList.remove("act"), 260); play(a, "attack"); }
       if (units[e.d]) units[e.d].hp = e.hp;
       if (d && e.hit) { d.classList.add("hit"); setTimeout(() => d.classList.remove("hit"), 300); play(d, "hurt"); }
-      pop(e.d, e.hit ? (e.crit ? "CRITIQUE " : "") + "-" + e.dmg : "Raté", e.hit ? (e.crit ? "crit" : "") : "miss");
+      const EL = { feu: "#ff7a2f", glace: "#7fe0ff", foudre: "#ffe14a", poison: "#8de04f", sacre: "#fff3b0", ombre: "#b06bff" };
+      pop(e.d, e.hit ? (e.thorns ? "Épines " : e.chain ? "⚡ " : "") + (e.crit ? "CRITIQUE " : "") + "-" + e.dmg + (e.weak > 1 ? " !" : "") : "Raté", e.hit ? (e.crit ? "crit" : "") : "miss");
+      if (e.hit && EL[e.el]) { const el = box(e.d); const last = el && el.querySelector(".arn-pop:last-child"); if (last) last.style.color = EL[e.el]; }
       refresh(e.d);
       if (log) log.textContent = `${name(e.a)} ${e.second ? "frappe encore" : "attaque"} ${name(e.d)}${e.hit ? (e.crit ? " — coup critique ! " : " : ") + e.dmg + " dégâts" : " — raté !"}`;
       wait = 140;
@@ -156,6 +158,14 @@
     else if (e.t === "phase") { if (units[e.u]) units[e.u].boss = { phase: e.phase }; refresh(e.u); banner(e.text || "Phase " + e.phase); wait = 300; }
     else if (e.t === "special") { banner(e.text); wait = 250; }
     else if (e.t === "debuff") { pop(e.d, "Affaibli", "miss"); }
+    // awakening-tree styles, class skills and boss mechanics (lib/rules.js)
+    else if (e.t === "dot") { if (units[e.u]) units[e.u].hp = e.hp; pop(e.u, ({ burn: "🔥", poison: "☠", bleed: "🩸" }[e.s] || "") + "-" + e.dmg, "miss"); refresh(e.u); wait = 100; }
+    else if (e.t === "status") { pop(e.u, ({ burn: "Brûlure", poison: "Poison", bleed: "Saignement", freeze: "Gelé", chill: "Ralenti", shock: "Choc", curse: "Malédiction", stun: "Étourdi", taunt: "Provocation" }[e.s] || e.s), "miss"); }
+    else if (e.t === "skip") { pop(e.u, e.s === "freeze" ? "Gelé !" : "Étourdi !", "miss"); if (log) log.textContent = `${name(e.u)} ne peut pas agir.`; wait = 120; }
+    else if (e.t === "skill") { play(box(e.a), "cast"); if (log) log.textContent = `${name(e.a)} : ${e.name} !`; banner(e.name + " !"); wait = 200; }
+    else if (e.t === "combo") { banner("COMBO : " + e.name + " !"); wait = 250; }
+    else if (e.t === "shield") { if (e.up) banner("Bouclier élémentaire !"); }
+    else if (e.t === "weak") { if (log) log.textContent = `${name(e.u)} change de point faible !`; }
     else if (e.t === "wait") { if (log) log.textContent = `${name(e.a)} se tient prêt à soigner.`; }
     if (lastBattle) { const bo = document.getElementById("arn-bonus"); if (bo) bo.textContent = "+" + Math.round(lastBattle.bonus[0] * 100) + " %"; }
     setTimeout(() => { busy = false; animate(); }, wait);
