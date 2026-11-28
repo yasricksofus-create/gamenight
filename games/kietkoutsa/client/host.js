@@ -60,6 +60,7 @@
       if (s.phase !== "playing") { kktAudio.stop(); audioKey = null; }
       if (s.phase !== "ended") { wrapped = { idx: 0, timer: null, done: false }; }
       closeSecret();
+      plLast = null;   // playlist: last choice message belongs to the old round
       prevPhase = s.phase;
       lastVoted = -1;
     }
@@ -85,6 +86,12 @@
   socket.on("kkt:cheatReveal", ({ name }) => kktToast("👁️ C'est " + name + " qui a mis ce son"));
   socket.on("kkt:spy", ({ name, vote, live }) => kktToast("🕵️ " + (live ? "Nouveau : " : "") + name + (vote ? " a voté pour " + vote : " n'a pas encore voté")));
   socket.on("kkt:guessResult", (g) => kktShowGuess(g));
+  // playlist mode, when the host plays: the answer to the host's last choice
+  let plLast = null, plTimer = null;
+  socket.on("kkt:plResult", (r) => {
+    if (r.step == null && state && state.pl) r.step = kktPlClock(state).step;
+    plLast = r; renderSecret();
+  });
 
   function send(type, payload) { socket.emit("game:action", { type, payload }); }
   setInterval(kktTick, 250);
@@ -198,7 +205,8 @@
     const can = s && hostPlays() && you && (s.phase === "submit" || s.phase === "playing") && !you.late;
     sb.hidden = !can;
     if (!can) { closeSecret(); return; }
-    sb.textContent = s.phase === "submit" ? "🔒 Choisir mes sons (en secret)" : "🔒 Voter (en secret)";
+    sb.textContent = s.phase === "submit" ? (s.pl || s.settings.mode === "playlist" ? "🔒 Ma playlist (en secret)" : "🔒 Choisir mes sons (en secret)")
+      : s.pl ? "🔒 Mes choix (en secret)" : "🔒 Voter (en secret)";
     const body = document.getElementById("kkt-secret-body");
     const box = document.getElementById("kkt-secret-search");
     if (s.phase === "submit") {
@@ -207,8 +215,21 @@
       if (!secretSearch) { search = KktSearch(box, (t, p) => { send(t, p); }); secretSearch = true; }
       box.hidden = false;
       search.update(you, s);
+    } else if (s.pl) {
+      // playlist mode: NOT the classic vote, but the same decision panel as the
+      // phones (pass / who is it? / a title), redrawn at each listen/decide switch
+      box.hidden = true;
+      const pe = kktPatch("kkt-secret-body", kktPlPanel(s, you, ME, plLast));
+      if (pe) kktWirePlPanel(pe, send);
+      const g = document.getElementById("kkt-secret-guess");
+      if (g && g.innerHTML) { g.innerHTML = ""; g.removeAttribute("data-k"); }
+      const ck = kktPlClock(s), p = you.pl || {};
+      sb.classList.toggle("pd-wait", ck.deciding && !p.owner && !(p.acted || {})[ck.step] && (p.tries ?? 2) > 0);
+      clearTimeout(plTimer);
+      if (!s.paused) plTimer = setTimeout(() => { if (state && state.phase === "playing") renderSecret(); }, Math.max(50, ck.next - kktNow() + 40));
     } else {
       box.hidden = true;
+      sb.classList.remove("pd-wait");
       // vote panel: patched (rebuilt only if it changed)
       const el = kktPatch("kkt-secret-body", kktVotePanel(s, you, ME));
       if (el) kktWireVotePanel(el, s, you, ME, (t, p) => {
@@ -260,7 +281,7 @@
       case "kkt-listen": return kktAudio.resume();
       case "kkt-pause": return togglePause();
       case "kkt-extend": return send("extendSubmit");
-      case "kkt-howto": return kktModal("Comment jouer ?", kktHowTo(state.mode));
+      case "kkt-howto": return kktShowHowTo(state);
       case "kkt-replay10": return replayTen();
       case "kkt-podium": return kktPodiumImage(state.leaderboard, "Soirée du " + new Date().toLocaleDateString("fr-FR"));
     }

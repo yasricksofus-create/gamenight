@@ -492,7 +492,8 @@
       <div class="kkt-mine"></div></aside></div>
       <div class="kkt-plbox" hidden>
         <div class="kkt-card"><h3 class="kkt-h2" style="margin-top:0">💿 Ta playlist</h3>
-          <p class="kkt-sub">Le jeu y prend jusqu'à 42 sons au hasard (minimum 6). Les autres devront deviner qu'elle est à toi.</p>
+          <p class="kkt-sub">Le jeu y prend jusqu'à 42 sons au hasard (minimum 6). Les autres devront deviner qu'elle est à toi.
+            <button class="kkt-btn ghost sm kkt-pl-rules" type="button">📖 Les règles</button></p>
           <h4 class="kkt-plh">Deezer</h4>
           <div class="kkt-row"><input class="kkt-input kkt-pl-url" style="flex:1;min-width:0" placeholder="Lien d'une playlist publique Deezer" autocomplete="off"/>
             <button class="kkt-btn kkt-pl-load">Charger</button></div>
@@ -515,6 +516,7 @@
       send("spotifyPaste", { text: v });
     };
     el.querySelector(".kkt-pl-tuto").onclick = () => kktPlTutorial();
+    el.querySelector(".kkt-pl-rules").onclick = () => kktPlRules();
     const q = el.querySelector(".kkt-search");
     const results = el.querySelector(".kkt-results");
     const mine = el.querySelector(".kkt-mine");
@@ -841,21 +843,21 @@
       h: phone(`<p class="pd-cap">💿 Ta playlist · Deezer</p><div class="pd-field"><span>https://link.deezer.com/s/…</span></div><div class="pd-load sm">Charger</div>
         <p class="pd-cap pd-ok">✅ 36 sons gardés</p>`, "Game Night") },
   ];
-  window.kktPlTutorial = function () {
+  // Generic "Ponder"-like player: tabs of steps, one animated scene per step,
+  // a clickable timeline, auto-advance. tabs = [{ id, label, steps, foot }].
+  function kktPonder(title, tabs, startId) {
     const m = document.createElement("div");
     m.className = "kkt-modal";
-    let isPhone = false;
-    try { isPhone = matchMedia("(pointer: coarse)").matches; } catch (e) {}
     m.innerHTML = `<div class="kkt-card kkt-modal-box kkt-ponder" role="dialog" aria-modal="true">
-      <h2 class="kkt-h2" style="margin-top:0">Importer depuis Spotify</h2>
-      <div class="pd-tabs"><button data-pdtab="pc">💻 Sur ordinateur</button><button data-pdtab="phone">📱 Sur téléphone</button></div>
+      <h2 class="kkt-h2" style="margin-top:0">${title}</h2>
+      ${tabs.length > 1 ? `<div class="pd-tabs">${tabs.map((t) => `<button data-pdtab="${t.id}">${t.label}</button>`).join("")}</div>` : ""}
       <p class="pd-text"></p><div class="pd-scene"></div>
       <div class="pd-time"></div>
       <div class="kkt-row kkt-center"><button class="kkt-btn ghost sm" data-pdprev>◀</button><button class="kkt-btn ghost sm" data-pdagain>⟲ Rejouer</button>
         <button class="kkt-btn ghost sm" data-pdnext>▶</button><button class="kkt-btn sm" data-close>J'ai compris</button></div>
       <p class="pd-foot kkt-small"></p></div>`;
     const text = m.querySelector(".pd-text"), scene = m.querySelector(".pd-scene"), time = m.querySelector(".pd-time"), foot = m.querySelector(".pd-foot");
-    let steps = PONDER, cur = 0, timer = null;
+    let steps = tabs[0].steps, cur = 0, timer = null;
     const STEP_MS = 4200;
     function show(i) {
       cur = Math.max(0, Math.min(steps.length - 1, i));
@@ -865,14 +867,13 @@
       clearTimeout(timer);
       if (cur < steps.length - 1) timer = setTimeout(() => show(cur + 1), STEP_MS);
     }
-    function tab(kind) {
-      steps = kind === "phone" ? PONDER_PHONE : PONDER;
-      m.querySelectorAll("[data-pdtab]").forEach((b) => b.classList.toggle("on", b.getAttribute("data-pdtab") === kind));
+    function tab(id) {
+      const t = tabs.find((x) => x.id === id) || tabs[0];
+      steps = t.steps;
+      m.querySelectorAll("[data-pdtab]").forEach((b) => b.classList.toggle("on", b.getAttribute("data-pdtab") === t.id));
       time.innerHTML = steps.map((_, i) => `<button data-pd="${i}" aria-label="Étape ${i + 1}"><i></i></button>`).join("");
       time.querySelectorAll("[data-pd]").forEach((b) => (b.onclick = () => show(+b.getAttribute("data-pd"))));
-      foot.innerHTML = kind === "phone"
-        ? `<a class="kkt-btn sm" href="${TMM}" target="_blank" rel="noopener">Ouvrir TuneMyMusic ↗</a> Gratuit, sans rien installer. Il te faut juste un compte Deezer gratuit.`
-        : `📱 Tu n'as qu'un téléphone ? Regarde l'onglet « Sur téléphone ».`;
+      foot.innerHTML = t.foot || "";
       show(0);
     }
     m.querySelectorAll("[data-pdtab]").forEach((b) => (b.onclick = () => tab(b.getAttribute("data-pdtab"))));
@@ -881,7 +882,50 @@
     m.querySelector("[data-pdagain]").onclick = () => show(0);
     m.onclick = (e) => { if (e.target === m || e.target.hasAttribute("data-close")) { clearTimeout(timer); m.remove(); } };
     document.body.appendChild(m);
-    tab(isPhone ? "phone" : "pc");
+    tab(startId || tabs[0].id);
+  }
+  window.kktPlTutorial = function () {
+    let isPhone = false;
+    try { isPhone = matchMedia("(pointer: coarse)").matches; } catch (e) {}
+    kktPonder("Importer depuis Spotify", [
+      { id: "pc", label: "💻 Sur ordinateur", steps: PONDER, foot: `📱 Tu n'as qu'un téléphone ? Regarde l'onglet « Sur téléphone ».` },
+      { id: "phone", label: "📱 Sur téléphone", steps: PONDER_PHONE,
+        foot: `<a class="kkt-btn sm" href="${TMM}" target="_blank" rel="noopener">Ouvrir TuneMyMusic ↗</a> Gratuit, sans rien installer. Il te faut juste un compte Deezer gratuit.` },
+    ], isPhone ? "phone" : "pc");
+  };
+
+  // Rules of the Playlist mode, as an animated tutorial (same player).
+  const AV = ["🦊", "🐸", "🐼", "🐙"];
+  const slots = (hi) => `<div class="pd-slots">${[6, 5, 4, 3, 2, 1].map((p, i) =>
+    `<div class="pd-slot ${hi === i ? "on" : ""}" style="--i:${i}"><div class="pd-vin"></div><b>${p} pt${p > 1 ? "s" : ""}</b></div>`).join("")}</div>`;
+  const mini = (inner) => `<div class="pd-phone pd-phone-r">${`<div class="pd-pbar">Ton téléphone</div>`}${inner}</div>`;
+  const PL_RULES = [
+    { t: "Chacun envoie <b>sa playlist</b> (Deezer ou Spotify). Le jeu y pioche jusqu'à 42 sons, en secret.",
+      h: `<div class="pd-avs">${AV.map((a, i) => `<div class="pd-av" style="--i:${i}">${a}<span class="pd-disc">💿</span></div>`).join("")}</div><div class="pd-pile">🎶</div>` },
+    { t: "Une manche = <b>6 sons d'UNE seule playlist</b>, tirée au hasard. La question : <b>à qui est-elle ?</b>",
+      h: slots(-1) + `<div class="pd-q">❓</div>` },
+    { t: "On écoute un son… puis <b>tout le monde décide en même temps</b> sur son téléphone.",
+      h: slots(0) + mini(`<p class="pd-cap">🤔 À toi ! 5s</p><div class="pd-opt">⏭️ Passer</div><div class="pd-opt">🦊🐸🐙 À qui ?</div><div class="pd-opt">🎵 Un titre entendu</div>`) },
+    { t: "Trouve le joueur <b>le plus tôt possible</b> : 6 pts après le son 1, 5 pts après le son 2… 1 pt après le son 6.",
+      h: `<div class="pd-slots pd-run">${[6, 5, 4, 3, 2, 1].map((p, i) => `<div class="pd-slot" style="--i:${i}"><div class="pd-vin"></div><b>${p} pt${p > 1 ? "s" : ""}</b></div>`).join("")}</div>` },
+    { t: "Tu reconnais un son déjà passé ? Donne son <b>titre</b> : +1 pt par bon titre.",
+      h: mini(`<p class="pd-cap">🎵 Un titre entendu</p><div class="pd-field"><span>Bohemian Rhapsody</span></div><p class="pd-cap pd-ok">✅ +1 pt !</p>`) },
+    { t: "<b>2 essais par manche.</b> Passer garde ton essai. Une erreur fait juste perdre l'essai, sans malus. Pas de choix à temps = tu passes.",
+      h: `<div class="pd-tries"><div class="pd-try"><span>●●</span><small>⏭️ Passer</small><span>●●</span></div>
+        <div class="pd-try ko"><span>●●</span><small>❌ Raté</small><span>●○</span></div></div>` },
+    { t: "C'est <b>ta</b> playlist ? Tu ne joues pas : <b>bluffe</b> ! +1 pt par joueur qui ne te trouve pas.",
+      h: `<div class="pd-owner">😇<div class="pd-plus" style="--i:0">+1</div><div class="pd-plus" style="--i:1">+1</div><div class="pd-plus" style="--i:2">+1</div></div>` },
+    { t: "Après le son 6 : on révèle <b>la playlist, ses 6 sons et qui a trouvé quoi</b>. Puis manche suivante !",
+      h: `<div class="pd-reveal"><div class="pd-big">🐸</div><p>C'était la playlist de Grenouille !</p><div class="pd-rows"><span>🦊 son 2 · +5</span><span>🐙 — · +1 titre</span></div></div>` },
+  ];
+  window.kktPlRules = function () {
+    kktPonder("Mode Playlist : les règles", [{ id: "rules", label: "", steps: PL_RULES,
+      foot: "Le host règle le nombre de manches, la durée d'un son et le temps de décision." }]);
+  };
+  // "Comment jouer ?": the Playlist mode has its own animated rules
+  window.kktShowHowTo = function (s) {
+    if (s && s.settings && s.settings.mode === "playlist") return kktPlRules();
+    kktModal("Comment jouer ?", kktHowTo(s && s.mode));
   };
 
   // End of game, under each song: who found the owner, who was fooled (and by whom).

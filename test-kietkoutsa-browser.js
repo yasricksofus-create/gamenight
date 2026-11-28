@@ -382,9 +382,17 @@ async function checkContrast(label, page) {
   await host.waitForSelector("[data-mode=playlist]");
   await host.click("[data-mode=playlist]");
   await host.click("[data-set=plSongSec][data-val='8']");
-  await host.click("[data-set=plDecideSec][data-val='5']");
+  await host.click("[data-set=plDecideSec][data-val='15']");
+  if (await host.$("[data-set=hostPlays][data-val='1']")) await host.click("[data-set=hostPlays][data-val='1']"); // the host plays too
   await wait(300);
   await host.click("#kkt-begin");
+  // the host sends a playlist from the secret panel
+  await host.click("#kkt-secret-btn");
+  await host.waitForSelector("#kkt-secret .kkt-pl-url");
+  await host.fill("#kkt-secret .kkt-pl-url", "https://www.deezer.com/fr/playlist/499");
+  await host.click("#kkt-secret .kkt-pl-load");
+  await host.waitForFunction(() => /sons gardés/.test(document.getElementById("kkt-secret").innerText));
+  await host.click("#kkt-secret-close");
   for (const [i, ph] of phones.entries()) {
     await ph.p.waitForSelector(".kkt-pl-url");
     await ph.p.fill(".kkt-pl-url", "https://www.deezer.com/fr/playlist/" + (500 + i));
@@ -409,6 +417,14 @@ async function checkContrast(label, page) {
   await phones[0].p.screenshot({ path: path.join(SHOTS, "9-phone-spotify-tuto-phone.png") });
   await checkContrast("9-phone-spotify-tuto-phone", phones[0].p);
   await phones[0].p.click(".kkt-ponder [data-close]");
+  // the rules of the mode, as an animated tutorial too
+  await phones[1].p.click(".kkt-pl-rules");
+  await phones[1].p.waitForSelector(".kkt-ponder .pd-avs");
+  await phones[1].p.click("[data-pd='2']");
+  await wait(1600);
+  await phones[1].p.screenshot({ path: path.join(SHOTS, "9-phone-playlist-rules.png") });
+  await checkContrast("9-phone-playlist-rules", phones[1].p);
+  await phones[1].p.click(".kkt-ponder [data-close]");
   await host.waitForFunction(() => { const b = document.getElementById("kkt-start"); return b && !b.disabled; });
   await host.click("#kkt-start");
   await host.waitForSelector(".kkt-plrow [data-pls='5']");
@@ -423,6 +439,14 @@ async function checkContrast(label, page) {
     if ((await own.jsonValue()) === "g") guessers.push(ph);
   }
   if (guessers.length < 2) throw new Error("decision panel missing (" + guessers.length + " guessers)");
+  // the host plays: its secret panel shows the playlist choices, never the classic vote
+  await host.click("#kkt-secret-btn");
+  const hostRole = await (await host.waitForFunction(() => document.querySelector("#kkt-secret [data-plpass]") ? "g"
+    : /C'est TA playlist/.test(document.getElementById("kkt-secret").innerText) ? "o" : null, null, { timeout: 8000 })).jsonValue();
+  if (await host.$("#kkt-secret [data-vote]")) throw new Error("classic vote shown in playlist mode");
+  await host.screenshot({ path: path.join(SHOTS, "9-host-secret-playlist.png") });
+  if (hostRole === "g") await host.click("#kkt-secret [data-plpass]");
+  await host.click("#kkt-secret-close");
   await guessers[0].p.screenshot({ path: path.join(SHOTS, "9-phone-playlist.png"), fullPage: true });
   await checkContrast("9-phone-playlist", guessers[0].p);
   // a wrong title costs a try; the others pass -> the next song starts at once

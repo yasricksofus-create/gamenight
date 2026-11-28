@@ -1019,7 +1019,10 @@ module.exports = {
       }
       if (s.paused) return; // no votes during a pause
       if (!amIn) return;
-      const v = r.votes[me] = r.votes[me] || { p: [], second: null, bet: 1, at: Date.now(), locked: false, nature: null };
+      // playlist mode has its own choices (plPass / plOwner / plTitle): the
+      // classic vote, bets, jokers and blind-test guesses are refused there
+      if (r.pl6 && ["vote", "unvote", "lock", "setBet", "setNature", "guess", "joker"].includes(type)) return;
+      const v = r.pl6 ? {} : (r.votes[me] = r.votes[me] || { p: [], second: null, bet: 1, at: Date.now(), locked: false, nature: null });
       if (type === "vote") {
         if (v.locked) return;
         const part = payload.part === 1 && r.parts.length > 1 ? 1 : 0;

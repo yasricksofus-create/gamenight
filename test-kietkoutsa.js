@@ -628,6 +628,8 @@ function ownerOfRound(t, part) { return t.s().round.parts[part || 0].owner; }
     at(0);
     t.act({ seatId: o }, "plOwner", { target: v1 });
     assert.ok(!r.plp[o], "the owner cannot play");
+    t.act({ seatId: v1 }, "vote", { part: 0, target: o });
+    assert.ok(!r.votes[v1], "no classic vote in playlist mode");
     t.act({ seatId: v1 }, "plPass", {});
     t.act({ seatId: v2 }, "plOwner", { target: v1 });
     assert.strictEqual(r.plp[v1].tries, 2); assert.strictEqual(r.plp[v2].tries, 1);

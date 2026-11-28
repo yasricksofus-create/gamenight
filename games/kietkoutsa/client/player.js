@@ -29,6 +29,7 @@
       if (s.phase !== "playing") { kktAudio.stop(); audioKey = null; }
       if (s.phase === "playing") kktBuzz(80); // a new song starts: look at the screen
       prevPhase = s.phase;
+      plLast = null; // playlist: last choice message belongs to the old round
     }
     if (s.phase === "ended" && s.final && !savedEvening) { savedEvening = true; kktEvenings.save(s); }
     if (s.phase !== "ended") savedEvening = false;
@@ -90,7 +91,7 @@
     if (b.hasAttribute("data-tab")) { endTab = b.getAttribute("data-tab"); built = null; return render(); }
     if (b.id === "kkt-listen") { b.hidden = true; return kktAudio.resume(); }
     if (b.id === "kkt-copy") return kktCopy(kktPlaylistText(state.final.tracks));
-    if (b.id === "kkt-howto") return kktModal("Comment jouer ?", kktHowTo(state.mode));
+    if (b.id === "kkt-howto") return kktShowHowTo(state);
     if (b.id === "kkt-contrast") { kktToast(kktContrast.toggle() ? "Contraste élevé activé" : "Contraste normal"); return; }
   });
 
