@@ -236,9 +236,22 @@
 
   // ---------- data from the server ----------
   socket.on("gm:state", (d) => {
+    const prevLog = V && V.log; // to hear what is new (level up, forge done)
     V = d.view; lastAt = Date.now();
     if (d.info) { info = d.info; TD = null; } // TD: unpacked tree (rebuilt from the new info)
-    if (d.pull) { pullResult = d.pull; tab = "gacha"; reveal(d.pull); }
+    if (d.pull) {
+      pullResult = d.pull; tab = "gacha";
+      // the sound of the best unit of the pull
+      const best = d.pull.reduce((m, p) => Math.max(m, R.rarityOf(p.rarity).rank), 0);
+      const rid = ["commun", "rare", "epique", "legendaire"].find((id) => R.RARITY[id] && R.RARITY[id].rank === best) || (best >= R.RARITY.mythique.rank ? "mythique" : "commun");
+      sfx("pull", { exact: true }); setTimeout(() => sfx("reveal-" + rid, { exact: true }), 700);
+      reveal(d.pull);
+    }
+    if (prevLog && V && V.log && V.log[0] && (!prevLog[0] || V.log[0].t !== prevLog[0].t)) {
+      const fresh = V.log.filter((l) => !prevLog.some((o) => o.t === l.t && o.text === l.text));
+      if (fresh.some((l) => /passe niveau/.test(l.text))) sfx("levelup", { exact: true });
+      if (fresh.some((l) => /^Forge : .* terminée/.test(l.text))) sfx("craft", { exact: true });
+    }
     if (d.offline) showOffline(d.offline);
     if (treeOpen) drawTree();
     if (typing() && !d.pull) return; // keep the keyboard open; the next refresh will redraw
@@ -271,7 +284,8 @@
     Object.keys(typed).forEach((id) => { const i = root.querySelector("#" + id); if (i && !i.value) i.value = typed[id]; });
   }
   function draw() {
-    const top = `<div class="gm-res"><span>${ic("or")} ${fmt(V.gold)}</span><span style="color:var(--orb)">${ic("orbe")} ${V.orbs} Orbes</span><span>${ic("etage")} Étage ${V.dungeon.floor}</span></div>`;
+    const snd = window.GMSfx ? `<span class="gm-snd"><button class="gm-sndbtn" id="gm-snd" title="${GMSfx.muted() ? "Remettre le son" : "Couper le son"}">${GMSfx.muted() ? "🔇" : "🔊"}</button><input type="range" id="gm-vol" min="0" max="100" value="${Math.round(GMSfx.volume() * 100)}" aria-label="Volume"></span>` : "";
+    const top = `<div class="gm-res"><span>${ic("or")} ${fmt(V.gold)}</span><span style="color:var(--orb)">${ic("orbe")} ${V.orbs} Orbes</span><span>${ic("etage")} Étage ${V.dungeon.floor}</span>${snd}</div>`;
     if (!V.units.length || createOpen) { root.innerHTML = `<div class="gm">${top}${createView()}</div>`; bindCreate(); return; }
     if (mini()) { // small floating window over another game: just the fight
       root.innerHTML = miniView();
@@ -287,7 +301,8 @@
     const slot = root.querySelector("#gm-stage-slot");
     if (slot) { slot.replaceWith(sceneEl()); encInfo(); }
     if (window.GMSprite) GMSprite.upgrade(root);
-    root.querySelectorAll("[data-tab]").forEach((b) => { b.onclick = () => { tab = b.dataset.tab; pullResult = tab === "gacha" ? pullResult : null; render(); }; });
+    root.querySelectorAll("[data-tab]").forEach((b) => { b.onclick = () => { tab = b.dataset.tab; pullResult = tab === "gacha" ? pullResult : null; render(); sfx("tap", { vol: 0.4 }); }; });
+    soundState();
     bind();
   }
 
@@ -336,6 +351,10 @@
 .gm-skills{margin:6px 0;display:flex;flex-direction:column;gap:5px}
 .gm-skills>div{border-left:3px solid var(--gold);padding-left:6px}
 .gm-skills>div.locked{opacity:.55;border-color:var(--line)}
+.gm-snd{display:inline-flex!important;align-items:center;gap:6px;margin-left:auto}
+.gm-sndbtn{background:none;border:0;cursor:pointer;font:16px system-ui,"Segoe UI Emoji",sans-serif!important;padding:0 2px;line-height:1}
+.gm-snd input[type=range]{width:70px;accent-color:#ffb43a}
+body.mini .gm-snd input{display:none}
 .gm-sts span{font-family:inherit!important;display:inline-flex;align-items:center}
 .gm-sts img{width:11px;height:11px;image-rendering:pixelated}
 .gm-ft.act{transform:translateX(10px)}.gm-ft.foe.act{transform:translateX(-10px)}
@@ -476,6 +495,27 @@
     else if (name === "cast") anim(uid, "hop", 380);
   }
   function anim(uid, cls, ms) { const el = ftEl(uid); if (!el) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); setTimeout(() => el.classList.remove(cls), ms || 300); }
+  // sounds (lib/sfx.js)
+  const sfx = (name, o) => { if (window.GMSfx) GMSfx.play(name, o); };
+  function soundState() {
+    if (!window.GMSfx) return;
+    const mode = window.SIDE ? window.SIDE.mode : "full";
+    GMSfx.setAllowed(mode !== "hidden" && !document.hidden);
+    // a quiet background: the dungeon or the mine, never in the small window
+    GMSfx.ambience(mode === "full" && V ? (tab === "donjon" ? "amb-donjon" : tab === "mine" ? "amb-mine" : null) : null);
+  }
+  document.addEventListener("visibilitychange", () => soundState());
+  window.addEventListener("gn:side-mode", () => soundState());
+  const HIT_SOUND = { sword: "hit-sword", dagger: "hit-sword", lance: "hit-lance", axe: "hit-axe", bow: "hit-bow", tome: "hit-magic", staff: "hit-magic", dark: "hit-magic" };
+  function hitSound(e) {
+    if (!e.hit) return sfx("miss", { vol: 0.6 });
+    if (e.crit) sfx("crit", { vol: 0.9 });
+    if (e.el && e.el !== "phys" && e.el !== "mag") return sfx("el-" + e.el, { vol: 0.8 });
+    const a = V && V.dungeon.enc && V.dungeon.enc.team.find((u) => u.uid === e.a);
+    if (!a) return sfx("hit-monster", { vol: 0.7 });
+    const info = R.classInfo(a.cls);
+    sfx(HIT_SOUND[info && info.weapon] || "hit-sword", { vol: 0.8 });
+  }
   // visual effects (lib/fx.js): particles in the element's colours, lightning, shake, flash
   const FX = (fn, ...a) => { if (window.GMFX && scene.el && scene.el.isConnected) GMFX[fn](scene.el, ...a); };
   function applyEvent(e, silent) {
@@ -492,6 +532,7 @@
         const tag = e.thorns ? "Épines " : e.chain ? "⚡" : "";
         const txt = !e.hit ? "Raté" : e.weak === 0 ? "Immunisé" : tag + (e.crit ? "CRIT " : "") + "-" + fmt(e.dmg) + (e.weak > 1 ? "!" : e.weak && e.weak < 1 ? "↓" : "");
         popAt(e.d, txt, e.hit ? EL_COLOR[e.el] || "#fff" : "#a39fcc", e.crit || e.weak > 1);
+        if (e.chain) sfx("el-foudre", { vol: 0.6 }); else if (!e.thorns) hitSound(e);
         if (e.hit && e.dmg > 0) {
           if (e.chain) FX("bolt", ftEl(e.a), ftEl(e.d));
           else FX("hit", ftEl(e.d), e.thorns ? "phys" : e.el, e.crit || e.weak > 1);
@@ -499,24 +540,24 @@
         } else if (e.hit && e.weak === 0) FX("ring", ftEl(e.d), "#ffffff", 18);
         break;
       }
-      case "heal": setHp(e.d, e.hp); refreshUnit(e.d); if (!silent) { if (!e.leech) playOr(e.a, "cast"); popAt(e.d, "+" + fmt(e.amount), "#7dff8a"); FX("heal", ftEl(e.d)); } break;
+      case "heal": setHp(e.d, e.hp); refreshUnit(e.d); if (!silent) { if (!e.leech) playOr(e.a, "cast"); popAt(e.d, "+" + fmt(e.amount), "#7dff8a"); FX("heal", ftEl(e.d)); if (!e.leech) sfx("heal", { vol: 0.7 }); } break;
       case "dot": setHp(e.u, e.hp); refreshUnit(e.u); if (!silent) FX("dot", ftEl(e.u), e.s); if (!silent) popAt(e.u, "-" + fmt(e.dmg), e.s === "burn" ? EL_COLOR.feu : e.s === "poison" ? EL_COLOR.poison : "#ff6b6b"); break;
-      case "status": if (!silent && e.s === "freeze") FX("burst", ftEl(e.u), ["#7fe0ff", "#ffffff"], 14);
+      case "status": if (!silent && e.s === "freeze") { FX("burst", ftEl(e.u), ["#7fe0ff", "#ffffff"], 14); sfx("el-glace", { vol: 0.5, rate: 1.2 }); }
         if (!silent && e.s === "stun") FX("burst", ftEl(e.u), ["#ffe14a", "#ffffff"], 8);
         if (!silent && e.s === "rage") FX("burst", ftEl(e.u), ["#ff6b4a", "#ffb43a"], 8);
         if (U[e.u] && ST_ICON[e.s]) { U[e.u].st[e.s] = { left: ST_ICON[e.s][1], n: e.n || 1 }; refreshUnit(e.u); } break;
       case "cleanse": if (U[e.u]) { ["burn", "poison", "bleed", "freeze", "chill", "stun", "curse", "shock", "mark"].forEach((k) => delete U[e.u].st[k]); refreshUnit(e.u); } if (!silent) popAt(e.u, "Purifié", "#fff3b0"); break;
       case "skip": if (U[e.u]) { delete U[e.u].st[e.s]; refreshUnit(e.u); } if (!silent) popAt(e.u, e.s === "freeze" ? "Gelé !" : "Étourdi !", "#7fe0ff"); break;
-      case "ko": if (U[e.u]) { U[e.u].alive = false; U[e.u].st = {}; refreshUnit(e.u); } if (!silent) { if (window.GMSprite) GMSprite.play(ftEl(e.u), "death"); FX("ko", ftEl(e.u)); if (U[e.u] && U[e.u].boss) FX("shake", true); } break;
-      case "skill": if (!silent) { anim(e.a, "act", 400); playOr(e.a, "cast"); FX("ring", ftEl(e.a), "#ffe14a", 24); banner(e.name + " !", "#fff"); } break;
-      case "combo": if (!silent) { banner("COMBO : " + e.name + " !", "#ff8ad8", true); FX("ring", ftEl(e.d), "#ff8ad8", 40, 3); FX("burst", ftEl(e.d), ["#ff8ad8", "#ffffff", "#ffe14a"], 20); FX("flash", "#ff8ad8"); FX("shake", false); } break;
-      case "ult": if (!silent) { banner("ULTIME !", "#ffe14a", true); FX("flash", "#ffe14a"); FX("shake", true);
+      case "ko": if (U[e.u]) { U[e.u].alive = false; U[e.u].st = {}; refreshUnit(e.u); } if (!silent) { sfx(U[e.u] && U[e.u].side === 0 ? "ko-hero" : "ko-monster"); if (window.GMSprite) GMSprite.play(ftEl(e.u), "death"); FX("ko", ftEl(e.u)); if (U[e.u] && U[e.u].boss) FX("shake", true); } break;
+      case "skill": if (!silent) { anim(e.a, "act", 400); playOr(e.a, "cast"); FX("ring", ftEl(e.a), "#ffe14a", 24); sfx("skill", { vol: 0.8 }); banner(e.name + " !", "#fff"); } break;
+      case "combo": if (!silent) { sfx("combo"); banner("COMBO : " + e.name + " !", "#ff8ad8", true); FX("ring", ftEl(e.d), "#ff8ad8", 40, 3); FX("burst", ftEl(e.d), ["#ff8ad8", "#ffffff", "#ffe14a"], 20); FX("flash", "#ff8ad8"); FX("shake", false); } break;
+      case "ult": if (!silent) { sfx("ult", { exact: true }); banner("ULTIME !", "#ffe14a", true); FX("flash", "#ffe14a"); FX("shake", true);
         scene.el.querySelectorAll(".gm-ft.hero").forEach((h) => { FX("burst", h, window.GMFX ? GMFX.COLORS.gold : "#ffe14a", 14); FX("ring", h, "#ffe14a", 30, 3); }); const st = scene.el; st.classList.remove("ultfx"); void st.offsetWidth; st.classList.add("ultfx"); clearTimeout(st._ult); st._ult = setTimeout(() => st.classList.remove("ultfx"), 950); } break;
       case "special": if (!silent) banner(e.text, "#ff6b6b", true); break;
-      case "phase": if (U[e.u]) U[e.u].boss = { phase: e.phase }; if (!silent) { if (e.text) banner(e.text, "#ff6b6b", true); FX("flash", "#ff2040"); FX("shake", true); FX("ring", ftEl(e.u), "#ff6b6b", 50, 3); } break;
+      case "phase": if (U[e.u]) U[e.u].boss = { phase: e.phase }; if (!silent) { sfx("boss-phase", { exact: true }); if (e.text) banner(e.text, "#ff6b6b", true); FX("flash", "#ff2040"); FX("shake", true); FX("ring", ftEl(e.u), "#ff6b6b", 50, 3); } break;
       case "shield": if (U[e.u]) { U[e.u].shield = { hp: e.hp, max: e.max, el: e.el }; refreshUnit(e.u); }
-        if (!silent && e.up) { banner("Bouclier de " + EL_NAME[e.el] + " !", EL_COLOR[e.el], true); FX("ring", ftEl(e.u), EL_COLOR[e.el], 44, 3); }
-        if (!silent && !e.up && e.hp <= 0) { FX("burst", ftEl(e.u), [EL_COLOR[e.el], "#ffffff"], 26); FX("shake", true); }
+        if (!silent && e.up) { sfx("shield"); banner("Bouclier de " + EL_NAME[e.el] + " !", EL_COLOR[e.el], true); FX("ring", ftEl(e.u), EL_COLOR[e.el], 44, 3); }
+        if (!silent && !e.up && e.hp <= 0) { sfx("shield-break"); FX("burst", ftEl(e.u), [EL_COLOR[e.el], "#ffffff"], 26); FX("shake", true); }
         break;
       case "weak": if (!silent) banner("Nouveau point faible : " + EL_NAME[e.el], EL_COLOR[e.el], true); break;
       case "summon": {
@@ -526,7 +567,7 @@
         if (!silent) banner("Invocation !", "#ff6b6b");
         break;
       }
-      case "end": scene.ended = true; if (!silent) { banner(e.winner === 0 ? "Victoire !" : "Défaite…", e.winner === 0 ? "#7dff8a" : "#ff6b6b", true); if (e.winner === 0) FX("confetti"); else FX("flash", "#400010"); } break;
+      case "end": scene.ended = true; if (!silent) { banner(e.winner === 0 ? "Victoire !" : "Défaite…", e.winner === 0 ? "#7dff8a" : "#ff6b6b", true); if (e.winner === 0) FX("confetti"); else FX("flash", "#400010"); sfx(e.winner === 0 ? "victory" : "defeat", { vol: 0.7, exact: true }); } break;
       default: break;
     }
   }
@@ -562,6 +603,7 @@
     o.style.left = (w.offsetLeft + (flip ? -2 : 52)) + "px"; o.style.bottom = "34px";
     o.style.setProperty("--dx", (flip ? -10 : 10) + "px");
     sc.appendChild(o);
+    sfx("mine", { vol: 0.35 });
     setTimeout(() => o.remove(), 1200);
   }, 700);
   // ----- dungeon -----
@@ -1058,11 +1100,14 @@
       if (tapBudget < 1) return;
       tapBudget--;
       pendingTaps++;
+      sfx("tap", { vol: 0.5, gap: 30 });
       V.dungeon.ult = Math.min(V.dungeon.ultMax, V.dungeon.ult + 1.5);
       const bar = tapBtn.querySelector(".gm-ultbar>i"); if (bar) bar.style.width = Math.round((V.dungeon.ult / V.dungeon.ultMax) * 100) + "%";
       if (V.dungeon.ult >= V.dungeon.ultMax) { tapBtn.outerHTML = ultButton(V.dungeon); bind(); return; }
       tapBtn.style.filter = "brightness(1.3)"; setTimeout(() => { tapBtn.style.filter = ""; }, 80);
     });
+    const sb = $("#gm-snd"); if (sb) sb.onclick = () => { GMSfx.setMuted(!GMSfx.muted()); render(); };
+    const sv = $("#gm-vol"); if (sv) { sv.oninput = () => { GMSfx.setVolume(sv.value / 100); if (GMSfx.muted()) GMSfx.setMuted(false); }; sv.onchange = () => { sfx("coin"); sv.blur(); }; }
     const mt = $("#gm-maptier"); if (mt) mt.onchange = () => { mapTier = Number(mt.value); render(); };
     all("[data-mapmod]", (c) => { c.onchange = () => { if (c.checked) { if (mapMods.size >= 4) { c.checked = false; return toast("4 modificateurs au maximum."); } mapMods.add(c.dataset.mapmod); } else mapMods.delete(c.dataset.mapmod); render(); }; });
     const mg = $("#gm-mapgo"); if (mg) mg.onclick = () => send("mapStart", { tier: mapTier, mods: [...mapMods] });
@@ -1093,6 +1138,11 @@
     if (pendingTaps > 0) { const n = Math.min(10, pendingTaps); pendingTaps -= n; send("tap", { n }); }
   }, 400);
   setInterval(() => { if (!document.hidden) send("sync"); }, 5000);
+  setInterval(() => { // the smith's hammer while a weapon is being made
+    if (!V || tab !== "forge" || !V.forge || V.forge.left - (Date.now() - lastAt) <= 0 || document.hidden) return;
+    if (!document.querySelector(".gm-scene:not(.idle)")) return;
+    sfx("forge", { vol: 0.35 });
+  }, 1100);
   setInterval(() => { // forge countdown
     if (!V || !V.forge || tab !== "forge") return;
     const left = Math.max(0, V.forge.left - (Date.now() - lastAt));
@@ -1107,6 +1157,11 @@
   s.src = "/games/gachamax/lib/rules.js";
   s.onload = () => { R = window.GMRules; render(); };
   document.body.appendChild(s);
+  // sounds (shared with the arena)
+  const sfs = document.createElement("script");
+  sfs.src = "/games/gachamax/lib/sfx.js";
+  sfs.onload = () => { soundState(); render(); };
+  document.body.appendChild(sfs);
   // visual effects (shared with the arena)
   const fxs = document.createElement("script");
   fxs.src = "/games/gachamax/lib/fx.js";

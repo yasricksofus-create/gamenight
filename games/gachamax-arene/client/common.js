@@ -36,6 +36,8 @@ window.ARN = (function () {
   const upgrade = (root) => spriteReady.then(() => window.GMSprite && GMSprite.upgrade(root));
   // visual effects (games/gachamax/lib/fx.js, shared with the phone part)
   if (!window.GMFX) { const f = document.createElement("script"); f.src = "/games/gachamax/lib/fx.js"; document.head.appendChild(f); }
+  // sounds (games/gachamax/lib/sfx.js, shared with the phone part)
+  if (!window.GMSfx) { const f = document.createElement("script"); f.src = "/games/gachamax/lib/sfx.js"; document.head.appendChild(f); }
   // play a sprite animation; a still picture (no animated sheet) leans toward its
   // target to attack (the left side faces right, the right side faces left) and hops to cast
   const play = (box, name) => {

@@ -8,6 +8,29 @@
   root.style.maxWidth = "1200px"; root.style.alignItems = "stretch"; root.style.textAlign = "left";
   let S = null;            // host view from the server
   let units = {};          // uid -> unit (live during the battle)
+  // the sound of one battle event (lib/sfx.js; nothing plays before the first click on the TV)
+  const HIT = { sword: "hit-sword", dagger: "hit-sword", lance: "hit-lance", axe: "hit-axe", bow: "hit-bow", tome: "hit-magic", staff: "hit-magic", dark: "hit-magic" };
+  function tvSound(e) {
+    if (!window.GMSfx) return;
+    const p = (n, o) => GMSfx.play(n, o);
+    const u = (id) => units[id] || {};
+    if (e.t === "attack") {
+      if (e.chain) return p("el-foudre", { vol: 0.6 });
+      if (e.thorns) return;
+      if (!e.hit) return p("miss", { vol: 0.6 });
+      if (e.crit) p("crit", { vol: 0.9 });
+      if (e.el && e.el !== "phys" && e.el !== "mag") return p("el-" + e.el, { vol: 0.8 });
+      const a = u(e.a);
+      return p(a.cls === "monster" || a.boss ? "hit-monster" : HIT[a.weaponType] || "hit-sword", { vol: 0.8 });
+    }
+    if (e.t === "heal" && !e.leech) return p("heal", { vol: 0.7 });
+    if (e.t === "ko") return p(u(e.u).side === 0 ? "ko-hero" : "ko-monster");
+    if (e.t === "skill") return p("skill", { vol: 0.8 });
+    if (e.t === "combo") return p("combo");
+    if (e.t === "phase") return p("boss-phase", { exact: true });
+    if (e.t === "shield") return p(e.up ? "shield" : e.hp <= 0 ? "shield-break" : null);
+    if (e.t === "end") return p(e.winner === 0 ? "victory" : "defeat", { exact: true });
+  }
   const queue = [];        // events waiting to be animated
   let lastBattle = null;
   const send = (type, payload) => socket.emit("game:action", { type, payload });
@@ -139,6 +162,7 @@
     // visual effects over the whole TV screen (lib/fx.js)
     const FX = (fn, ...a) => { if (window.GMFX) GMFX[fn](document.body, ...a); };
     const shake = (strong) => { if (window.GMFX) GMFX.shake(root, strong); };
+    tvSound(e);
     if (e.t === "round") { const r = document.getElementById("arn-round"); if (r) r.textContent = "Tour " + e.n; }
     else if (e.t === "attack") {
       const a = box(e.a), d = box(e.d);

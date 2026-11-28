@@ -45,11 +45,12 @@
         const root = document.getElementById("side-root");
         const say = (t) => { root.innerHTML = '<p class="side-msg"></p>'; root.firstChild.textContent = t; };
 
-        // the drawer tells us its size: "full" or "mini" (small floating window).
+        // the drawer tells us its state: "full", "mini" (small floating window) or
+        // "hidden" (drawer closed, the game keeps running unseen: no sound!).
         // The game reads SIDE.mode and listens to the "gn:side-mode" event.
         window.addEventListener("message", (e) => {
           if (e.origin !== location.origin || !e.data || e.data.gnSide !== "mode") return;
-          window.SIDE.mode = e.data.mode === "mini" ? "mini" : "full";
+          window.SIDE.mode = e.data.mode === "mini" || e.data.mode === "hidden" ? e.data.mode : "full";
           document.body.classList.toggle("mini", window.SIDE.mode === "mini");
           window.dispatchEvent(new CustomEvent("gn:side-mode", { detail: window.SIDE.mode }));
         });

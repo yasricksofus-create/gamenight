@@ -83,7 +83,7 @@
     title.innerHTML = "";
     if (g.icon) { const im = document.createElement("img"); im.src = g.icon; im.alt = ""; im.className = "sd-ico"; title.appendChild(im); title.appendChild(document.createTextNode(g.name)); }
     else title.textContent = (g.emoji ? g.emoji + " " : "") + g.name;
-    Object.values(frames).forEach((f) => { f.style.display = "none"; });
+    Object.entries(frames).forEach(([fid, f]) => { f.style.display = "none"; if (fid !== id) post(f, "hidden"); });
     if (!frames[id]) {
       const f = document.createElement("iframe");
       f.src = "/side.html?embed=1&game=" + encodeURIComponent(id);
@@ -100,6 +100,8 @@
     snapshot = buttonsSignature();
   }
   function close() {
+    // the game keeps running in its hidden frame: tell it it is not seen (no sound, etc.)
+    Object.values(frames).forEach((f) => post(f, "hidden"));
     current = null;
     panel.classList.remove("open", "mini");
     panel.style.left = panel.style.top = panel.style.right = panel.style.bottom = "";
@@ -116,10 +118,9 @@
     if (m === "mini") placeMini(); else { panel.style.left = panel.style.top = panel.style.right = panel.style.bottom = ""; }
     tellMode();
   }
-  function tellMode() {
-    const f = current && frames[current];
-    if (f && f.contentWindow) try { f.contentWindow.postMessage({ gnSide: "mode", mode }, location.origin); } catch (e) {}
-  }
+  // modes sent to the side game: "full" (big drawer), "mini" (small window), "hidden" (drawer closed)
+  function post(f, m) { if (f && f.contentWindow) try { f.contentWindow.postMessage({ gnSide: "mode", mode: m }, location.origin); } catch (e) {} }
+  function tellMode() { post(current && frames[current], mode); }
   // ---- the small window can be dragged by its title bar; its place is remembered ----
   function placeMini(pos) {
     if (!pos) { try { pos = JSON.parse(localStorage.getItem(POS_KEY) || "null"); } catch (e) { pos = null; } }

@@ -1,0 +1,113 @@
+// sfx.js -- Gacha MAX: sound effects and ambiences (phone + TV arena).
+// Game-specific (games/gachamax/). The sounds are in games/gachamax/sounds/ (made
+// with ElevenLabs Sound Effects, see sounds/README.txt).
+//
+// Why not the engine's Sound manager (public/js/sound.js)? It is made for music:
+// one audio element per sound and the music is lowered for 2 s before each effect.
+// A fight plays several sounds per second, often the same one twice at once, so
+// this file uses Web Audio: each sound is decoded once, then any number of copies
+// can play together. Same rule as the engine: nothing plays before the first tap
+// (browsers block sound until then).
+//
+//   GMSfx.play("hit-sword", { vol: 0.8, rate: 1 })   a short effect
+//   GMSfx.ambience("amb-donjon")  /  GMSfx.ambience(null)   looping background
+//   GMSfx.setVolume(0..1), GMSfx.volume(), GMSfx.setMuted(bool), GMSfx.muted()
+//   GMSfx.setAllowed(bool)   false = the game is not seen (drawer closed): silence
+(function () {
+  if (window.GMSfx) return;
+  const DIR = "/games/gachamax/sounds/";
+  const KEY = "gm_sound"; // { v: volume, m: muted } kept in this browser
+  let prefs = { v: 0.6, m: false };
+  try { prefs = Object.assign(prefs, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch (e) {} };
+
+  let ctx = null, master = null, allowed = true;
+  const buffers = {};   // name -> Promise<AudioBuffer|null>
+  const lastAt = {};    // name -> time (ms) it last started: the same sound 40 times a second is noise
+  let playing = 0;      // effects playing right now (max 8)
+  let amb = null, ambName = null, wantAmb = null;
+
+  function ensure() {
+    if (ctx) return ctx;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    ctx = new AC();
+    master = ctx.createGain();
+    master.connect(ctx.destination);
+    applyGain();
+    return ctx;
+  }
+  function applyGain() { if (master) master.gain.value = prefs.m || !allowed ? 0 : prefs.v; }
+  // browsers allow sound only after a tap / click / key
+  const unlock = () => {
+    const c = ensure();
+    if (c && c.state === "suspended") c.resume().catch(() => {});
+    if (wantAmb && !amb) startAmb(wantAmb);
+  };
+  ["pointerdown", "keydown", "touchend"].forEach((t) => window.addEventListener(t, unlock, { passive: true }));
+
+  function load(name) {
+    if (!buffers[name]) {
+      const c = ensure();
+      buffers[name] = !c ? Promise.resolve(null) : fetch(DIR + name + ".mp3")
+        .then((r) => (r.ok ? r.arrayBuffer() : null))
+        .then((b) => (b ? new Promise((ok) => c.decodeAudioData(b, ok, () => ok(null))) : null))
+        .catch(() => null);
+    }
+    return buffers[name];
+  }
+  function play(name, o) {
+    o = o || {};
+    if (prefs.m || !allowed || !name) return;
+    const c = ensure();
+    if (!c || c.state !== "running") return;
+    const now = performance.now();
+    if (now - (lastAt[name] || 0) < (o.gap || 70) || playing >= 8) return;
+    lastAt[name] = now;
+    load(name).then((buf) => {
+      if (!buf) return;
+      const src = c.createBufferSource();
+      src.buffer = buf;
+      // a small random pitch so repeated hits do not sound copied
+      src.playbackRate.value = (o.rate || 1) * (o.exact ? 1 : 0.94 + Math.random() * 0.12);
+      const g = c.createGain();
+      g.gain.value = o.vol == null ? 1 : o.vol;
+      src.connect(g); g.connect(master);
+      playing++;
+      src.onended = () => { playing--; };
+      src.start();
+    });
+  }
+  function startAmb(name) {
+    const c = ensure();
+    if (!c || c.state !== "running") return;
+    load(name).then((buf) => {
+      if (!buf || wantAmb !== name || amb) return;
+      const src = c.createBufferSource();
+      src.buffer = buf; src.loop = true;
+      const g = c.createGain();
+      g.gain.setValueAtTime(0, c.currentTime);
+      g.gain.linearRampToValueAtTime(0.55, c.currentTime + 1.5);
+      src.connect(g); g.connect(master);
+      src.start();
+      amb = { src, g }; ambName = name;
+    });
+  }
+  function ambience(name) {
+    wantAmb = name || null;
+    if (ambName === wantAmb) return;
+    if (amb) {
+      const old = amb, c = ctx;
+      amb = null; ambName = null;
+      try { old.g.gain.setValueAtTime(old.g.gain.value, c.currentTime); old.g.gain.linearRampToValueAtTime(0, c.currentTime + 0.8); old.src.stop(c.currentTime + 0.9); } catch (e) {}
+    }
+    if (wantAmb) startAmb(wantAmb);
+  }
+  window.GMSfx = {
+    play, ambience, load,
+    volume: () => prefs.v, muted: () => prefs.m,
+    setVolume(v) { prefs.v = Math.max(0, Math.min(1, v)); save(); applyGain(); },
+    setMuted(m) { prefs.m = !!m; save(); applyGain(); },
+    setAllowed(a) { allowed = !!a; applyGain(); },
+  };
+})();
