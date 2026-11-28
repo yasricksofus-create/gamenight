@@ -358,7 +358,8 @@ async function checkContrast(label, page) {
   await checkContrast('8-host-secret-vote.png', host);
   await wait(1200);
   const secretOpen = await host.evaluate(() => document.getElementById("kkt-secret").classList.contains("open"));
-  console.log("secret panel auto-closed after vote:", !secretOpen);
+  if (!secretOpen) throw new Error("the secret panel must stay open after a vote (other options remain)");
+  await host.click("#kkt-secret-close");
   const guessBox = await phones[0].p.$("#kkt-g-title");
   if (guessBox) { await phones[0].p.fill("#kkt-g-title", "abc"); await phones[0].p.click("#kkt-g-send"); }
   await phones[0].p.screenshot({ path: path.join(SHOTS, "8-phone-mashup.png"), fullPage: true });
@@ -394,12 +395,19 @@ async function checkContrast(label, page) {
   await checkContrast("9-pc-playlist-submit", phones[2].p);
   // the Spotify tutorial ("Ponder"-like scenes) opens, steps can be clicked
   await phones[0].p.click(".kkt-pl-tuto");
+  await phones[0].p.click("[data-pdtab='pc']");   // a touch phone opens on the phone tab
   await phones[0].p.waitForSelector(".kkt-ponder .pd-win");
   await phones[0].p.click("[data-pd='2']");
   await phones[0].p.waitForSelector(".kkt-ponder .pd-chip");
   await wait(1500);
   await phones[0].p.screenshot({ path: path.join(SHOTS, "9-phone-spotify-tuto.png") });
   await checkContrast("9-phone-spotify-tuto", phones[0].p);
+  await phones[0].p.click("[data-pdtab='phone']");
+  await phones[0].p.waitForSelector(".kkt-ponder .pd-phone");
+  await phones[0].p.click("[data-pd='1']");
+  await wait(2800);
+  await phones[0].p.screenshot({ path: path.join(SHOTS, "9-phone-spotify-tuto-phone.png") });
+  await checkContrast("9-phone-spotify-tuto-phone", phones[0].p);
   await phones[0].p.click(".kkt-ponder [data-close]");
   await host.waitForFunction(() => { const b = document.getElementById("kkt-start"); return b && !b.disabled; });
   await host.click("#kkt-start");

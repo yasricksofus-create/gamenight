@@ -820,35 +820,68 @@
     { t: "Le jeu retrouve chaque son sur Deezer. Quelques-uns peuvent manquer : il te dit combien il en a trouvé.", h: `<div class="pd-found"><div class="pd-big">38 / 42</div>
       <div class="pd-gauge"><i></i></div><p>sons retrouvés ✓ · 36 gardés = 6 manches</p></div>` },
   ];
+  // Phone version: the Spotify app cannot copy a whole playlist, so the
+  // playlist is copied to Deezer with a free converter, then its link is pasted.
+  const TMM = "https://www.tunemymusic.com/fr/transfer";
+  const phone = (inner, bar) => `<div class="pd-phone"><div class="pd-pbar">${bar || ""}</div>${inner}</div>`;
+  const sheet = (app) => `<div class="pd-sheet"><div>➕ Ajouter</div><div class="pd-hit">🔗 Copier le lien</div><div>✉️ Envoyer…</div></div>
+    <div class="pd-share">⋯</div><div class="pd-click" style="left:82%;top:18%"></div><div class="pd-toast">Lien ${app} copié ✓</div>`;
+  const PONDER_PHONE = [
+    { t: "Dans l'appli <b>Spotify</b>, ouvre ta playlist, touche <b>⋯</b> puis <b>Partager → Copier le lien</b>.",
+      h: phone(`<div class="pd-phead sp">Ma playlist</div>${ROWS.slice(0, 3).map((r) => `<div class="pd-prow">${r}</div>`).join("")}` + sheet("Spotify"), "Spotify") },
+    { t: "Ouvre <b>TuneMyMusic</b> (bouton en bas), choisis <b>Spotify</b> comme source et colle le lien de ta playlist.",
+      h: phone(`<div class="pd-tiles"><div class="pd-tile on">Spotify</div><div class="pd-tile">Apple</div><div class="pd-tile">YouTube</div><div class="pd-tile">Deezer</div></div>
+        <div class="pd-field"><span>https://open.spotify.com/playlist/…</span></div><div class="pd-load sm">Charger</div>`, "🔒 tunemymusic.com") },
+    { t: "Choisis <b>Deezer</b> comme destination, connecte ton compte Deezer (gratuit) et lance le transfert.",
+      h: phone(`<p class="pd-cap">Destination</p><div class="pd-tiles"><div class="pd-tile">Spotify</div><div class="pd-tile">Apple</div><div class="pd-tile">YouTube</div><div class="pd-tile on">Deezer</div></div>
+        <div class="pd-gauge"><i></i></div><p class="pd-cap">Transfert… 42 sons</p>`, "🔒 tunemymusic.com") },
+    { t: "Dans l'appli <b>Deezer</b>, ouvre la nouvelle playlist (laisse-la <b>publique</b>), puis <b>⋯ → Partager → Copier le lien</b>.",
+      h: phone(`<div class="pd-phead dz">Ma playlist · publique</div>${ROWS.slice(0, 3).map((r) => `<div class="pd-prow">${r}</div>`).join("")}` + sheet("Deezer"), "Deezer") },
+    { t: "Reviens ici, colle le lien dans la case <b>Deezer</b>, puis « Charger ». C'est tout !",
+      h: phone(`<p class="pd-cap">💿 Ta playlist · Deezer</p><div class="pd-field"><span>https://link.deezer.com/s/…</span></div><div class="pd-load sm">Charger</div>
+        <p class="pd-cap pd-ok">✅ 36 sons gardés</p>`, "Game Night") },
+  ];
   window.kktPlTutorial = function () {
     const m = document.createElement("div");
     m.className = "kkt-modal";
+    let isPhone = false;
+    try { isPhone = matchMedia("(pointer: coarse)").matches; } catch (e) {}
     m.innerHTML = `<div class="kkt-card kkt-modal-box kkt-ponder" role="dialog" aria-modal="true">
       <h2 class="kkt-h2" style="margin-top:0">Importer depuis Spotify</h2>
+      <div class="pd-tabs"><button data-pdtab="pc">💻 Sur ordinateur</button><button data-pdtab="phone">📱 Sur téléphone</button></div>
       <p class="pd-text"></p><div class="pd-scene"></div>
-      <div class="pd-time">${PONDER.map((_, i) => `<button data-pd="${i}" aria-label="Étape ${i + 1}"><i></i></button>`).join("")}</div>
+      <div class="pd-time"></div>
       <div class="kkt-row kkt-center"><button class="kkt-btn ghost sm" data-pdprev>◀</button><button class="kkt-btn ghost sm" data-pdagain>⟲ Rejouer</button>
         <button class="kkt-btn ghost sm" data-pdnext>▶</button><button class="kkt-btn sm" data-close>J'ai compris</button></div>
-      <p class="kkt-small">📱 Sur téléphone, l'appli Spotify ne copie pas toute une playlist : passe par un ordinateur, ou copie-la vers Deezer avec
-        <a href="https://www.tunemymusic.com/fr/transfer" target="_blank" rel="noopener">TuneMyMusic</a> et colle le lien Deezer.</p></div>`;
-    const text = m.querySelector(".pd-text"), scene = m.querySelector(".pd-scene"), segs = m.querySelectorAll("[data-pd]");
-    let cur = 0, timer = null;
+      <p class="pd-foot kkt-small"></p></div>`;
+    const text = m.querySelector(".pd-text"), scene = m.querySelector(".pd-scene"), time = m.querySelector(".pd-time"), foot = m.querySelector(".pd-foot");
+    let steps = PONDER, cur = 0, timer = null;
     const STEP_MS = 4200;
     function show(i) {
-      cur = Math.max(0, Math.min(PONDER.length - 1, i));
-      text.innerHTML = `<span class="pd-n">${cur + 1}</span> ${PONDER[cur].t}`;
-      scene.innerHTML = PONDER[cur].h;            // fresh elements = the CSS animations start again
-      segs.forEach((b, k) => { b.className = k < cur ? "done" : k === cur ? "on" : ""; });
+      cur = Math.max(0, Math.min(steps.length - 1, i));
+      text.innerHTML = `<span class="pd-n">${cur + 1}</span> ${steps[cur].t}`;
+      scene.innerHTML = steps[cur].h;            // fresh elements = the CSS animations start again
+      time.querySelectorAll("[data-pd]").forEach((b, k) => { b.className = k < cur ? "done" : k === cur ? "on" : ""; });
       clearTimeout(timer);
-      if (cur < PONDER.length - 1) timer = setTimeout(() => show(cur + 1), STEP_MS);
+      if (cur < steps.length - 1) timer = setTimeout(() => show(cur + 1), STEP_MS);
     }
-    segs.forEach((b) => (b.onclick = () => show(+b.getAttribute("data-pd"))));
+    function tab(kind) {
+      steps = kind === "phone" ? PONDER_PHONE : PONDER;
+      m.querySelectorAll("[data-pdtab]").forEach((b) => b.classList.toggle("on", b.getAttribute("data-pdtab") === kind));
+      time.innerHTML = steps.map((_, i) => `<button data-pd="${i}" aria-label="Étape ${i + 1}"><i></i></button>`).join("");
+      time.querySelectorAll("[data-pd]").forEach((b) => (b.onclick = () => show(+b.getAttribute("data-pd"))));
+      foot.innerHTML = kind === "phone"
+        ? `<a class="kkt-btn sm" href="${TMM}" target="_blank" rel="noopener">Ouvrir TuneMyMusic ↗</a> Gratuit, sans rien installer. Il te faut juste un compte Deezer gratuit.`
+        : `📱 Tu n'as qu'un téléphone ? Regarde l'onglet « Sur téléphone ».`;
+      show(0);
+    }
+    m.querySelectorAll("[data-pdtab]").forEach((b) => (b.onclick = () => tab(b.getAttribute("data-pdtab"))));
     m.querySelector("[data-pdprev]").onclick = () => show(cur - 1);
     m.querySelector("[data-pdnext]").onclick = () => show(cur + 1);
     m.querySelector("[data-pdagain]").onclick = () => show(0);
     m.onclick = (e) => { if (e.target === m || e.target.hasAttribute("data-close")) { clearTimeout(timer); m.remove(); } };
     document.body.appendChild(m);
-    show(0);
+    tab(isPhone ? "phone" : "pc");
   };
 
   // End of game, under each song: who found the owner, who was fooled (and by whom).

@@ -213,7 +213,9 @@
       const el = kktPatch("kkt-secret-body", kktVotePanel(s, you, ME));
       if (el) kktWireVotePanel(el, s, you, ME, (t, p) => {
         send(t, p);
-        if (t === "vote" || t === "lock") setTimeout(closeSecret, 900); // don't leave it on screen
+        // a vote keeps the panel open (2nd song, bet, joker, title guess are still
+        // possible); only "Valider" (lock) closes it, or the ✕ button
+        if (t === "lock") setTimeout(closeSecret, 900);
       });
       // blind-test inputs: built once per round so typing is never lost
       const g = document.getElementById("kkt-secret-guess");

@@ -453,3 +453,29 @@ body.kkt-contrast .kkt-sub,body.kkt-contrast .kkt-small,body.kkt-contrast .kkt-e
 .kkt-plreveal .kkt-trk{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:6px 10px}
 .kkt-plreveal .kkt-trk .kkt-res{margin:0}
 @media (max-width:560px){.kkt-plrow-wrap .kkt-plrow{gap:12px 14px}}
+/* Spotify tutorial: computer / phone tabs and the phone scenes */
+.pd-tabs{display:flex;gap:6px;margin-bottom:8px}
+.pd-tabs button{flex:1;padding:6px;border:var(--z-line);background:var(--z-card);color:var(--z-ink);font-family:var(--z-body);font-weight:600;cursor:pointer}
+.pd-tabs button.on{background:var(--z-ink);color:var(--z-paper)}
+.pd-foot{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pd-phone{position:absolute;left:50%;top:8px;bottom:-30px;width:170px;margin-left:-85px;background:var(--z-card);border:3px solid var(--z-ink);border-radius:18px;box-shadow:5px 5px 0 var(--z-ink);overflow:hidden;font-size:.68rem;animation:pdIn .5s ease-out both}
+.pd-pbar{background:var(--z-ink);color:var(--z-paper);text-align:center;padding:4px;font-size:.62rem}
+.pd-phead{padding:10px 8px;font-family:var(--z-title);font-size:1rem;text-transform:uppercase;border-bottom:2px solid var(--z-ink)}
+.pd-phead.sp{background:var(--z-good)} .pd-phead.dz{background:var(--z-hl)}
+.pd-prow{padding:5px 8px;border-bottom:1px dashed var(--z-mute)}
+.pd-share{position:absolute;right:10px;top:30px;font-size:1.2rem;font-weight:700}
+.pd-sheet{position:absolute;left:0;right:0;bottom:30px;background:var(--z-paper);border-top:3px solid var(--z-ink);animation:pdUp .4s 1s both}
+.pd-sheet div{padding:6px 10px;border-bottom:1px dashed var(--z-mute)}
+.pd-sheet .pd-hit{animation:pdSel .3s 1.9s both;font-weight:700}
+.pd-toast{position:absolute;left:10px;right:10px;bottom:40px;background:var(--z-ink);color:var(--z-paper);text-align:center;padding:5px;animation:pdPop .3s 2.6s both}
+.pd-tiles{display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:8px}
+.pd-tile{border:2px solid var(--z-ink);padding:6px 4px;text-align:center;font-weight:600;background:var(--z-paper)}
+.pd-tile.on{animation:pdSel .3s .8s both}
+.pd-field{margin:6px 8px;border:2px solid var(--z-ink);padding:5px;background:var(--z-paper);overflow:hidden;white-space:nowrap}
+.pd-field span{display:inline-block;animation:pdType 1.2s 1.4s steps(30) both;overflow:hidden;max-width:100%}
+.pd-load.sm{margin:4px 8px;padding:3px 10px;font-size:.7rem}
+.pd-cap{margin:6px 8px;font-weight:600}
+.pd-ok{animation:pdPop .3s 3.1s both}
+.pd-phone .pd-gauge{width:auto;margin:10px 8px}
+@keyframes pdUp{from{transform:translateY(100%)}to{transform:none}}
+@keyframes pdType{from{width:0}to{width:100%}}
