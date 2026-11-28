@@ -359,6 +359,8 @@
 .gm-skills{margin:6px 0;display:flex;flex-direction:column;gap:5px}
 .gm-skills>div{border-left:3px solid var(--gold);padding-left:6px}
 .gm-skills>div.wsk{border-color:#4fa8ff}
+.gm-skico{width:20px;height:20px;image-rendering:pixelated;vertical-align:middle;margin-right:4px}
+.gm-bico{width:18px;height:18px;image-rendering:pixelated;vertical-align:middle;margin-right:6px}
 .gm-models{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin:8px 0}
 .gm-model{display:flex;gap:6px;align-items:center;text-align:left;background:#14121f;border:2px solid #3a3566;border-radius:6px;padding:4px 6px;color:inherit;cursor:pointer}
 .gm-model>span{line-height:1.7;min-width:0;overflow-wrap:anywhere}
@@ -511,9 +513,10 @@ body.mini .gm-snd input{display:none}
     scene.el.appendChild(p);
     setTimeout(() => p.remove(), 900);
   }
-  function banner(text, color, long) {
+  function banner(text, color, long, icon) {
     const b = scene.el && scene.el.querySelector(".gm-banner"); if (!b) return;
     b.textContent = text; b.style.color = color || "#ffe14a";
+    if (icon) { const im = document.createElement("img"); im.src = ui(icon); im.className = "gm-bico"; b.prepend(im); }
     b.classList.remove("on"); void b.offsetWidth; b.classList.add("on");
     clearTimeout(b._t); b._t = setTimeout(() => b.classList.remove("on"), long ? 1600 : 1000);
   }
@@ -583,7 +586,7 @@ body.mini .gm-snd input{display:none}
       case "cleanse": if (U[e.u]) { ["burn", "poison", "bleed", "freeze", "chill", "stun", "curse", "shock", "mark"].forEach((k) => delete U[e.u].st[k]); refreshUnit(e.u); } if (!silent) popAt(e.u, "Purifié", "#fff3b0"); break;
       case "skip": if (U[e.u]) { delete U[e.u].st[e.s]; refreshUnit(e.u); } if (!silent) popAt(e.u, e.s === "freeze" ? "Gelé !" : "Étourdi !", "#7fe0ff"); break;
       case "ko": if (U[e.u]) { U[e.u].alive = false; U[e.u].st = {}; refreshUnit(e.u); } if (!silent) { sfx(U[e.u] && U[e.u].side === 0 ? "ko-hero" : "ko-monster"); if (window.GMSprite) GMSprite.play(ftEl(e.u), "death"); FX("ko", ftEl(e.u)); if (U[e.u] && U[e.u].boss) FX("shake", true); } break;
-      case "skill": if (!silent) { anim(e.a, "act", 400); playOr(e.a, "cast"); FX("ring", ftEl(e.a), "#ffe14a", 24); sfx(e.sid ? "sk-" + e.sid : "skill", { vol: 0.85, fallback: "skill" }); banner(e.name + " !", "#fff"); } break;
+      case "skill": if (!silent) { anim(e.a, "act", 400); playOr(e.a, "cast"); FX("ring", ftEl(e.a), "#ffe14a", 24); sfx(e.sid ? "sk-" + e.sid : "skill", { vol: 0.85, fallback: "skill" }); banner(e.name + " !", "#fff", false, e.icon); } break;
       case "combo": if (!silent) { sfx("combo"); banner("COMBO : " + e.name + " !", "#ff8ad8", true); FX("ring", ftEl(e.d), "#ff8ad8", 40, 3); FX("burst", ftEl(e.d), ["#ff8ad8", "#ffffff", "#ffe14a"], 20); FX("flash", "#ff8ad8"); FX("shake", false); } break;
       case "ult": if (!silent) { sfx("ult", { exact: true }); banner("ULTIME !", "#ffe14a", true); FX("flash", "#ffe14a"); FX("shake", true);
         scene.el.querySelectorAll(".gm-ft.hero").forEach((h) => { FX("burst", h, window.GMFX ? GMFX.COLORS.gold : "#ffe14a", 14); FX("ring", h, "#ffe14a", 30, 3); }); const st = scene.el; st.classList.remove("ultfx"); void st.offsetWidth; st.classList.add("ultfx"); clearTimeout(st._ult); st._ult = setTimeout(() => st.classList.remove("ultfx"), 950); } break;
@@ -764,7 +767,7 @@ body.mini .gm-snd input{display:none}
     const list = (R.SKILLS && R.SKILLS[R.familyOf(u.cls)]) || [];
     if (!list.length) return "";
     const open = R.skillsFor(u.cls, u.level).map((x) => x.i);
-    return `<div class="gm-skills">${list.map((sk, i) => `<div class="${open.includes(i) ? "" : "locked"}"><b>${esc(sk.name)}</b>${open.includes(i) ? "" : ` <span class="gm-mut">(niveau ${sk.lvl})</span>`}<br><span class="gm-mut">${esc(R.skillText(sk, u.stats, u.might))}</span></div>`).join("")}</div>`;
+    return `<div class="gm-skills">${list.map((sk, i) => `<div class="${open.includes(i) ? "" : "locked"}">${sk.icon ? `<img class="gm-skico" src="${ui(sk.icon)}" alt="">` : ""}<b>${esc(sk.name)}</b>${open.includes(i) ? "" : ` <span class="gm-mut">(niveau ${sk.lvl})</span>`}<br><span class="gm-mut">${esc(R.skillText(sk, u.stats, u.might))}</span></div>`).join("")}</div>`;
   }
   // rarity tier badge (Commun … Secret)
   const stars = (rar) => { const t = R.rarityOf(rar); return `<span class="gm-rar r-${t.id}" style="color:${t.color}">${esc(t.name)}</span>`; };
@@ -790,7 +793,7 @@ body.mini .gm-snd input{display:none}
       ${skillsHtml(u)}
       <details class="gm-help"><summary>À quoi servent les stats ?</summary>${R.STATS.map((k) => `<div>${esc(STAT_HELP[k])}</div>`).join("")}</details>
       <span class="gm-mut">${u.weaponIcon ? wIcon({ icon: u.weaponIcon, tint: u.weaponTint }, 22) : ic("forge")} ${esc(u.weaponName)} (puiss. ${u.might})</span>
-      ${u.wskill ? `<div class="gm-skills"><div class="wsk"><b>${esc(u.wskill.name)}</b> <span class="gm-mut">(arme)</span><br><span class="gm-mut">${esc(u.wskill.text)}</span></div></div>` : ""}
+      ${u.wskill ? `<div class="gm-skills"><div class="wsk">${u.wskill.icon ? `<img class="gm-skico" src="${ui(u.wskill.icon)}" alt="">` : ""}<b>${esc(u.wskill.name)}</b> <span class="gm-mut">(arme)</span><br><span class="gm-mut">${esc(u.wskill.text)}</span></div></div>` : ""}
       <select class="gm-sel" data-equip="${u.id}"><option value="">Arme de base</option>${weapons.map((w) => `<option value="${w.id}" ${u.weaponId === w.id ? "selected" : ""}>${esc(w.name)} (${w.stats.might})${w.owner && w.owner !== u.id ? " — prise" : ""}</option>`).join("")}</select>
       <div class="gm-row">
         <button class="gm-btn ${u.inTeam ? "" : "alt"}" data-team="${u.id}">${u.inTeam ? "✓ Équipe" : "Équipe"}</button>

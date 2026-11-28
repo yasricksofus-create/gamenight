@@ -48,6 +48,12 @@ const ZONES = [
 ];
 const zoneOf = (floor) => ZONES[Math.floor((Math.max(1, floor) - 1) / 10) % ZONES.length];
 const ZONE_BOSS = ["Goule", "Ondin", "Minotaure", "Démon", "Troll"];
+// the guardian of each zone: its own name and picture (ui/boss-*.png, PixelLab); elements from the zone's monster
+const GUARDIANS = [
+  { name: "Liche des catacombes", img: "boss-liche.png" }, { name: "Hydre du marais", img: "boss-hydre.png" },
+  { name: "Golem de la forteresse", img: "boss-golem.png" }, { name: "Seigneur des enfers", img: "boss-demon.png" },
+  { name: "Wyrm des cimes", img: "boss-dragon.png" },
+];
 
 const PER_FLOOR = 3;             // packs to beat on a normal floor
 const MAX_SIM = 250;             // encounters simulated per update (the rest is averaged)
@@ -67,7 +73,7 @@ const MAP_MODS = {
   bouclier:{ name: "Le boss a un bouclier dès le début", loot: 15 },
 };
 const MAP_UNLOCK = 30, MAP_PACKS = 8;
-const mapFloor = (tier) => MAP_UNLOCK + 5 * tier;
+const mapFloor = (tier) => MAP_UNLOCK + 5 * (tier - 1); // tier 1 = the unlock floor
 const mapCost = (tier) => Math.round(150 * tier * tier + 100);
 const mapLoot = (mods) => mods.reduce((s, id) => s + (MAP_MODS[id] ? MAP_MODS[id].loot : 0), 0);
 
@@ -125,7 +131,11 @@ function makePack(floor, r, o) {
   const z = zoneOf(floor), foes = [];
   if (o.guardian) {
     const def = z.monsters.find((m) => m.name === ZONE_BOSS[ZONES.indexOf(z)]) || z.monsters[0];
-    foes.push(makeFoe(floor, def, r, { boss: true, uid: "f0", mods: o.mods }));
+    // a map ends on a lighter guardian (55 % HP): the map is a loot run, the real wall stays in the dungeon
+    const g = makeFoe(floor, def, r, { boss: true, uid: "f0", mods: o.mods, hpMult: o.map ? 0.55 : 1 });
+    const look = GUARDIANS[ZONES.indexOf(z)];
+    if (look) { g.name = "Gardien : " + look.name; g.img = look.img; }
+    foes.push(g);
     if (floor >= 20) [1, 2].forEach((i) => foes.push(makeFoe(floor, r.pick(z.monsters), r, { uid: "f" + i, hpMult: 0.4, mods: o.mods })));
     return foes;
   }
@@ -189,7 +199,7 @@ function newEncounter(s, H) {
     if (map && map.mods.includes("soin")) u.perks.heal = (u.perks.heal || 0) - 50;
   });
   const { r, done } = H.rngOf(s);
-  const foes = makePack(floor, r, { guardian, mods: map ? map.mods : null });
+  const foes = makePack(floor, r, { guardian, mods: map ? map.mods : null, map: !!map });
   const seed = (r() * 4294967296) >>> 0;
   done();
   const setup = { team, foes, guardian, floor };
@@ -228,16 +238,16 @@ function finishEncounter(s, H, E, now, gains) {
     s.gold += gold; s.stats.kills += E.killed.length;
     if (gains) { gains.gold += gold; gains.kills += E.killed.length; }
     H.bumpDaily(s, "kills", E.killed.length, now);
-    if (E.killed.some((k) => k.rare)) { s.stats.rares = (s.stats.rares || 0) + 1; H.dropUnique(s, now, 1, "monstre rare"); }
+    if (E.killed.some((k) => k.rare)) { s.stats.rares = (s.stats.rares || 0) + 1; H.dropUnique(s, now, 0.2, "monstre rare"); }
     // LOOT: components, sometimes a weapon (lib/loot.js)
     { const { r, done } = H.rngOf(s);
       const zone = ZONES.indexOf(zoneOf(E.floor));
       const drop = LOOT.fightDrops(E.killed, zone, E.floor, r, map ? { map: { tier: map.tier, loot: mapLoot(map.mods) } } : null);
       const w = drop.weapon ? LOOT.randomWeapon(H.uid(s, "w"), "fight", r, map ? map.tier : 0, E.floor) : null;
+      if (map && r() < 0.3) s.orbs += 1; // every pack of a map: 3 chances in 10 of an Orbe
       done();
       giveComps(s, H, drop.comps, now, gains);
       if (w) { s.weapons.push(w); H.addLog(s, `Arme trouvée : ${FORGE.name(w)} (${R.QUALITIES[w.quality].name}) !`, now); }
-      if (map) s.orbs += 1; // every pack of a map: +1 Orbe
     }
     const leveled = giveXp(s, H, xp, now, gains);
     // HP: the living get a breath (+15 %), the fallen get up with 30 %

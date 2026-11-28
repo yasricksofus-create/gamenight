@@ -2,10 +2,10 @@
 // Game-specific (games/gachamax/). Components and models are in data/forge.js.
 //
 // Chances (before the map bonus):
-//   normal monster: 30 % of one component (mostly commun)
+//   normal monster: 20 % of one component (mostly commun)
 //   rare monster:   one component, at least rare
 //   guardian / boss: two components, at least rare (épique often)
-//   a weapon: 2 % per won fight in the dungeon
+//   a weapon: 1 % per won fight in the dungeon
 // In a MAP everything is multiplied by (1 + 15 % per tier + the loot bonus of the
 // modifiers), the rarities climb with the tier, and the end chest holds components,
 // a sure weapon (at least Rare) and most of the game's Orbs.
@@ -15,7 +15,7 @@ const D = F.D;
 const W = (o) => o; // weights by rarity
 const TABLE = {
   normal: W({ commun: 75, rare: 21, epique: 3.5, legendaire: 0.5, mythique: 0 }),
-  rare:   W({ commun: 0, rare: 70, epique: 25, legendaire: 5, mythique: 0 }),
+  rare:   W({ commun: 0, rare: 76, epique: 21, legendaire: 3, mythique: 0 }),
   boss:   W({ commun: 0, rare: 50, epique: 40, legendaire: 9, mythique: 1 }),
   chest:  W({ commun: 0, rare: 55, epique: 35, legendaire: 8, mythique: 2 }),
 };
@@ -59,16 +59,16 @@ function fightDrops(killed, zone, floor, r, o) {
     const where = { boss: k.boss, map: !!map };
     if (k.boss) { add(pickComponent(rollRarity("boss", r, tier, floor), zone, r, where)); add(pickComponent(rollRarity("boss", r, tier, floor), zone, r, where)); }
     else if (k.rare) add(pickComponent(rollRarity("rare", r, tier, floor), zone, r, where));
-    else if (r() < Math.min(0.95, 0.3 * mult)) add(pickComponent(rollRarity("normal", r, tier, floor), zone, r, where));
+    else if (r() < Math.min(0.95, 0.2 * mult)) add(pickComponent(rollRarity("normal", r, tier, floor), zone, r, where));
   });
-  const weapon = r() < 0.02 * mult;
+  const weapon = r() < 0.01 * mult;
   return { comps, weapon };
 }
 // the chest at the end of a map
 function chest(tier, loot, zone, r) {
   const comps = {}, n = 3 + Math.floor(tier / 2) + Math.floor(loot / 40);
   for (let i = 0; i < n; i++) { const id = pickComponent(rollRarity("chest", r, tier, 0), zone, r, { map: true, boss: true }); comps[id] = (comps[id] || 0) + 1; }
-  const orbs = 12 + 4 * tier + Math.round(loot / 5);
+  const orbs = 3 + 2 * tier + Math.round(loot / 10);
   const secretPct = 2 + tier + loot / 10; // chance of the event's Secret unit
   return { comps, orbs, secretPct };
 }

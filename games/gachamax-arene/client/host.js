@@ -57,6 +57,14 @@
   });
 
   // ---------- views ----------
+  // a raid boss's elements: what it hits with, its weakness per phase, what it resists, its shield
+  const ELN = { phys: "Physique", mag: "Magie", feu: "Feu", glace: "Glace", foudre: "Foudre", poison: "Poison", sacre: "Sacré", ombre: "Ombre" };
+  const ELC = { phys: "#fff", mag: "#c9a8ff", feu: "#ff7a2f", glace: "#7fe0ff", foudre: "#ffe14a", poison: "#8de04f", sacre: "#fff3b0", ombre: "#b06bff" };
+  const elt = (e) => `<b style="color:${ELC[e] || "#fff"}">${ELN[e] || e}</b>`;
+  function bossEls(b) {
+    if (!b.weakEl || !b.weakEl.length) return "";
+    return `<br><span class="arn-mut" style="font-weight:400;font-size:.8rem">${b.el ? "Frappe : " + elt(b.el) + " · " : ""}Faible : ${b.weakEl.map((e, i) => "P" + (i + 1) + " " + elt(e)).join(", ")}${b.resistEl.length ? " · Résiste : " + b.resistEl.map(elt).join(", ") : ""}${b.shieldEl ? " · Bouclier : " + elt(b.shieldEl) : ""}</span>`;
+  }
   function render() {
     if (!S) return;
     // let the last blows of the fight play before showing the result
@@ -87,7 +95,7 @@
     }).join("") || '<p class="arn-mut">Personne pour l\'instant.</p>';
     const bosses = S.mode === "raid" ? `<div class="arn-card"><h3>Boss</h3><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px">${S.bosses.map((b) =>
       `<button class="arn-btn alt ${S.bossId === b.id ? "on" : ""}" data-boss="${b.id}" style="text-align:left">
-        <span class="arn-row">${art(b, 44, true)}<span><b>${esc(b.name)}</b> <span class="arn-mut">(${"★".repeat(b.level)})</span><br><span class="arn-mut" style="font-weight:400">${esc(b.desc)}</span></span></span></button>`).join("")}</div></div>` : "";
+        <span class="arn-row">${art(b, 44, true)}<span><b>${esc(b.name)}</b> <span class="arn-mut">(${"★".repeat(b.level)})</span><br><span class="arn-mut" style="font-weight:400">${esc(b.desc)}</span>${bossEls(b)}</span></span></button>`).join("")}</div></div>` : "";
     const eq = S.mode !== "raid" ? `<div class="arn-card"><label class="arn-row"><input type="checkbox" id="arn-eq" ${S.equalize ? "checked" : ""}> <b>Niveaux égalisés</b> <span class="arn-mut">(tout le monde au même niveau, armes en fer : la stratégie compte plus que le temps de jeu)</span></label></div>` : "";
     return `<div class="arn">
       <div class="arn-card"><h2>Gacha MAX — Arène</h2><div class="arn-row">${modes.map(([id, l]) => `<button class="arn-btn ${S.mode === id ? "gold" : "alt"}" data-mode="${id}">${l}</button>`).join("")}</div>

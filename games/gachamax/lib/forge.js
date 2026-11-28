@@ -10,6 +10,7 @@ const TREE = require("./tree");
 const D = require("../data/forge");
 
 const modelById = Object.fromEntries(D.MODELS.map((m) => [m.id, m]));
+D.MODELS.forEach((m) => { m.skill.icon = "skill-" + R.skillIcon(m.skill, m.type) + ".png"; }); // its icon (ui/skill-*.png)
 const compById = Object.fromEntries(D.COMPONENTS.map((c) => [c.id, c]));
 const classicOf = (type) => D.MODELS.find((m) => m.type === type);
 const passiveCount = (q) => Math.max(0, q - 2); // épique 1, légendaire 2, mythique 3

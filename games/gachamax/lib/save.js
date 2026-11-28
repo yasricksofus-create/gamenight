@@ -216,7 +216,7 @@ function view(s, now) {
       fragments: u.rosterId ? (s.fragments[u.rosterId] || 0) : 0,
       treePoints: TREE.points(u), treeFree: TREE.points(u) - u.tree.length, treeSector: TREE.sectorOf(u.cls), treeReset: TREE.resetCost(u.tree.length),
       treeSum: TREE.summary(u.tree),
-      wskill: u.weaponSkill ? { name: u.weaponSkill.name, text: R.skillText(u.weaponSkill, u.stats, R.weaponStats(u.weapon || null, R.classInfo(u.cls).weapon).might) } : null,
+      wskill: u.weaponSkill ? { name: u.weaponSkill.name, icon: u.weaponSkill.icon, text: R.skillText(u.weaponSkill, u.stats, R.weaponStats(u.weapon || null, R.classInfo(u.cls).weapon).might) } : null,
     });
   });
   return {

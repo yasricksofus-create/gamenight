@@ -388,7 +388,27 @@
   };
   // an id per skill (its sound: games/gachamax/sounds/sk-<id>.mp3)
   const slug = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-  Object.keys(SKILLS).forEach((f) => { SKILLS[f].push(...(MORE[f] || [])); SKILLS[f].forEach((sk) => { sk.id = "c-" + slug(sk.name); }); });
+  // the icon of a skill (ui/skill-<key>.png, PixelLab): from its kind, element and weapon
+  const WEAPON_ICON = { sword: "sword", dagger: "dagger", lance: "spear", axe: "axe", bow: "arrow", tome: "magic", dark: "magic", staff: "holystrike" };
+  function skillIcon(sk, weapon) {
+    const k = sk.kind;
+    if (k === "heal") return "heal";
+    if (k === "cleanse") return "purify";
+    if (k === "buff") return "warcry";
+    if (k === "taunt") return "shield";
+    if (k === "ward") return "barrier";
+    if (sk.drain) return "drain";
+    if (sk.el) return sk.el;
+    if (/charge/i.test(sk.name)) return "charge";
+    if (k === "back") return "charge";
+    if (sk.stun) return "smash";
+    if (k === "all" || k === "front") return weapon === "bow" ? "arrow" : "whirl";
+    if ((sk.hits || 0) > 1) return "multi";
+    if ((sk.crit || 0) >= 40) return "crit";
+    if (sk.pierce) return "spear";
+    return WEAPON_ICON[weapon] || "sword";
+  }
+  Object.keys(SKILLS).forEach((f) => { SKILLS[f].push(...(MORE[f] || [])); SKILLS[f].forEach((sk) => { sk.id = "c-" + slug(sk.name); sk.icon = "skill-" + skillIcon(sk, classInfo(f) ? classInfo(f).weapon : "sword") + ".png"; }); });
   // the definition behind a skill slot of a unit (class skill, or the skill of its weapon)
   const skillDef = (slot) => slot.def || (SKILLS[slot.id] && SKILLS[slot.id][slot.i]);
   const skillFlat = (sk, stats) => Math.round(Object.entries(sk.scale || {}).reduce((t, [k, c]) => t + (stats[k] || 0) * c, 0));
@@ -652,14 +672,14 @@
     const foes = aliveOf(b, 1 - a.side), allies = aliveOf(b, a.side);
     const pw = power || 1;
     if (sk.kind === "ward") { // "Bouclier de foi", "Forteresse": the whole team takes less damage
-      ev.push({ t: "skill", a: a.uid, name: sk.name, sid: sk.id });
+      ev.push({ t: "skill", a: a.uid, name: sk.name, sid: sk.id, icon: sk.icon });
       const pct = Math.min(50, Math.round(Object.entries(sk.ward).reduce((t, [k, c]) => t + (a.stats[k] || 0) * c, 0) * pw));
       allies.forEach((u) => { u.st.fort = 2; u.st.fortPct = Math.max(u.st.fortPct || 0, pct); ev.push({ t: "status", u: u.uid, s: "fort" }); });
       slot.cd = skillCd(sk, a.stats);
       return true;
     }
     if (sk.kind === "heal" || sk.kind === "cleanse") {
-      ev.push({ t: "skill", a: a.uid, name: sk.name, sid: sk.id });
+      ev.push({ t: "skill", a: a.uid, name: sk.name, sid: sk.id, icon: sk.icon });
       const base = healOf(sk, a) * pw * (1 + ((a.perks || {}).heal || 0) / 100);
       allies.forEach((u) => {
         if (sk.kind === "cleanse") { const had = BAD.filter((k) => u.st[k]); had.forEach((k) => delete u.st[k]); if (had.length) ev.push({ t: "cleanse", u: u.uid }); }
@@ -667,11 +687,11 @@
         if (amount > 0) { u.hp += amount; ev.push({ t: "heal", a: a.uid, d: u.uid, amount, hp: u.hp }); }
       });
     } else if (sk.kind === "buff") {
-      ev.push({ t: "skill", a: a.uid, name: sk.name, sid: sk.id });
+      ev.push({ t: "skill", a: a.uid, name: sk.name, sid: sk.id, icon: sk.icon });
       const pct = Math.round((sk.buff + Math.floor((a.stats[sk.buffStat] || 0) / 2)) * pw);
       allies.forEach((u) => { u.st.rage = 2; u.st.ragePct = pct; ev.push({ t: "status", u: u.uid, s: "rage" }); });
     } else if (sk.kind === "taunt") {
-      ev.push({ t: "skill", a: a.uid, name: sk.name, sid: sk.id });
+      ev.push({ t: "skill", a: a.uid, name: sk.name, sid: sk.id, icon: sk.icon });
       a.st.taunt = 2; a.guarding = true; ev.push({ t: "status", u: a.uid, s: "taunt" });
       if (sk.fort) { a.st.fort = 2; a.st.fortPct = Math.round(a.stats.def * sk.fort.def * pw); }
     } else {
@@ -680,7 +700,7 @@
       if (sk.kind === "all") targets = foes;
       else if (sk.kind === "front") { const f = foes.filter((u) => u.row === "front"); targets = f.length ? f : foes; }
       else { const t = chooseTarget(b, a, r, sk.kind); targets = t ? [t] : []; }
-      ev.push({ t: "skill", a: a.uid, name: sk.name, sid: sk.id });
+      ev.push({ t: "skill", a: a.uid, name: sk.name, sid: sk.id, icon: sk.icon });
       // the awakening-tree style wins over the skill's own element (a frost mage's fireball is made of ice)
       const o = { skill: sk.name, el: (a.perks || {}).element || sk.el, pierce: sk.pierce, crit: sk.crit, stun: sk.stun, sure: sk.sure, stacks: sk.stacks,
         flat: skillFlat(sk, a.stats), noDouble: true };
@@ -695,8 +715,11 @@
       }
     }
     slot.cd = skillCd(sk, a.stats);
+    // global cooldown: after a skill, the unit's other skills wait at least 2 rounds (skills ≈ half of the damage, not all)
+    (a.skills || []).forEach((o) => { if (o !== slot) o.cd = Math.max(o.cd, GCD); });
     return true;
   }
+  const GCD = 2;
   // which ready skill is worth using now? (null = none)
   function pickSkill(b, a, any) {
     const allies = aliveOf(b, a.side), foes = aliveOf(b, 1 - a.side);
@@ -1005,7 +1028,7 @@
   return {
     rng, clamp, round1, STATS, STAT_NAMES, WEAPONS, triangle, CLASSES, PROMOTIONS, CLASS_COLORS, CAPS, MAX_LEVEL,
     classInfo, familyOf, classColor, xpToNext, newCharacter, levelUp, giveXp, canPromote, promote,
-    SKILLS, skillDef, skillsFor, skillText, skillCd, skillFlat, AFFIXES, ELEMENT_NAMES, STATUS_NAMES, elementMult, ultimate, RARITY, RARITIES, rarityOf, gachaMaxLevel, giveXpGacha, AWAKEN_COST, AWAKEN_MAX, averageStats, gachaStats,
+    SKILLS, skillDef, skillIcon, skillsFor, skillText, skillCd, skillFlat, AFFIXES, ELEMENT_NAMES, STATUS_NAMES, elementMult, ultimate, RARITY, RARITIES, rarityOf, gachaMaxLevel, giveXpGacha, AWAKEN_COST, AWAKEN_MAX, averageStats, gachaStats,
     TIERS, QUALITIES, MAX_PLUS, UNIQUE_MULT, UNIQUE_DROP, FORGE_TYPES, forgeTypeOf, weaponStats, craftCost, upgradeCost, rollQuality,
     makeUnit, attackPreview, expectedDamage, isHealer, createBattle, step, runBattle, aliveOf,
     DUNGEON, monster, killRewards, teamDps, bossCheck, teamSustain, isHealerClass,

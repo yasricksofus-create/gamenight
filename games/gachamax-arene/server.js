@@ -106,7 +106,7 @@ function hostView(api, st) {
   const rl = roles(api, st);
   return {
     phase: st.phase, mode: st.mode, bossId: st.bossId, equalize: st.equalize,
-    bosses: BOSSES.map((b) => ({ id: b.id, name: b.name, desc: b.desc, weak: b.weak, tags: b.tags, art: b.art, level: b.level })),
+    bosses: BOSSES.map((b) => ({ id: b.id, name: b.name, desc: b.desc, weak: b.weak, tags: b.tags, art: b.art, level: b.level, el: b.el || null, weakEl: b.weakEl || [], resistEl: b.resistEl || [], shieldEl: b.shieldEl || null })),
     profilesOn: !!(api.profiles && api.profiles.enabled()),
     players: playersList(api).map((p) => {
       const s = seat(st, p.id);
@@ -167,8 +167,10 @@ function buildUnits(api, st) {
     const n = Math.max(1, sides[0].length);
     const stats = Object.assign({}, B.stats);
     stats.hp = Math.round(B.stats.hp * Math.max(0.25, n / MAX_FIELD));       // HP adapt to the number of units
+    // elemental weakness per phase, resistances, shield (phase 2) and the element of its blows (lib/rules.js)
     const boss = R.makeUnit({ uid: "boss", name: B.name, cls: "armure", stats, art: B.art,
-      boss: { phase: 1, weak: B.weak, phaseText: B.phaseText, special: B.special, id: B.id } });
+      weakEl: B.weakEl ? [B.weakEl[0]] : [], resistEl: B.resistEl || [], perks: B.el ? { element: B.el } : {},
+      boss: { phase: 1, weak: B.weak, phaseText: B.phaseText, special: B.special, id: B.id, weakByPhase: B.weakEl || null, shieldEl: B.shieldEl || null } });
     boss.tags = (B.tags || []).slice();
     boss.weaponType = B.weapon; boss.weapon = Object.assign(R.weaponStats(null, B.weapon), { might: 6 + B.level * 2 });
     boss.className = "Boss"; boss.ownerName = "";
@@ -262,6 +264,15 @@ function finishBattle(api, room) {
           if (sec) perPlayer[p.id].rewards.push("SECRET : " + sec.name);
           const uw = SV.dropUnique(save, api.now(), R.UNIQUE_DROP.raid, "boss de raid " + B.name);
           if (uw) perPlayer[p.id].rewards.push("Arme unique : " + uw.uname);
+          // real loot: boss components (2 + its level), better with the boss level (lib/loot.js)
+          const LOOT = require("../gachamax/lib/loot"), FORGE = SV.FORGE;
+          const rr = R.rng((Date.now() ^ (pid.length * 7919)) >>> 0);
+          for (let i = 0; i < 2 + (B.level || 1); i++) {
+            const id = LOOT.pickComponent(LOOT.rollRarity("boss", rr, B.level || 1, 30), 3, rr, { boss: true, map: true });
+            save.comps[id] = (save.comps[id] || 0) + 1;
+            const c = FORGE.compById[id];
+            perPlayer[p.id].rewards.push("Butin : " + c.name + " (" + FORGE.D.RARITY_NAMES[c.rarity] + ")");
+          }
           return save;
         }).catch((e) => console.error("[arene] récompense :", e.message)));
       }
