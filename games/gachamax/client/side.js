@@ -117,6 +117,28 @@
 .gm-mini .gm-tap .gm-ic{width:22px;height:22px}
 .gm-wico{object-fit:contain;image-rendering:pixelated;vertical-align:middle;margin-right:6px}
 .gm-uniq{border-color:#ff8ad8!important;box-shadow:0 0 10px rgba(255,138,216,.35),0 2px 0 #000!important}
+/* ===== mine and forge scenes: the characters at work ===== */
+.gm-scene{position:relative;height:120px;margin:0 0 8px;background:#0b0914 center bottom/auto 120px no-repeat;image-rendering:pixelated;overflow:hidden;border:2px solid #000;box-shadow:0 0 0 1px #6b4a1f}
+.gm-worker{position:absolute;bottom:8px;width:56px;height:56px}
+.gm-worker.flip{transform:scaleX(-1)}
+.gm-worker .gm-art{width:56px!important;height:56px!important;background:none!important}
+.gm-worker .gm-art:not(.gms-box){background:rgba(0,0,0,.25)!important;border-radius:6px}
+.gm-tool{position:absolute;right:-12px;bottom:18px;width:26px;height:26px;image-rendering:pixelated;transform-origin:25% 85%;animation:gmSwing .9s ease-in-out infinite}
+@keyframes gmSwing{0%,100%{transform:rotate(-60deg)}40%,52%{transform:rotate(28deg)}}
+.gm-ghost{position:absolute;bottom:14px;width:44px;height:44px;border:2px dashed rgba(255,255,255,.25);border-radius:8px;display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.4)}
+.gm-ore{position:absolute;width:7px;height:7px;border:1px solid #000;box-shadow:0 0 6px currentColor;animation:gmOre 1.1s ease-out forwards;pointer-events:none}
+@keyframes gmOre{0%{transform:translate(0,0);opacity:1}60%{opacity:1}100%{transform:translate(var(--dx,8px),-34px);opacity:0}}
+.gm-scene .gm-tag{position:absolute;left:6px;top:6px;padding:2px 6px;background:rgba(5,4,10,.7);border:1px solid #6b4a1f;color:#f3d58a}
+.gm-anvil{position:absolute;left:50%;bottom:22px;width:26px;height:26px;margin-left:-6px;image-rendering:pixelated}
+.gm-smith{left:calc(50% - 66px)}
+.gm-smith .gm-tool{animation-duration:.8s;right:-16px;bottom:16px}
+.gm-spark{position:absolute;left:calc(50% + 4px);bottom:42px;width:3px;height:3px;background:#ffd54a;box-shadow:0 0 4px #ff9a2e;opacity:0;animation:gmSpark .8s ease-out infinite}
+@keyframes gmSpark{0%,38%{opacity:0;transform:none}42%{opacity:1;transform:none}100%{opacity:0;transform:translate(var(--dx),var(--dy))}}
+.gm-glow{position:absolute;right:0;bottom:0;width:120px;height:110px;background:radial-gradient(circle at 70% 70%,rgba(255,150,40,.35),transparent 65%);animation:gmGlowF 1.6s ease-in-out infinite alternate;pointer-events:none}
+@keyframes gmGlowF{from{opacity:.6}to{opacity:1}}
+.gm-scene.idle .gm-tool,.gm-scene.idle .gm-spark{animation-play-state:paused}
+.gm-scene.idle .gm-tool{transform:rotate(-20deg)}
+@media (prefers-reduced-motion:reduce){.gm-tool,.gm-spark,.gm-ore,.gm-glow{animation:none!important}}
 .gm-rates{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));white-space:nowrap;gap:2px 8px;font-size:.8rem;margin:6px 0}
 @keyframes gmIn{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
 .gm-classes{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px}
@@ -382,6 +404,24 @@
     strikeAt = Date.now();
     heroStrike(dmgText(V.dungeon.dps * R.DUNGEON.roundSeconds / n));
   }, 100);
+  // the mine: a piece of ore jumps out now and then (colour of the best unlocked ore)
+  setInterval(() => {
+    if (!V || !R || tab !== "mine" || document.hidden) return;
+    const sc = document.getElementById("gm-mine-scene");
+    const ws = sc ? sc.querySelectorAll(".gm-worker") : [];
+    if (!ws.length) return;
+    const w = ws[Math.floor(Math.random() * ws.length)];
+    const mats = R.MATERIALS.filter((mt) => V.mine.depth >= mt.depth);
+    const mt = mats[Math.floor(Math.random() * mats.length)];
+    const o = document.createElement("i");
+    o.className = "gm-ore";
+    o.style.background = mt.color; o.style.color = mt.color;
+    const flip = w.classList.contains("flip");
+    o.style.left = (w.offsetLeft + (flip ? -2 : 52)) + "px"; o.style.bottom = "34px";
+    o.style.setProperty("--dx", (flip ? -10 : 10) + "px");
+    sc.appendChild(o);
+    setTimeout(() => o.remove(), 1200);
+  }, 700);
   let foeAt = 0;
   setInterval(() => {
     if (!V || !R || !onDonjon() || document.hidden || !V.dungeon.dps) return;
@@ -532,7 +572,12 @@
         <button class="gm-btn alt" data-mineup="${what}" ${maxed || !canPay(c) ? "disabled" : ""}>${maxed ? "Max" : costText(c)}</button></div>`;
     };
     const miners = V.units.filter((u) => u.mining);
-    return `<div class="gm-card"><h3>Ta mine</h3>
+    // miners at work: left half faces the left wall, right half the right wall
+    const spots = [22, 250, 78, 196, 136, 300];
+    const workers = miners.slice(0, 6).map((u, i) => `<div class="gm-worker ${spots[i] > 160 ? "" : "flip"}" style="left:${spots[i] - 28}px" title="${esc(u.name)}">${unitArt(u, 56)}<img class="gm-tool" src="${ui("icon-mine.png")}" alt="" style="animation-delay:${(i * 0.23).toFixed(2)}s"></div>`).join("");
+    const ghosts = Array.from({ length: Math.max(0, Math.min(6, m.slots) - miners.length) }, (_, i) => `<div class="gm-ghost" style="left:${spots[miners.length + i] - 22}px">?</div>`).join("");
+    const scene = `<div class="gm-scene" id="gm-mine-scene" style="background-image:url('${ui("mine-bg.png")}')"><span class="gm-tag">${ic("mine")} ${miners.length} mineur(s)</span>${workers}${ghosts}</div>`;
+    return `<div class="gm-card"><h3>Ta mine</h3>${scene}
       ${R.MATERIALS.map((mt) => {
         const unlocked = m.depth >= mt.depth;
         return `<div class="gm-row" style="justify-content:space-between"><span style="color:${mt.color};font-weight:700">${mt.name}</span>
@@ -553,7 +598,14 @@
   function forgeView() {
     const job = V.forge;
     const cost = R.craftCost(forgeTier);
-    return `<div class="gm-card"><h3>Forge</h3>
+    const smithU = V.team.map((id) => V.units.find((u) => u.id === id)).filter(Boolean)[0] || V.units[0];
+    const wFile = job ? "weapon-" + job.type + "-" + R.TIERS[job.tier].id + ".png" : null;
+    const sparks = [[-14, -18], [12, -22], [18, -8], [-18, -6], [4, -26]].map(([dx, dy], i) => `<i class="gm-spark" style="--dx:${dx}px;--dy:${dy}px;animation-delay:${(i * 0.03).toFixed(2)}s"></i>`).join("");
+    const scene = `<div class="gm-scene ${job ? "" : "idle"}" style="background-image:url('${ui("forge-bg.png")}')"><div class="gm-glow"></div>
+      <span class="gm-tag">${ic("forge")} ${job ? "Au travail !" : "Forge au repos"}</span>
+      ${smithU ? `<div class="gm-worker gm-smith" title="${esc(smithU.name)}">${unitArt(smithU, 56)}<img class="gm-tool" src="${ui("icon-forge.png")}" alt=""></div>` : ""}
+      ${wFile ? `<img class="gm-anvil" src="${ui(wFile)}" alt="">${sparks}` : ""}</div>`;
+    return `<div class="gm-card"><h3>Forge</h3>${scene}
       ${job ? `<p>En cours : ${esc(R.TIERS[job.tier].name)} ${esc(R.WEAPONS[job.type].name)}</p><div class="gm-bar xp"><i id="gm-fbar" style="width:${Math.round((1 - job.left / job.total) * 100)}%"></i></div><p class="gm-mut" id="gm-fleft">${Math.ceil(job.left / 1000)} s</p>` : `
       <div class="gm-row"><select class="gm-sel" id="gm-ftype">${R.FORGE_TYPES.map((t) => `<option value="${t}" ${t === forgeType ? "selected" : ""}>${esc(R.WEAPONS[t].name)}</option>`).join("")}</select>
       <select class="gm-sel" id="gm-ftier">${R.TIERS.map((t, i) => `<option value="${i}" ${i === forgeTier ? "selected" : ""}>${esc(t.name)}</option>`).join("")}</select></div>
