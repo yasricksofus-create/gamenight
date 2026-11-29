@@ -271,6 +271,7 @@ function finishEncounter(s, H, E, now, gains) {
         const cleared = D.floor;
         if (cleared % 10 === 0) H.secretRoll(s, now, R.GACHA.secretBoss, "gardien vaincu");
         if (cleared > D.best && cleared % 10 === 0) H.dropUnique(s, now, R.UNIQUE_DROP.guardian, `gardien de l'étage ${cleared}`);
+        if (cleared % 10 === 0) { const { r: jr, done: jd } = H.rngOf(s); if (jr() < 0.15) { const jw = ARMOR.randomJewel(H.uid(s, "j"), "fight", jr, 0); s.jewels.push(jw); H.addLog(s, `Joyau trouvé sur le gardien : ${ARMOR.jewelName(jw)} !`, now); } jd(); }
         if (cleared > D.best) {
           D.best = cleared;
           if (cleared % 10 === 0) { s.orbs += 10; H.addLog(s, `Gardien de l'étage ${cleared} vaincu ! +10 Orbes`, now); }
@@ -327,7 +328,9 @@ function finishMap(s, H, now, won) {
   const box = LOOT.chest(m.tier, loot, ZONES.indexOf(zoneOf(m.floor)), r);
   const w = LOOT.randomWeapon(H.uid(s, "w"), "chest", r, m.tier, m.floor);
   const arm = r() < 0.5 ? ARMOR.random(H.uid(s, "a"), "chest", r, m.tier, m.floor) : null; // 1 chest in 2: an armour piece
+  const jw = r() < 0.35 + 0.03 * m.tier ? ARMOR.randomJewel(H.uid(s, "j"), "chest", r, m.tier) : null; // a jewel for the tree sockets
   done();
+  if (jw) { s.jewels.push(jw); H.addLog(s, `Joyau trouvé dans le coffre : ${ARMOR.jewelName(jw)} (${R.QUALITIES[jw.quality].name}) !`, now); }
   if (arm) { s.armors.push(arm); H.addLog(s, `Armure trouvée : ${ARMOR.name(arm)} (${R.QUALITIES[arm.quality].name}) dans le coffre !`, now); }
   s.orbs += box.orbs;
   s.weapons.push(w);

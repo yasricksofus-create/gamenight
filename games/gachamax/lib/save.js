@@ -7,6 +7,7 @@ const ROSTER = require("../data/roster");
 const EVENTS = require("../data/events");
 const UNIQUES = require("../data/uniques");
 const ARMOR = require("./armor");
+const ASC = require("../data/ascend");
 const TREE = require("./tree");
 const DG = require("./dungeon");
 const FORGE = require("./forge");
@@ -68,7 +69,7 @@ function emptySave(now) {
     v: SAVE_VERSION, seed: (Math.random() * 4294967296) >>> 0, t: now, createdAt: now, uidSeq: 0,
     gold: 50, orbs: 10, mats: { cuivre: 0, fer: 0, argent: 0, mithril: 0, cristal: 0 },
     chars: [], gacha: [], fragments: {}, pity: 0,
-    team: [], weapons: [], armors: [], comps: {}, forge: { job: null },
+    team: [], weapons: [], armors: [], jewels: [], comps: {}, forge: { job: null },
     dungeon: { floor: 1, kills: 0, best: 0, farming: false, blocked: null, recheck: true, retreats: 0, hp: {}, enc: null, ult: 0, farmSecs: 0 },
     maps: { active: null, done: 0, best: 0 },
     mine: { depth: 1, pick: 1, carts: 1, slots: 0, miners: [], secretClock: 0 },
@@ -92,6 +93,15 @@ function normalize(s, now) {
   delete s.dungeon.thp; delete s.dungeon.mhp;
   // unique weapons: name and bonus follow data/uniques.js
   s.weapons.forEach((w) => { if (w.unique) { const def = uniqueById(w.unique); if (def) stampUnique(w, def); } });
+  // jewels (tree sockets), attribute choices, ascendances
+  if (!Array.isArray(s.jewels)) s.jewels = [];
+  { const ids = new Set(s.jewels.map((j) => j.id)), used = new Set();
+    s.chars.concat(s.gacha).forEach((u) => {
+      if (!u.attrs || typeof u.attrs !== "object") u.attrs = {};
+      const jm = u.jewels && typeof u.jewels === "object" ? u.jewels : {}; u.jewels = {};
+      Object.entries(jm).forEach(([sock, jid]) => { if (ids.has(jid) && !used.has(jid) && TREE.byId[sock] && TREE.byId[sock].socket) { u.jewels[sock] = jid; used.add(jid); } });
+      if (u.asc && typeof u.asc === "object") { if (u.asc.id && !ASC.byId[u.asc.id]) u.asc.id = null; if (!Array.isArray(u.asc.nodes)) u.asc.nodes = []; } else u.asc = { trial: false, id: null, nodes: [] };
+    }); }
   // armour (lib/armor.js): pieces, and what each hero wears (one piece per slot, one owner per piece)
   if (!Array.isArray(s.armors)) s.armors = [];
   s.armors.forEach((a) => ARMOR.normalize(a));
@@ -119,7 +129,7 @@ function normalize(s, now) {
 const uid = (s, p) => p + (++s.uidSeq).toString(36);
 const rngOf = (s) => { const r = R.rng(s.seed); return { r, done: () => { s.seed = r.state(); } }; };
 // two journals: the important things, and the loot (it would push everything else out)
-const LOOT_RE = /^(Butin :|Arme trouvée|Armure trouvée|Forge :|Recyclage auto)/;
+const LOOT_RE = /^(Butin :|Arme trouvée|Armure trouvée|Joyau trouvé|Forge :|Recyclage auto)/;
 function addLog(s, text, now) {
   const list = LOOT_RE.test(text) ? (s.lootLog = s.lootLog || []) : s.log;
   list.unshift({ at: now, text }); if (list.length > 30) list.length = 30;
@@ -160,7 +170,7 @@ function capWeapons(s, now, gains) {
 // ---------- every unit the player owns, in "unit source" form ----------
 function weaponOf(s, id) { return id ? s.weapons.find((w) => w.id === id) || null : null; }
 // stats = base + awakening tree + weapon passives; the weapon also gives a skill and maybe an element
-function withGear(s, baseStats, tree, cls, weaponId, armorMap) {
+function withGear(s, baseStats, tree, cls, weaponId, armorMap, rec) {
   const w = weaponOf(s, weaponId);
   // armour: its stats join the base (so the tree's conversions see them), its passives join the weapon's
   const pieces = Object.values(armorMap || {}).map((id) => (s.armors || []).find((a) => a.id === id)).filter(Boolean);
@@ -169,20 +179,24 @@ function withGear(s, baseStats, tree, cls, weaponId, armorMap) {
   Object.entries(worn).forEach(([k, v]) => { base[k] = Math.max(0, (base[k] || 0) + v); });
   const extra = FORGE.passiveFx(w).concat(ARMOR.passiveFx(pieces));
   if (w && w.unique && w.upassive) extra.push({ passive: w.upassive, pk: 1 + 0.05 * (w.plus || 0) });
-  const t = TREE.apply(base, tree, extra);
+  // jewels in the TAKEN sockets of the tree
+  if (rec && rec.jewels) Object.entries(rec.jewels).forEach(([sock, jid]) => { if ((tree || []).includes(sock)) ARMOR.jewelFx((s.jewels || []).find((j) => j.id === jid)).forEach((fx) => extra.push(fx)); });
+  // ascendance nodes
+  if (rec && rec.asc && rec.asc.id && ASC.byId[rec.asc.id]) { const A = ASC.byId[rec.asc.id]; rec.asc.nodes.forEach((nid) => { const n = A.nodes.find((x) => x.id === nid); if (n) extra.push({ passive: n.passive, pk: n.k }); }); }
+  const t = TREE.apply(base, tree, extra, rec && rec.attrs);
   if (w && w.el && !t.perks.element) t.perks.element = w.el; // the tree's style wins over the weapon's
   return { w, stats: t.stats, perks: t.perks, weaponSkill: FORGE.skillOf(w, R.classInfo(cls).weapon) };
 }
 function unitSources(s) {
   const out = [];
-  s.chars.forEach((c) => { const g = withGear(s, c.stats, c.tree, c.cls, c.weaponId, c.armor); out.push({ id: c.id, name: c.name, cls: c.cls, stats: g.stats, perks: g.perks, tree: c.tree || [], level: c.level,
-    kind: "created", weapon: g.w, weaponId: c.weaponId, armor: c.armor || {}, weaponSkill: g.weaponSkill, art: c.art || null }); });
+  s.chars.forEach((c) => { const g = withGear(s, c.stats, c.tree, c.cls, c.weaponId, c.armor, c); out.push({ id: c.id, name: c.name, cls: c.cls, stats: g.stats, perks: g.perks, tree: c.tree || [], level: c.level,
+    kind: "created", weapon: g.w, weaponId: c.weaponId, armor: c.armor || {}, attrs: c.attrs || {}, jewels: c.jewels || {}, asc: c.asc || null, weaponSkill: g.weaponSkill, art: c.art || null }); });
   s.gacha.forEach((ga) => {
     const e = rosterById(ga.rosterId);
     if (!e) return;
-    const g = withGear(s, R.gachaStats(e, ga.awaken, ga.level || 1), ga.tree, e.cls, ga.weaponId, ga.armor);
+    const g = withGear(s, R.gachaStats(e, ga.awaken, ga.level || 1), ga.tree, e.cls, ga.weaponId, ga.armor, ga);
     out.push({ id: ga.id, name: e.name, cls: e.cls, stats: g.stats, perks: g.perks, tree: ga.tree || [], level: ga.level || 1,
-      kind: "gacha", rarity: e.rarity, awaken: ga.awaken, rosterId: e.id, weapon: g.w, weaponId: ga.weaponId, armor: ga.armor || {}, weaponSkill: g.weaponSkill, art: e.art || null });
+      kind: "gacha", rarity: e.rarity, awaken: ga.awaken, rosterId: e.id, weapon: g.w, weaponId: ga.weaponId, armor: ga.armor || {}, attrs: ga.attrs || {}, jewels: ga.jewels || {}, asc: ga.asc || null, weaponSkill: g.weaponSkill, art: e.art || null });
   });
   return out;
 }
@@ -292,6 +306,8 @@ function view(s, now) {
       fragments: u.rosterId ? (s.fragments[u.rosterId] || 0) : 0,
       treePoints: TREE.points(u), treeFree: TREE.points(u) - u.tree.length, treeSector: TREE.sectorOf(u.cls), treeReset: TREE.resetCost(u.tree.length),
       treeSum: TREE.summary(u.tree),
+      ascInfo: (() => { const fam = R.familyOf(u.cls), a = u.asc || {}; const pts = ASC.points(u.level || 1);
+        return { family: fam, unlocked: !!a.trial, id: a.id || null, nodes: a.nodes || [], points: pts, used: (a.nodes || []).reduce((t, nid) => { const A = ASC.byId[a.id]; const n = A && A.nodes.find((x) => x.id === nid); return t + (n ? n.cost : 0); }, 0) }; })(),
       wskill: u.weaponSkill ? { name: u.weaponSkill.name, icon: u.weaponSkill.icon, text: R.skillText(u.weaponSkill, u.stats, R.weaponStats(u.weapon || null, R.classInfo(u.cls).weapon).might) } : null,
     });
   });
@@ -301,6 +317,8 @@ function view(s, now) {
       icon: lk.icon, tint: lk.tint, stats: R.weaponStats(w, w.type), quality: w.quality, owner: (src.find((u) => u.weaponId === w.id) || {}).id || null,
       skill: sk ? { name: sk.name, text: R.skillText(sk, {}, 0).replace(/ \(\+0\)/g, "") } : null,
       ptext: FORGE.passiveFx(w).concat(w.unique && w.upassive ? [{ passive: w.upassive }] : []).map((fx) => TREE.fxText(fx)), eltext: w.el ? R.ELEMENT_NAMES[w.el] : null }); }),
+    jewels: (s.jewels || []).map((j) => Object.assign({}, j, { name: ARMOR.jewelName(j), owner: (src.find((u) => Object.values(u.jewels || {}).includes(j.id)) || {}).id || null,
+      ptext: ARMOR.jewelFx(j).map((fx) => TREE.fxText(fx)) })),
     armors: (s.armors || []).map((a) => { const st = ARMOR.stats(a);
       return Object.assign({}, a, { name: ARMOR.name(a), icon: ARMOR.D.SLOTS[a.slot].icon, stats: st, stext: ARMOR.statText(st),
         owner: (src.find((u) => u.armor && u.armor[a.slot] === a.id) || {}).id || null,
@@ -323,4 +341,4 @@ function view(s, now) {
   };
 }
 
-module.exports = { ARMOR, freePoints, capWeapons, WEAPON_MAX, FORGE, TREE, UNIQUES, dropUnique, activeEvents, grantUnit, secretRoll, emptySave, normalize, advance, fight, view, unitSources, teamUnits, rosterById, ROSTER, uid, rngOf, addLog, bumpDaily, refreshDaily, weaponOf, SAVE_VERSION };
+module.exports = { ASC, ARMOR, freePoints, capWeapons, WEAPON_MAX, FORGE, TREE, UNIQUES, dropUnique, activeEvents, grantUnit, secretRoll, emptySave, normalize, advance, fight, view, unitSources, teamUnits, rosterById, ROSTER, uid, rngOf, addLog, bumpDaily, refreshDaily, weaponOf, SAVE_VERSION };

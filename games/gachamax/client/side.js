@@ -291,7 +291,7 @@
   const typing = () => { const a = document.activeElement; return !!(a && root.contains(a) && ((a.tagName === "INPUT" && a.type !== "checkbox" && a.type !== "range") || a.tagName === "SELECT")); };
   // What the player has opened must survive a redraw: folded panels (<details>), "Sûr ?"
   // buttons waiting for the 2nd tap, the scroll of the page and of the lists.
-  const keyOf = (el) => el.id ? "#" + el.id : ["data-scrap", "data-lock", "data-treset", "data-ascrap"].map((k) => el.hasAttribute(k) ? `[${k}="${el.getAttribute(k)}"]` : "").join("") || null;
+  const keyOf = (el) => el.id ? "#" + el.id : ["data-scrap", "data-lock", "data-treset", "data-ascrap", "data-ascreset", "data-jscrap"].map((k) => el.hasAttribute(k) ? `[${k}="${el.getAttribute(k)}"]` : "").join("") || null;
   function render() {
     if (!V || !R) return;
     const typed = {};
@@ -367,6 +367,8 @@
 .gm-ft.barrier .gm-hb{box-shadow:0 0 0 2px #6fe0a0,0 0 6px #6fe0a0}
 .gm-ch{font-size:9px;color:#b8a0ff;font-weight:800}
 .gm-ft.spectre img{opacity:.55;filter:hue-rotate(220deg) brightness(1.3) drop-shadow(0 0 4px #b8a0ff)}
+.gm-asc-c,.gm-asc-n{margin:4px 0;padding:5px 7px;border:1px solid var(--line);border-radius:8px;font-size:.78rem}
+.gm-asc-n.on{border-color:var(--gold);background:rgba(255,201,74,.08)}
 .gm-armor{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:4px;margin:6px 0}
 .gm-aslot{display:flex;align-items:center;gap:4px;min-width:0}.gm-aslot .gm-sel{flex:1;min-width:0;font-size:.72rem}
 .gm-build{margin:6px 0;padding:6px 8px;border:1px solid var(--line);border-radius:10px;background:rgba(0,0,0,.15)}
@@ -847,6 +849,25 @@ body.mini .gm-snd input{display:none}
     const open = R.skillsFor(u.cls, u.level).map((x) => x.i);
     return `<div class="gm-skills">${list.map((sk, i) => `<div class="${open.includes(i) ? "" : "locked"}">${sk.icon ? `<img class="gm-skico" src="${ui(sk.icon)}" alt="">` : ""}<b>${esc(sk.name)}</b>${open.includes(i) ? "" : ` <span class="gm-mut">(niveau ${sk.lvl})</span>`}<br><span class="gm-mut">${esc(R.skillText(sk, u.stats, u.might))}</span></div>`).join("")}</div>`;
   }
+  // ASCENDANCE (data/ascend.js): Épreuve, choice between the 2 of the family, then 6 nodes
+  function ascHtml(u) {
+    const A = info && info.ascend, a = u.ascInfo, P = info && info.passives;
+    if (!A || !a || !P) return "";
+    const mine = A.filter((x) => x.family === a.family);
+    const pas = (id) => P.list[id] || { name: id, text: "" };
+    let body;
+    if ((u.level || 1) < info.ascLevel) body = `<span class="gm-mut">Au niveau ${info.ascLevel} : l'Épreuve, puis une Ascendance au choix (${mine.map((x) => esc(x.name)).join(" ou ")}).</span>`;
+    else if (!a.unlocked) body = `<span class="gm-mut">Seul contre un gardien d'Épreuve : bats-le ou tiens 20 tours pour débloquer l'Ascendance.</span><div class="gm-row"><button class="gm-btn gold" data-trial="${u.id}" ${V.gold >= info.trialCost ? "" : "disabled"}>Tenter l'Épreuve (${fmt(info.trialCost)} or)</button></div>`;
+    else if (!a.id) body = `<span class="gm-mut">Épreuve réussie ! Choisis (définitif, sauf réinitialisation à 5000 or) :</span>${mine.map((x) => `<div class="gm-asc-c"><b>${esc(x.name)}</b> <span class="gm-mut">· ${esc(x.text)}</span><br><span class="gm-mut">${esc(pas(x.nodes[0].passive).text)}</span><div class="gm-row"><button class="gm-btn alt" data-ascend="${u.id}" data-asc="${x.id}">Choisir</button></div></div>`).join("")}`;
+    else {
+      const cur = A.find((x) => x.id === a.id);
+      body = `<b>${esc(cur.name)}</b> <span class="gm-mut">· ${a.used}/${a.points} point(s)</span>
+        ${cur.nodes.map((n) => { const p = pas(n.passive), took = a.nodes.includes(n.id), can = !took && a.used + n.cost <= a.points;
+          return `<div class="gm-asc-n ${took ? "on" : ""}"><b>${esc(p.name)}</b>${n.k > 1 ? ` <span class="gm-mut">×${n.k}</span>` : ""} <span class="gm-mut">(${n.cost} pt)</span><br><span class="gm-mut">${esc(p.text)}</span>${took ? "" : `<div class="gm-row"><button class="gm-btn ${can ? "gold" : "alt"}" data-asctake="${u.id}" data-node="${n.id}" ${can ? "" : "disabled"}>Prendre</button></div>`}</div>`; }).join("")}
+        <div class="gm-row"><button class="gm-btn alt" data-ascreset="${u.id}">Changer d'Ascendance (5000 or)</button></div>`;
+    }
+    return `<details class="gm-help gm-ascd"${a.unlocked && !a.id ? " open" : ""}><summary>Ascendance${a.id ? " : " + esc((A.find((x) => x.id === a.id) || {}).name || "") : ""}</summary>${body}</details>`;
+  }
   // ARMOUR: one select per slot (lib/armor.js); any class can wear any armour
   function armorSlotsHtml(u) {
     const AI = info && info.armor;
@@ -892,6 +913,7 @@ body.mini .gm-snd input{display:none}
       ${xpBar(u)}
       <div class="gm-stats">${statHtml}</div>
       ${skillsHtml(u)}
+      ${ascHtml(u)}
       ${buildHtml(u)}
       <details class="gm-help"><summary>À quoi servent les stats ?</summary>${R.STATS.map((k) => `<div>${esc(STAT_HELP[k])}</div>`).join("")}</details>
       <span class="gm-mut">${u.weaponIcon ? wIcon({ icon: u.weaponIcon, tint: u.weaponTint }, 22) : ic("forge")} ${esc(u.weaponName)} (puiss. ${u.might})</span>
@@ -940,8 +962,8 @@ body.mini .gm-snd input{display:none}
   function treeData() {
     if (TD || !info || !info.tree) return TD;
     const T = info.tree, KIND = { t: "start", s: "small", m: "major", n: "notable", k: "keystone" };
-    const nodes = T.nodes.map(([id, k, sec, x, y, name, text, style, links, weapon, icon], i) =>
-      ({ i, id, kind: KIND[k], sec, x, y, name, text, style: !!style, links, weapon: weapon || "", icon: icon || "", low: (name + " " + text).toLowerCase() }));
+    const nodes = T.nodes.map(([id, k, sec, x, y, name, text, style, links, weapon, icon, flags], i) =>
+      ({ i, id, kind: KIND[k], sec, x, y, name, text, style: !!style, links, weapon: weapon || "", icon: icon || "", attr: (flags || "").includes("a"), socket: (flags || "").includes("j"), low: (name + " " + text).toLowerCase() }));
     const byId = {};
     nodes.forEach((n) => { byId[n.id] = n; });
     TD = { nodes, byId, sectors: T.sectors, elements: T.elements, weapons: T.weapons || {}, classWeapon: T.classWeapon || {} };
@@ -1077,6 +1099,7 @@ body.mini .gm-snd input{display:none}
         // the frame first (its center is dark), then the colour / icon on top
         dots += img(n.weapon ? "tree-weapon.png" : FRAME[n.kind], n.x, n.y, r * 2.2, o || k || p || n.kind === "start" ? "" : ' opacity=".7"');
         if (n.kind === "small") dots += `<circle cx="${n.x}" cy="${n.y}" r="${r * 0.5}" fill="${o ? c : p ? "#8a84c0" : c}" opacity="${o || p ? 1 : 0.28}"/>`;
+        if (n.attr) dots += `<circle cx="${n.x}" cy="${n.y}" r="${r * 0.85}" fill="none" stroke="#ffffff" stroke-width="1.5" vector-effect="non-scaling-stroke" opacity="${o ? 0.9 : 0.35}"/>`; // attribute node: stat of your choice
         else if (n.kind !== "start" && n.icon) dots += img(n.icon, n.x, n.y, r * 1.2, o ? "" : ' opacity=".6"');
         if (k) dots += `<circle class="can" cx="${n.x}" cy="${n.y}" r="${r * 1.12}" fill="none" stroke="${c}" stroke-width="3"/>`;
         if (o && n.kind !== "small") dots += `<circle cx="${n.x}" cy="${n.y}" r="${r * 1.15}" fill="none" stroke="#ffe14a" stroke-width="2" vector-effect="non-scaling-stroke" opacity=".9"/>`;
@@ -1103,17 +1126,32 @@ body.mini .gm-snd input{display:none}
     else if (sel) {
       const n = path ? path.length : 0;
       html = `<b style="color:${col(sel)}">${esc(sel.kind === "small" ? D.sectors[sel.sec].name : sel.name)}</b> <span class="gm-mut">· ${kindName[sel.kind]}${sel.style ? " · change ton style" : ""}</span><br>${esc(sel.text || (sel.i === start ? "Ton point de départ." : "Départ d'une autre classe."))}
+        ${owned.has(sel.i) && sel.attr ? `<br><span class="gm-mut">Choisi : <b>${esc(STAT_LABEL[(u.attrs || {})[sel.id] || "hp"])}</b> ${((u.attrs || {})[sel.id] || "hp") === "hp" ? "+10" : "+5"}</span>` : ""}
+        ${owned.has(sel.i) && sel.socket ? jewelPicker(u, sel) : ""}
+        ${!owned.has(sel.i) && path && path.some((i) => D.nodes[i].attr) ? `<div class="gm-row"><span class="gm-mut">${path.filter((i) => D.nodes[i].attr).length} nœud(s) d'attribut sur le chemin :</span><select class="gm-sel" id="gm-tstat">${R.STATS.map((k) => `<option value="${k}" ${k === treeStat ? "selected" : ""}>${esc(STAT_LABEL[k])} ${k === "hp" ? "+10" : "+5"}</option>`).join("")}</select></div>` : ""}
         <div class="gm-row">${owned.has(sel.i) ? `<span class="gm-mut">${sel.i === start ? "Départ" : "✓ Pris"}</span>`
           : path ? `<button class="gm-btn gold" id="gm-ttake" ${n <= u.treeFree ? "" : "disabled"}>Prendre (${n} point${n > 1 ? "s" : ""})</button>${n > u.treeFree ? `<span class="gm-mut">Il te manque ${n - u.treeFree} point(s).</span>` : ""}`
           : !nodeAllowed(sel) ? `<span style="color:var(--bad)">Réservé : ${esc(D.weapons[sel.weapon] || sel.weapon)}. Ton arme : ${esc(D.weapons[treeWeapon] || "?")}.</span>`
           : `<span class="gm-mut">On ne peut pas le prendre.</span>`}</div>`;
     } else html = `<span class="gm-mut">Glisse pour te déplacer, pince ou +/− pour zoomer. Touche un nœud : le chemin s'affiche. Les nœuds entourés de pointillés changent ton style de dégâts. 1 point par niveau, +5 par éveil.${treeSearch ? ` · ${hits} résultat(s)` : ""}</span>
-        <div class="gm-tleg">${D.sectors.map((s) => `<span style="color:${s.color}">■ ${esc(s.name)}</span>`).join("")}<span>◆ clé de voûte</span><span>Nœuds d'arme : ${esc(D.weapons[treeWeapon] || "?")} seulement (les autres sont grisés)</span></div>`;
+        <div class="gm-tleg">${D.sectors.map((s) => `<span style="color:${s.color}">■ ${esc(s.name)}</span>`).join("")}<span>◆ clé de voûte</span><span>○ cerclé : +5 au choix</span><span>💎 Joyau : emplacement de joyau</span><span>Nœuds d'arme : ${esc(D.weapons[treeWeapon] || "?")} seulement (les autres sont grisés)</span></div>`;
     const inf = ov.querySelector(".gm-tinfo");
     inf.innerHTML = html;
-    const tk = inf.querySelector("#gm-ttake"); if (tk) tk.onclick = () => send("treeTake", { id: u.id, node: sel.id });
+    const ts = inf.querySelector("#gm-tstat"); if (ts) ts.onchange = () => { treeStat = ts.value; };
+    const tk = inf.querySelector("#gm-ttake"); if (tk) tk.onclick = () => send("treeTake", { id: u.id, node: sel.id, stat: treeStat });
+    const jp = inf.querySelector("#gm-tjewel"); if (jp) jp.onchange = () => send("socketJewel", { unitId: u.id, socket: sel.id, id: jp.value || null });
     const rs = inf.querySelector("#gm-treset");
     if (rs) rs.onclick = () => { if (rs.dataset.armed) { send("treeReset", { id: u.id }); treeSel = -1; } else { rs.dataset.armed = "1"; rs.textContent = "Sûr ?"; } };
+  }
+
+  let treeStat = "hp"; // the stat chosen for the attribute nodes (PoE2)
+  const STAT_LABEL = { hp: "PV", str: "Force", mag: "Magie", skl: "Technique", spd: "Vitesse", lck: "Chance", def: "Défense", res: "Résistance" };
+  function jewelPicker(u, sel) {
+    const cur = (u.jewels || {})[sel.id];
+    const list = (V.jewels || []).slice().sort((a, b) => b.quality - a.quality);
+    const j = list.find((x) => x.id === cur);
+    return `<div class="gm-row"><select class="gm-sel" id="gm-tjewel"><option value="">— aucun joyau —</option>${list.map((x) => `<option value="${x.id}" ${x.id === cur ? "selected" : ""}>${esc(x.name)} (${esc(QNAME(x.quality))})${x.owner && x.id !== cur ? " — pris" : ""}</option>`).join("")}</select></div>
+      ${j ? `<span class="gm-mut">${j.ptext.map(esc).join(" · ")}</span>` : list.length ? "" : `<span class="gm-mut">Aucun joyau : ils tombent dans les coffres des cartes et sur les gardiens.</span>`}`;
   }
 
   // ----- mine -----
@@ -1266,6 +1304,10 @@ body.mini .gm-snd input{display:none}
       ${job ? `<p class="gm-mut">La forge est occupée (${Math.ceil(job.left / 1000)} s).</p>` : recipe}</div>
       <div class="gm-card"><h3>Panoplies uniques</h3><p class="gm-mut">Jamais forgées : elles tombent sur les gardiens, les raids et les cartes. Chaque pièce a son passif unique, et la panoplie donne plus avec 2 et 4 pièces sur le même héros.</p>
         ${AI.sets.map((st) => { const have = V.armors.filter((a) => a.set === st.id).length; return `<div><b style="color:#ff8ad8">${esc(st.name)}</b> <span class="gm-mut">(${have}/4)</span><br><span class="gm-mut">2 pièces : ${esc(st.bonus[2])}<br>4 pièces : ${esc(st.bonus[4])}</span></div>`; }).join("")}</div>
+      <div class="gm-card"><h3>Joyaux (${(V.jewels || []).length})</h3><p class="gm-mut">Se placent dans les emplacements « Joyau » de l'arbre d'éveil (touche l'emplacement une fois pris). Coffres des cartes et gardiens.</p>
+        ${(V.jewels || []).slice().sort((a, b) => b.quality - a.quality).map((j) => { const q = R.QUALITIES[j.quality] || R.QUALITIES[0], o = j.owner ? V.units.find((x) => x.id === j.owner) : null;
+          return `<div class="gm-unit" style="margin-bottom:6px"><b style="color:${q.color}">💎 ${esc(j.name)}</b> <span class="gm-mut">${esc(q.name)}${o ? " · sur " + esc(o.name) : ""}</span><br><span class="gm-mut">${j.ptext.map(esc).join(" · ")}</span>
+            <div class="gm-row"><button class="gm-btn alt" data-jscrap="${j.id}">Briser (cristal)</button></div></div>`; }).join("") || '<span class="gm-mut">Aucun joyau pour l\'instant.</span>'}</div>
       <div class="gm-card"><h3>Tes armures (${V.armors.length}/${V.weaponMax || 120})</h3>
         <div class="gm-row"><button class="gm-btn alt" id="gm-ascrapall">Recycler les Communes et Peu communes libres (${cheap})</button></div>
         ${list.map((a) => { const q = R.QUALITIES[a.quality] || R.QUALITIES[0], o = worn(a);
@@ -1382,6 +1424,11 @@ body.mini .gm-snd input{display:none}
     }; });
     all("[data-mine]", (b) => { b.onclick = () => send("mineAssign", { id: b.dataset.mine, on: !V.units.find((u) => u.id === b.dataset.mine).mining }); });
     all("[data-equip]", (s) => { s.onchange = () => send("equip", { unitId: s.dataset.equip, weaponId: s.value || null }); });
+    all("[data-trial]", (b) => { b.onclick = () => send("trial", { unitId: b.dataset.trial }); });
+    all("[data-ascend]", (b) => { b.onclick = () => send("ascend", { unitId: b.dataset.ascend, asc: b.dataset.asc }); });
+    all("[data-asctake]", (b) => { b.onclick = () => send("ascTake", { unitId: b.dataset.asctake, node: b.dataset.node }); });
+    all("[data-ascreset]", (b) => { b.onclick = () => { if (b.dataset.armed) send("ascReset", { unitId: b.dataset.ascreset }); else { b.dataset.armed = "1"; b.textContent = "Sûr ? (5000 or)"; } }; });
+    all("[data-jscrap]", (b) => { b.onclick = () => { if (b.dataset.armed) send("scrapJewel", { id: b.dataset.jscrap }); else { b.dataset.armed = "1"; b.textContent = "Sûr ?"; } }; });
     all("[data-aequip]", (s) => { s.onchange = () => send("equipArmor", { unitId: s.dataset.aequip, slot: s.dataset.aslot, id: s.value || null }); });
     all("[data-fmode]", (b) => { b.onclick = () => { forgeMode = b.dataset.fmode; render(); }; });
     const asl = $("#gm-aslot"); if (asl) asl.onchange = () => { armSlot = asl.value; render(); };

@@ -396,7 +396,27 @@ function scaled(fx, r) {
       link(near.id, mid.id); link(mid.id, k.id);
     });
   });
+  // 8. ATTRIBUTE NODES (as in PoE2): 1 small node in 4 gives +5 in the stat the player
+  //    picks when taking it (+10 PV for PV). Chosen per hero: rec.attrs = { nodeId: "str" }.
+  const hash = (t) => { let h = 7; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) >>> 0; return h; };
+  NODES.forEach((n) => { if (n.kind === "small" && !n.weapon && hash(n.id) % 4 === 0 && Math.hypot(n.x, n.y) > 250) { n.attr = true; n.fx = {}; } });
+  // 9. JEWEL SOCKETS (as in PoE): 3 per sector, beside notables; a jewel (lib/armor.js)
+  //    set in a taken socket gives its passives. rec.jewels = { socketId: jewelId }.
+  SECTORS.forEach((s) => {
+    const list = NODES.filter((n) => n.kind === "notable" && n.sector === s.id && !n.style && !n.weapon).sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y));
+    [0.3, 0.55, 0.8].forEach((f, j) => {
+      const host = list[Math.floor(f * (list.length - 1))];
+      if (!host) return;
+      const d = Math.hypot(host.x, host.y) || 1, a = Math.atan2(host.y, host.x) + (j % 2 ? 0.05 : -0.05);
+      const sock = add({ id: "jw-" + s.id + "-" + j, kind: "notable", sector: s.id, name: "Joyau", socket: true, fx: {}, x: Math.round(Math.cos(a) * (d + 95)), y: Math.round(Math.sin(a) * (d + 95)) });
+      link(host.id, sock.id);
+    });
+  });
   NODES.forEach((n) => { n.text = (n.weapon ? WEAPON_NAMES[n.weapon] + " seulement : " : "") + fxText(n.fx); n.icon = iconOf(n); });
+  NODES.forEach((n) => {
+    if (n.attr) n.text = "+5 dans la stat de ton choix (ou +10 PV), choisie en le prenant";
+    if (n.socket) { n.text = "Emplacement de joyau : insère un joyau (butin des cartes et des gardiens) pour gagner ses passifs."; n.icon = "comp-cristal.png"; }
+  });
 })();
 // picture shown in the node (games/gachamax/ui/)
 function iconOf(n) {
@@ -465,8 +485,10 @@ function clean(cls, taken) {
 const NUM = ["dmg", "heal", "hp", "hit", "crit", "mine", "gold", "pierce", "leech", "thorns", "armor", "dodge", "execute", "regen", "chain"];
 const FLAG = ["multi", "smite", "alwaysHit", "noCrit"];
 // extra: more effects in the same format (the passives of the weapon, lib/forge.js)
-function bonus(taken, extra) {
+function bonus(taken, extra, attrs) {
   const b = { stats: {}, element: null, conv: null, pass: [] };
+  // attribute nodes: the stat chosen by the player (lib/tree.js step 8)
+  (taken || []).forEach((id) => { const n = byId[id]; if (n && n.attr) { const st = (attrs && R.STATS.includes(attrs[id]) && attrs[id]) || "hp"; b.stats[st] = (b.stats[st] || 0) + (st === "hp" ? 10 : 5); } });
   NUM.forEach((k) => { b[k] = 0; });
   const elw = {};
   (taken || []).map((id) => byId[id]).concat((extra || []).map((fx) => ({ fx, kind: "extra" }))).forEach((n) => {
@@ -484,8 +506,8 @@ function bonus(taken, extra) {
   Object.entries(elw).forEach(([el, w]) => { if (w >= best) { best = w; b.element = el; } });
   return b;
 }
-function apply(stats, taken, extra) {
-  const b = bonus(taken, extra);
+function apply(stats, taken, extra, attrs) {
+  const b = bonus(taken, extra, attrs);
   const out = Object.assign({}, stats);
   Object.entries(b.stats).forEach(([k, v]) => { out[k] = Math.max(0, (out[k] || 0) + v); });
   if (b.hp) out.hp = Math.max(1, Math.round(out.hp * (1 + b.hp / 100)));
@@ -512,9 +534,9 @@ function data() {
     sectors: SECTORS.map((s) => ({ id: s.id, name: s.name, color: s.color })),
     elements: ELEMENTS,
     weapons: WEAPON_NAMES, classWeapon: Object.fromEntries(Object.keys(R.CLASSES).concat(Object.keys(R.PROMOTIONS)).map((c) => [c, weaponOf(c)])),
-    // [id, kind, sectorIndex, x, y, name ("" for small nodes), text, style(0/1), links as indexes, weapon ("" = any), icon]
+    // [id, kind, sectorIndex, x, y, name ("" for small nodes), text, style(0/1), links as indexes, weapon ("" = any), icon, flags ("a" attribute node, "j" jewel socket)]
     nodes: NODES.map((n) => [n.id, KIND[n.kind], SECTORS.findIndex((s) => s.id === n.sector), n.x, n.y,
-      n.kind === "small" ? "" : n.name, n.text, n.style ? 1 : 0, n.links.map((l) => idx[l]), n.weapon || "", n.icon || ""]),
+      n.kind === "small" ? "" : n.name, n.text, n.style ? 1 : 0, n.links.map((l) => idx[l]), n.weapon || "", n.icon || "", (n.attr ? "a" : "") + (n.socket ? "j" : "")]),
   };
   return cached;
 }

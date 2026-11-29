@@ -102,4 +102,20 @@ function info() {
     sets: D.SETS.map((x) => ({ id: x.id, name: x.name, kind: x.kind, bonus: Object.fromEntries(Object.entries(x.bonus).map(([n, pid]) => [n, PS.BY_ID[pid] ? PS.BY_ID[pid].text.replace(/^PANOPLIE : /, "") : ""])) })),
   };
 }
-module.exports = { D, SLOT_IDS, KIND_IDS, stats, statText, make, random, uniquePiece, allUniques, name, passiveFx, wornStats, normalize, cost, upgradeCost, info };
+// ---------- JEWELS (sockets of the awakening tree, lib/tree.js step 9) ----------
+// { id, jewel: true, quality, passives: [ids] }: 1 passive (commune, peu commune), 2 (rare,
+// épique), 3 (légendaire and better), any family; stronger with the quality.
+const JEWEL_POOL = PS.LIST.filter((p) => p.src.includes("t") && p.src !== "k").map((p) => p.id);
+function makeJewel(id, quality, r) {
+  const n = quality >= 4 ? 3 : quality >= 2 ? 2 : 1, out = [];
+  while (out.length < n) { const p = JEWEL_POOL[Math.floor(r() * JEWEL_POOL.length)]; if (!out.includes(p)) out.push(p); }
+  return { id, jewel: true, quality, passives: out };
+}
+const randomJewel = (id, why, r, mapTier) => makeJewel(id, require("./loot").rollQualityFor(why, r, mapTier || 0), r);
+const jewelFx = (j) => (j && Array.isArray(j.passives) ? j.passives.filter((id) => PS.BY_ID[id]).map((id) => ({ passive: id, pk: Math.round((1 + 0.1 * (j.quality || 0)) * 10) / 10 })) : []);
+function jewelName(j) {
+  const p = PS.BY_ID[(j.passives || [])[0]], fam = p ? PS.FAMILIES[p.fam[0]] : null;
+  return `Joyau ${fam ? "de " + fam.name.toLowerCase() : ""} (${(j.passives || []).length} passif${(j.passives || []).length > 1 ? "s" : ""})`;
+}
+
+module.exports = { makeJewel, randomJewel, jewelFx, jewelName, D, SLOT_IDS, KIND_IDS, stats, statText, make, random, uniquePiece, allUniques, name, passiveFx, wornStats, normalize, cost, upgradeCost, info };

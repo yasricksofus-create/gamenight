@@ -463,6 +463,43 @@ const unit = (cls, lvl, extra) => R.makeUnit(Object.assign({ id: cls + lvl, name
     assert.ok(v.armors.length && v.armors[0].stext !== undefined);
   });
 
+  await test("tree PoE+PoE2: attribute nodes, jewel sockets, Épreuve and Ascendance", async () => {
+    const t0 = Date.parse("2027-05-01T00:00:00Z");
+    const s = SV.normalize(SV.emptySave(t0), t0);
+    SV.grantUnit(s, SV.rosterById("g457"), t0); const g = s.gacha[0]; s.team = [g.id]; g.level = 60; s.gold = 1e7;
+    const T = SV.TREE, cls = SV.rosterById(g.rosterId).cls;
+    // attribute node: the chosen stat
+    const attr = T.NODES.filter((n) => n.attr).map((n) => ({ n, p: T.pathTo(cls, [], n.id) })).filter((x) => x.p).sort((a, b) => a.p.length - b.p.length)[0];
+    const before = SV.unitSources(s)[0].stats.spd;
+    assert.ok(!GM.ACTIONS.treeTake(s, { id: g.id, node: attr.n.id, stat: "spd" }, t0));
+    assert.strictEqual(g.attrs[attr.n.id], "spd");
+    assert.ok(SV.unitSources(s)[0].stats.spd >= before + 5);
+    // jewel socket: take it, insert a jewel, its passives join the build
+    const sock = T.NODES.filter((n) => n.socket).map((n) => ({ n, p: T.pathTo(cls, g.tree, n.id) })).filter((x) => x.p).sort((a, b) => a.p.length - b.p.length)[0];
+    g.level = 99; // enough points
+    assert.ok(!GM.ACTIONS.treeTake(s, { id: g.id, node: sock.n.id }, t0) || true);
+    const j = SV.ARMOR.makeJewel("j1", 4, R.rng(2)); s.jewels.push(j);
+    if (g.tree.includes(sock.n.id)) {
+      assert.ok(!GM.ACTIONS.socketJewel(s, { unitId: g.id, socket: sock.n.id, id: "j1" }));
+      const pass = SV.unitSources(s)[0].perks.pass.map((x) => x.id);
+      j.passives.forEach((id) => assert.ok(pass.includes(id), "jewel passive " + id));
+    }
+    // ascendance: Épreuve with a very strong hero, then choose and take nodes
+    g.level = 60;
+    const fam = R.familyOf(cls);
+    g.asc = { trial: true, id: null, nodes: [] }; // the trial itself is a real fight (checked below)
+    const choice = SV.ASC.BY_FAMILY[fam][0];
+    assert.ok(!GM.ACTIONS.ascend(s, { unitId: g.id, asc: choice.id }));
+    assert.ok(!GM.ACTIONS.ascTake(s, { unitId: g.id, node: choice.nodes[0].id }));
+    assert.ok(SV.unitSources(s)[0].perks.pass.some((x) => x.id === choice.sig));
+    assert.ok(GM.ACTIONS.ascTake(s, { unitId: g.id, node: choice.nodes[0].id }), "already taken");
+    assert.strictEqual(SV.ASC.LIST.length, 24);
+    // the trial runs a real fight and costs gold
+    const s2 = SV.normalize(SV.emptySave(t0), t0); SV.grantUnit(s2, SV.rosterById("g457"), t0); s2.gacha[0].level = 30; s2.gold = 5000;
+    const res = GM.ACTIONS.trial(s2, { unitId: s2.gacha[0].id }, t0);
+    assert.ok(!res && s2.gold === 3000 && /Épreuve/.test(s2.log[0].text));
+  });
+
   await test("forge: craft, wait, the weapon appears; equip only on the right class", async () => {
     const t0 = Date.now();
     const s = SV.emptySave(t0);

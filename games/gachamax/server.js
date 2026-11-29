@@ -286,6 +286,7 @@ const ACTIONS = {
     const own = u && (s.chars.find((c) => c.id === u.id) || s.gacha.find((g) => g.id === u.id));
     if (!own) return "Personnage inconnu.";
     const T = SV.TREE;
+    if (!Array.isArray(own.tree)) own.tree = [];
     const free = T.points(u) - own.tree.length;
     if (free <= 0) return "Plus de point : 1 point par niveau (+5 par éveil).";
     // the whole shortest path to the node (from the start or a node already taken)
@@ -293,6 +294,10 @@ const ACTIONS = {
     if (!path) return "Ce nœud ne peut pas être pris.";
     if (path.length > free) return `Il faut ${path.length} points pour y aller (tu en as ${free}).`;
     path.forEach((id) => own.tree.push(id));
+    // attribute nodes (PoE2) of the path: the stat chosen on the phone (PV if none)
+    own.attrs = own.attrs || {};
+    const st = R.STATS.includes(p.stat) ? p.stat : "hp";
+    path.forEach((id) => { if (T.byId[id].attr && !own.attrs[id]) own.attrs[id] = st; });
     s.dungeon.recheck = true;
     path.map((id) => T.byId[id]).filter((n) => n.kind === "keystone" || n.kind === "notable").forEach((n) => SV.addLog(s, `${u.name} éveille « ${n.name} » !`, now));
   },
@@ -302,7 +307,84 @@ const ACTIONS = {
     const cost = SV.TREE.resetCost(own.tree.length);
     if (s.gold < cost) return `Il faut ${cost} or.`;
     s.gold -= cost;
-    own.tree = [];
+    own.tree = []; own.attrs = {}; own.jewels = {};
+    s.dungeon.recheck = true;
+  },
+  // ----- jewels (sockets of the tree) -----
+  socketJewel(s, p) {
+    const own = s.chars.find((c) => c.id === p.unitId) || s.gacha.find((g) => g.id === p.unitId);
+    if (!own) return "Personnage inconnu.";
+    const sock = SV.TREE.byId[p.socket];
+    if (!sock || !sock.socket) return "Ce n'est pas un emplacement de joyau.";
+    if (!(own.tree || []).includes(sock.id)) return "Prends d'abord cet emplacement dans l'arbre.";
+    own.jewels = own.jewels || {};
+    if (!p.id) { delete own.jewels[sock.id]; s.dungeon.recheck = true; return; }
+    const j = s.jewels.find((x) => x.id === p.id);
+    if (!j) return "Joyau inconnu.";
+    s.chars.concat(s.gacha).forEach((u) => { Object.keys(u.jewels || {}).forEach((k) => { if (u.jewels[k] === j.id) delete u.jewels[k]; }); }); // one place
+    own.jewels[sock.id] = j.id;
+    s.dungeon.recheck = true;
+  },
+  scrapJewel(s, p) {
+    const j = s.jewels.find((x) => x.id === p.id);
+    if (!j) return "Joyau inconnu.";
+    s.chars.concat(s.gacha).forEach((u) => { Object.keys(u.jewels || {}).forEach((k) => { if (u.jewels[k] === j.id) delete u.jewels[k]; }); });
+    s.jewels = s.jewels.filter((x) => x !== j);
+    s.comps["cristal-brut"] = (s.comps["cristal-brut"] || 0) + 1 + Math.floor(j.quality / 2);
+  },
+  // ----- ascendances (data/ascend.js) -----
+  // the ÉPREUVE: the hero alone against a trial guardian; a win unlocks the Ascendance
+  trial(s, p, now) {
+    const A = SV.ASC;
+    const own = s.chars.find((c) => c.id === p.unitId) || s.gacha.find((g) => g.id === p.unitId);
+    const src = SV.unitSources(s).find((u) => u.id === p.unitId);
+    if (!own || !src) return "Personnage inconnu.";
+    if ((src.level || 1) < A.LEVEL) return `Il faut le niveau ${A.LEVEL}.`;
+    if (own.asc && own.asc.trial) return "Épreuve déjà réussie.";
+    if (s.gold < A.TRIAL_COST) return `Il faut ${A.TRIAL_COST} or.`;
+    s.gold -= A.TRIAL_COST;
+    const DG = require("./lib/dungeon");
+    const { r, done } = SV.rngOf(s);
+    const floor = Math.max(10, (src.level || 30) - 8);
+    const foes = DG.makePack(floor, r, { guardian: true, map: true }).slice(0, 1);
+    const hero = R.makeUnit(src); hero.uid = "h";
+    // win = beat it OR still stand after 20 rounds (tanks and healers can pass too)
+    const b = R.createBattle([[hero], foes], { seed: Math.floor(r() * 1e9), maxRounds: 20, timeoutWinner: 0 });
+    R.runBattle(b, 5000);
+    done();
+    own.asc = own.asc || { trial: false, id: null, nodes: [] };
+    const boss = b.units.find((u) => u.side === 1);
+    if (b.winner === 0) { own.asc.trial = true; SV.addLog(s, `${src.name} réussit l'Épreuve contre ${boss.name} ! Choisis son Ascendance.`, now); }
+    else SV.addLog(s, `${src.name} rate l'Épreuve contre ${boss.name} (il lui restait ${Math.round(100 * boss.hp / boss.maxHp)} % de PV). Renforce-le et réessaie.`, now);
+  },
+  ascend(s, p) {
+    const own = s.chars.find((c) => c.id === p.unitId) || s.gacha.find((g) => g.id === p.unitId);
+    const src = SV.unitSources(s).find((u) => u.id === p.unitId);
+    if (!own || !src) return "Personnage inconnu.";
+    if (!own.asc || !own.asc.trial) return "Réussis d'abord l'Épreuve.";
+    if (own.asc.id) return "Ascendance déjà choisie.";
+    const A = SV.ASC.byId[p.asc];
+    if (!A || A.family !== R.familyOf(src.cls)) return "Ascendance inconnue pour cette classe.";
+    own.asc.id = A.id; own.asc.nodes = [];
+    s.dungeon.recheck = true;
+  },
+  ascTake(s, p) {
+    const own = s.chars.find((c) => c.id === p.unitId) || s.gacha.find((g) => g.id === p.unitId);
+    const src = SV.unitSources(s).find((u) => u.id === p.unitId);
+    if (!own || !src || !own.asc || !own.asc.id) return "Choisis d'abord une Ascendance.";
+    const A = SV.ASC.byId[own.asc.id], n = A.nodes.find((x) => x.id === p.node);
+    if (!n) return "Nœud inconnu.";
+    if (own.asc.nodes.includes(n.id)) return "Déjà pris.";
+    const used = own.asc.nodes.reduce((t, id) => t + ((A.nodes.find((x) => x.id === id) || {}).cost || 0), 0);
+    if (used + n.cost > SV.ASC.points(src.level || 1)) return "Pas assez de points d'Ascendance (2 au niveau 30, +1 tous les 10 niveaux).";
+    own.asc.nodes.push(n.id);
+    s.dungeon.recheck = true;
+  },
+  ascReset(s, p) {
+    const own = s.chars.find((c) => c.id === p.unitId) || s.gacha.find((g) => g.id === p.unitId);
+    if (!own || !own.asc || !own.asc.id) return "Rien à réinitialiser.";
+    if (s.gold < 5000) return "Il faut 5000 or.";
+    s.gold -= 5000; own.asc.id = null; own.asc.nodes = [];
     s.dungeon.recheck = true;
   },
   awaken(s, p, now) {
@@ -325,7 +407,9 @@ module.exports = {
       const { s, now, gains } = await loadState(api);
       // "Pendant ton absence…" summary if the phone was away more than 2 minutes
       send(api, s, now, { offline: gains.secs > 120 ? gains : null, info: {
-        classes: Object.keys(R.CLASSES), tree: SV.TREE.data(), forge: SV.FORGE.info(), armor: SV.ARMOR.info(), passives: require("./data/passives").info(), roster: SV.ROSTER.map((e) => ({ id: e.id, name: e.name, cls: e.cls, rarity: e.rarity, art: e.art || null })) } });
+        classes: Object.keys(R.CLASSES), tree: SV.TREE.data(), forge: SV.FORGE.info(), armor: SV.ARMOR.info(),
+      ascend: SV.ASC.LIST.map((a) => ({ id: a.id, name: a.name, family: a.family, text: a.text, nodes: a.nodes.map((n) => ({ id: n.id, cost: n.cost, k: n.k, passive: n.passive })) })),
+      ascLevel: SV.ASC.LEVEL, trialCost: SV.ASC.TRIAL_COST, passives: require("./data/passives").info(), roster: SV.ROSTER.map((e) => ({ id: e.id, name: e.name, cls: e.cls, rarity: e.rarity, art: e.art || null })) } });
     },
     async handle(api, type, payload) {
       const { s, now } = await loadState(api);
