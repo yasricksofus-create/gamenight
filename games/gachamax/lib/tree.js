@@ -500,7 +500,7 @@ function bonus(taken, extra, attrs) {
     // the damage style with the most weight wins (keystone = 3, notable = 1; tie: the latest)
     if (fx.element) elw[fx.element] = (elw[fx.element] || 0) + (n.kind === "keystone" ? 3 : 1) + 0.001 * Object.keys(elw).length;
     if (fx.conv) b.conv = fx.conv;
-    [].concat(fx.passive || []).forEach((id) => { [id].concat(PS.KEY_EXTRA[id] || []).forEach((x) => b.pass.push({ id: x, k: fx.pk || 1 })); });
+    [].concat(fx.passive || []).forEach((id) => { [id].concat(PS.KEY_EXTRA[id] || []).forEach((x) => b.pass.push({ id: x, k: fx.pk || 1, src: fx.src || "arbre" })); });
   });
   let best = 0;
   Object.entries(elw).forEach(([el, w]) => { if (w >= best) { best = w; b.element = el; } });

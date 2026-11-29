@@ -72,7 +72,7 @@ function normalize(w, r) {
 // ENCHANTMENTS (server.js "ench*" actions): up to 3 per weapon or armour piece, tier I to V
 const ENCH_MAX = 3;
 const enchK = (tier) => [0, 0.8, 1, 1.25, 1.5, 1.8][tier] || 1;
-const enchFx = (w) => ((w && w.ench) || []).filter((e) => PS.BY_ID[e.id]).map((e) => ({ passive: e.id, pk: enchK(e.tier) }));
+const enchFx = (w) => ((w && w.ench) || []).filter((e) => PS.BY_ID[e.id]).map((e) => ({ passive: e.id, pk: enchK(e.tier), src: "enchant" }));
 function passiveFx(w) {
   if (!w) return [];
   if (w.unique || !w.passives) return enchFx(w);

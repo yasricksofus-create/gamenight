@@ -1067,6 +1067,7 @@
     if (!a || !a.alive) { b.rng = r.state(); return ev; }
     a.st = a.st || {};
     if (tickStatus(b, a, ev)) { endStep(b, ev); b.rng = r.state(); return ev; }
+    if (a.dummy) { endStep(b, ev); b.rng = r.state(); return ev; } // the training dummy (server.js "dummy") never acts
     fire(b, a, "turn", {}, ev);
     if (!a.alive || b.over) { endStep(b, ev); b.rng = r.state(); return ev; }
     const allies = aliveOf(b, a.side);

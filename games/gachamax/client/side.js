@@ -367,6 +367,8 @@
 .gm-ft.barrier .gm-hb{box-shadow:0 0 0 2px #6fe0a0,0 0 6px #6fe0a0}
 .gm-ch{font-size:9px;color:#b8a0ff;font-weight:800}
 .gm-ft.spectre img{opacity:.55;filter:hue-rotate(220deg) brightness(1.3) drop-shadow(0 0 4px #b8a0ff)}
+.gm-dummy{margin-top:4px;font-size:.75rem}.gm-dr{display:grid;grid-template-columns:minmax(0,1.3fr) 1fr 34px;gap:4px;align-items:center;margin:2px 0}
+.gm-dr i{display:block;height:7px;border-radius:3px;background:var(--gold)}.gm-dr span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .gm-ench{display:grid;gap:4px;margin:6px 0}.gm-ench-e{padding:6px 8px;border:1px solid var(--line);border-radius:8px;font-size:.78rem}
 .gm-ench-e.empty{color:var(--mut);text-align:center;border-style:dashed}
 .gm-ench-t{margin-top:8px;padding:6px 8px;border:1px dashed var(--line);border-radius:8px}
@@ -885,14 +887,24 @@ body.mini .gm-snd input{display:none}
   function buildHtml(u) {
     const P = info && info.passives;
     const pass = (u.perks && u.perks.pass) || [];
-    if (!P || !pass.length) return "";
+    if (!P) return "";
     const count = {}, power = {};
     pass.forEach((x) => { const p = P.list[x.id]; if (!p) return; power[x.id] = (power[x.id] || 0) + (x.k || 1); p.fam.forEach((f) => { count[f] = (count[f] || 0) + 1; }); });
     const fams = Object.entries(count).sort((a, b) => b[1] - a[1]);
     const pip = (n, c) => `<span class="pips">${Array.from({ length: Math.max(5, Math.min(10, n)) }, (_, i) => `<i style="${i < n ? "background:" + c : ""}"></i>`).join("")}</span>`;
-    return `<div class="gm-build"><b>Build</b> <span class="gm-mut">· ${Object.keys(power).length} passif(s)</span>
+    // where the passives come from
+    const SRC = { arbre: "Arbre", arme: "Arme", armure: "Armure", enchant: "Enchant.", joyau: "Joyaux", ascendance: "Ascendance" };
+    const bySrc = {}; pass.forEach((x) => { const k = x.src || "arbre"; bySrc[k] = (bySrc[k] || 0) + 1; });
+    const D = V.dummy && V.dummy.unitId === u.id ? V.dummy : null;
+    const dTotal = D ? Math.max(1, D.total) : 1;
+    const dummyHtml = `<div class="gm-row"><button class="gm-btn alt" data-dummy="${u.id}">🎯 Mannequin (étage ${V.dungeon.best || 1})</button></div>
+      ${D ? `<div class="gm-dummy"><b>${fmt(D.perRound)} dégâts / tour</b> <span class="gm-mut">(étage ${D.floor}, ${D.rounds} tours)${D.prev ? ` · avant : ${fmt(D.prev.perRound)} (${D.perRound >= D.prev.perRound ? "+" : ""}${Math.round((D.perRound / Math.max(1, D.prev.perRound) - 1) * 100)} %)` : ""}</span>
+        ${!D.total ? `<div class="gm-mut">Aucun dégât : un soigneur pur ne frappe pas quand personne n'est blessé. Le nœud « Châtiment » de l'arbre, la Valkyrie ou l'Ascendance Inquisiteur le font frapper.</div>` : ""}
+        ${D.parts.slice(0, 8).map(([k, v]) => `<div class="gm-dr"><span>${esc(k)}</span><i style="width:${Math.max(2, Math.round((v / dTotal) * 100))}%"></i><span class="num">${Math.round((v / dTotal) * 100)} %</span></div>`).join("")}</div>` : ""}`;
+    return `<div class="gm-build"><b>Build</b> <span class="gm-mut">· ${Object.keys(power).length} passif(s) · ${Object.entries(bySrc).map(([k, n]) => (SRC[k] || k) + " " + n).join(" · ")}</span>
       <div class="fams">${fams.map(([f, n]) => { const F = P.families[f]; return F ? `<span class="fam"><img class="gm-elico" src="${ui(F.icon)}" alt="" onerror="this.remove()"><b style="color:${F.color}">${esc(F.name)}</b>${pip(n, F.color)}</span>` : ""; }).join("")}</div>
-      <details><summary class="gm-mut">Voir les passifs</summary>${Object.entries(power).map(([id, k]) => { const p = P.list[id]; const F = P.families[p.fam[0]] || {}; return `<div><b style="color:${F.color || "#fff"}">${esc(p.name)}</b>${k > 1.05 ? ` <span class="gm-mut">×${String(Math.round(k * 10) / 10).replace(".", ",")}</span>` : ""} : <span class="gm-mut">${esc(p.text)}</span></div>`; }).join("")}</details></div>`;
+      <details><summary class="gm-mut">Voir les passifs</summary>${Object.entries(power).map(([id, k]) => { const p = P.list[id]; const F = P.families[p.fam[0]] || {}; return `<div><b style="color:${F.color || "#fff"}">${esc(p.name)}</b>${k > 1.05 ? ` <span class="gm-mut">×${String(Math.round(k * 10) / 10).replace(".", ",")}</span>` : ""} : <span class="gm-mut">${esc(p.text)}</span></div>`; }).join("")}</details>
+      ${dummyHtml}</div>`;
   }
   // rarity tier badge (Commun … Secret)
   const stars = (rar) => { const t = R.rarityOf(rar); return `<span class="gm-rar r-${t.id}" style="color:${t.color}">${esc(t.name)}</span>`; };
@@ -1480,6 +1492,7 @@ body.mini .gm-snd input{display:none}
     const [tk2, tid] = (encTo || ":").split(":");
     const et1 = $("#gm-etr1"); if (et1) et1.onclick = () => send("enchTransfer", { fk: ek, from: eid, tk: tk2, to: tid, idx: encIdx });
     const eta = $("#gm-etrall"); if (eta) eta.onclick = () => { if (eta.dataset.armed) send("enchTransfer", { fk: ek, from: eid, tk: tk2, to: tid, all: true }); else { eta.dataset.armed = "1"; eta.textContent = "Sûr ? 33 % de réussite"; } };
+    all("[data-dummy]", (b) => { b.onclick = () => send("dummy", { unitId: b.dataset.dummy }); });
     all("[data-trial]", (b) => { b.onclick = () => send("trial", { unitId: b.dataset.trial }); });
     all("[data-ascend]", (b) => { b.onclick = () => send("ascend", { unitId: b.dataset.ascend, asc: b.dataset.asc }); });
     all("[data-asctake]", (b) => { b.onclick = () => send("ascTake", { unitId: b.dataset.asctake, node: b.dataset.node }); });

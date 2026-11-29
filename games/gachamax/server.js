@@ -398,6 +398,37 @@ const ACTIONS = {
     removeItem(s, p.fk, from);
     s.dungeon.recheck = true;
   },
+  // ----- MANNEQUIN: the hero alone hits a dummy for 20 rounds; where the damage comes from -----
+  dummy(s, p, now) {
+    const src = SV.unitSources(s).find((u) => u.id === p.unitId);
+    if (!src) return "Personnage inconnu.";
+    const floor = Math.max(1, Math.min(200, Math.floor(Number(p.floor) || s.dungeon.best || 1)));
+    const DG = require("./lib/dungeon");
+    const target = DG.makePack(floor, R.rng(floor), {})[0]; // an ordinary monster of that floor (its Défense / Résistance)
+    Object.assign(target, { uid: "dummy", name: "Mannequin", dummy: true, hp: 1e9, maxHp: 1e9, boss: null, shield: null, affixes: [], tactic: null });
+    const hero = R.makeUnit(src); hero.uid = "h";
+    const b = R.createBattle([[hero], [target]], { seed: 7, maxRounds: 20, timeoutWinner: 0 });
+    const ev = R.runBattle(b, 8000);
+    const parts = {}, add = (k, v) => { parts[k] = (parts[k] || 0) + v; };
+    const DOT = { burn: "Brûlure", poison: "Poison", bleed: "Saignement" };
+    ev.forEach((e) => {
+      if (e.t === "dot" && e.a && e.a.startsWith("h")) add(e.a === "h" ? DOT[e.s] || e.s : "Spectres", e.dmg);
+      if (e.t !== "attack" || !e.a || !e.a.startsWith("h") || !e.dmg) return;
+      if (e.a !== "h") add("Spectres", e.dmg);
+      else if (e.pas) add("Passif : " + e.pas, e.dmg);
+      else if (e.combo) add("Combos", e.dmg);
+      else if (e.chain) add("Rebonds d'éclair", e.dmg);
+      else if (e.skill) add("Compétences", e.dmg);
+      else add("Coups", e.dmg);
+    });
+    const total = Object.values(parts).reduce((a, x) => a + x, 0), rounds = Math.max(1, b.round);
+    const res = { unitId: src.id, name: src.name, floor, at: now, total, perRound: Math.round(total / rounds), rounds,
+      parts: Object.entries(parts).sort((a, x) => x[1] - a[1]).map(([k, v]) => [k, v]) };
+    s.dummy = s.dummy || {};
+    res.prev = s.dummy[src.id] ? { perRound: s.dummy[src.id].perRound, at: s.dummy[src.id].at } : null;
+    s.dummy[src.id] = Object.assign({}, res, { prev: undefined });
+    s.lastDummy = res;
+  },
   // ----- jewels (sockets of the tree) -----
   socketJewel(s, p) {
     const own = s.chars.find((c) => c.id === p.unitId) || s.gacha.find((g) => g.id === p.unitId);

@@ -534,6 +534,20 @@ const unit = (cls, lvl, extra) => R.makeUnit(Object.assign({ id: cls + lvl, name
     assert.ok(SV.view(s, t0).weapons.find((w) => w.id === "wd").etext.length === 1);
   });
 
+  await test("mannequin: damage per round and where it comes from; passives know their source", async () => {
+    const t0 = Date.parse("2027-07-01T00:00:00Z");
+    const s = SV.normalize(SV.emptySave(t0), t0);
+    SV.grantUnit(s, SV.rosterById("g456"), t0); const g = s.gacha[0]; g.level = 40; s.dungeon.best = 20;
+    assert.ok(!GM.ACTIONS.dummy(s, { unitId: g.id }, t0));
+    const d = s.lastDummy;
+    assert.ok(d.total > 0 && d.perRound > 0 && d.parts.length, JSON.stringify(d));
+    assert.ok(!GM.ACTIONS.dummy(s, { unitId: g.id }, t0));
+    assert.ok(s.lastDummy.prev && s.lastDummy.prev.perRound === d.perRound, "the previous result is kept to compare");
+    const node = SV.TREE.NODES.filter((n) => n.fx.passive).map((n) => ({ n, p: SV.TREE.pathTo(SV.rosterById(g.rosterId).cls, [], n.id) })).filter((x) => x.p).sort((a, b) => a.p.length - b.p.length)[0];
+    g.tree = node.p;
+    assert.ok(SV.unitSources(s)[0].perks.pass.some((x) => x.src === "arbre"));
+  });
+
   await test("forge: craft, wait, the weapon appears; equip only on the right class", async () => {
     const t0 = Date.now();
     const s = SV.emptySave(t0);

@@ -187,12 +187,13 @@ function withGear(s, baseStats, tree, cls, weaponId, armorMap, rec) {
   const worn = ARMOR.wornStats(pieces);
   const base = Object.assign({}, baseStats);
   Object.entries(worn).forEach(([k, v]) => { base[k] = Math.max(0, (base[k] || 0) + v); });
-  const extra = FORGE.passiveFx(w).concat(ARMOR.passiveFx(pieces));
-  if (w && w.unique && w.upassive) extra.push({ passive: w.upassive, pk: 1 + 0.05 * (w.plus || 0) });
+  const tag = (src) => (fx) => (fx.passive ? Object.assign({}, fx, { src: fx.src || src }) : fx);
+  const extra = FORGE.passiveFx(w).map(tag("arme")).concat(ARMOR.passiveFx(pieces).map(tag("armure")));
+  if (w && w.unique && w.upassive) extra.push({ passive: w.upassive, pk: 1 + 0.05 * (w.plus || 0), src: "arme" });
   // jewels in the TAKEN sockets of the tree
-  if (rec && rec.jewels) Object.entries(rec.jewels).forEach(([sock, jid]) => { if ((tree || []).includes(sock)) ARMOR.jewelFx((s.jewels || []).find((j) => j.id === jid)).forEach((fx) => extra.push(fx)); });
+  if (rec && rec.jewels) Object.entries(rec.jewels).forEach(([sock, jid]) => { if ((tree || []).includes(sock)) ARMOR.jewelFx((s.jewels || []).find((j) => j.id === jid)).forEach((fx) => extra.push(Object.assign(fx, { src: "joyau" }))); });
   // ascendance nodes
-  if (rec && rec.asc && rec.asc.id && ASC.byId[rec.asc.id]) { const A = ASC.byId[rec.asc.id]; rec.asc.nodes.forEach((nid) => { const n = A.nodes.find((x) => x.id === nid); if (n) extra.push({ passive: n.passive, pk: n.k }); }); }
+  if (rec && rec.asc && rec.asc.id && ASC.byId[rec.asc.id]) { const A = ASC.byId[rec.asc.id]; rec.asc.nodes.forEach((nid) => { const n = A.nodes.find((x) => x.id === nid); if (n) extra.push({ passive: n.passive, pk: n.k, src: "ascendance" }); }); }
   const t = TREE.apply(base, tree, extra, rec && rec.attrs);
   if (w && w.el && !t.perks.element) t.perks.element = w.el; // the tree's style wins over the weapon's
   return { w, stats: t.stats, perks: t.perks, weaponSkill: FORGE.skillOf(w, R.classInfo(cls).weapon) };
@@ -327,7 +328,7 @@ function view(s, now) {
       icon: lk.icon, tint: lk.tint, stats: R.weaponStats(w, w.type), quality: w.quality, owner: (src.find((u) => u.weaponId === w.id) || {}).id || null,
       skill: sk ? { name: sk.name, text: R.skillText(sk, {}, 0).replace(/ \(\+0\)/g, "") } : null,
       ptext: FORGE.passiveFx(Object.assign({}, w, { ench: [] })).concat(w.unique && w.upassive ? [{ passive: w.upassive }] : []).map((fx) => TREE.fxText(fx)), eltext: w.el ? R.ELEMENT_NAMES[w.el] : null, etext: enchView(w) }); }),
-    ench: s.ench,
+    ench: s.ench, dummy: s.lastDummy || null,
     jewels: (s.jewels || []).map((j) => Object.assign({}, j, { name: ARMOR.jewelName(j), owner: (src.find((u) => Object.values(u.jewels || {}).includes(j.id)) || {}).id || null,
       ptext: ARMOR.jewelFx(j).map((fx) => TREE.fxText(fx)) })),
     armors: (s.armors || []).map((a) => { const st = ARMOR.stats(a);
