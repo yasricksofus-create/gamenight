@@ -15,6 +15,10 @@ Combat : hit-sword, hit-axe, hit-lance, hit-bow, hit-magic, hit-monster, miss, c
   el-feu, el-glace, el-foudre, el-poison, el-sacre, el-ombre, heal, skill, combo, ult,
   ko-monster, ko-hero, victory, defeat, boss-phase, shield, shield-break
 Mine et forge : mine, forge
+Système de builds (ajoutés le 29 nov. 2026, même méthode) : passive (un passif se
+  déclenche), charge (décharge des charges), barrier (bouclier), spectre (invocation),
+  explode (explosion d'un passif), enchant (Enchanteur), trial (Épreuve réussie),
+  equip (armure équipée)
 Ambiances en boucle : amb-donjon (20 s), amb-mine (15 s)
 
 Musiques (générées le 28 nov. 2026 avec Stable Audio 3, platform.stability.ai, 8 crédits chacune),

@@ -415,7 +415,7 @@ function scaled(fx, r) {
   NODES.forEach((n) => { n.text = (n.weapon ? WEAPON_NAMES[n.weapon] + " seulement : " : "") + fxText(n.fx); n.icon = iconOf(n); });
   NODES.forEach((n) => {
     if (n.attr) n.text = "+5 dans la stat de ton choix (ou +10 PV), choisie en le prenant";
-    if (n.socket) { n.text = "Emplacement de joyau : insère un joyau (butin des cartes et des gardiens) pour gagner ses passifs."; n.icon = "comp-cristal.png"; }
+    if (n.socket) { n.text = "Emplacement de joyau : insère un joyau (butin des cartes et des gardiens) pour gagner ses passifs."; n.icon = "jewel.png"; }
   });
 })();
 // picture shown in the node (games/gachamax/ui/)

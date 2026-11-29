@@ -332,7 +332,7 @@ function view(s, now) {
     jewels: (s.jewels || []).map((j) => Object.assign({}, j, { name: ARMOR.jewelName(j), owner: (src.find((u) => Object.values(u.jewels || {}).includes(j.id)) || {}).id || null,
       ptext: ARMOR.jewelFx(j).map((fx) => TREE.fxText(fx)) })),
     armors: (s.armors || []).map((a) => { const st = ARMOR.stats(a);
-      return Object.assign({}, a, { name: ARMOR.name(a), icon: ARMOR.D.SLOTS[a.slot].icon, stats: st, stext: ARMOR.statText(st),
+      return Object.assign({}, a, { name: ARMOR.name(a), icon: ARMOR.D.SLOTS[a.slot].icon, img: "arm-" + a.slot + ".png", stats: st, stext: ARMOR.statText(st),
         owner: (src.find((u) => u.armor && u.armor[a.slot] === a.id) || {}).id || null,
         ptext: ARMOR.passiveFx([Object.assign({}, a, { ench: [] })]).filter((fx) => !String(fx.passive || "").startsWith("set-")).map((fx) => TREE.fxText(fx)), etext: enchView(a),
         upcost: a.plus < R.MAX_PLUS ? ARMOR.upgradeCost(a) : null }); }),

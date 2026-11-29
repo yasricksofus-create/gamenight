@@ -2,7 +2,8 @@
 // Game data (games/gachamax/), read by lib/armor.js (server). The phone receives
 // what it needs in info.armor.
 //
-// 4 SLOTS, 5 KINDS. A piece = slot + kind + metal (lib/rules.js TIERS) + quality.
+// 4 SLOTS, 5 KINDS. Pictures: ui/arm-<slot>.png (PixelLab), the emoji when missing.
+// A piece = slot + kind + metal (lib/rules.js TIERS) + quality.
 // Its stats: the slot's base x the kind's multipliers, grown by the metal and the quality.
 // Its passives (épique 1, légendaire 2, mythique 3) are mostly BUILD passives
 // (data/passives.js) of the kind's families. Any class can wear any armour.

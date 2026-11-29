@@ -647,7 +647,7 @@
     if (fx.explode && d) { // the victim (or the target) bursts on its neighbours
       const v = Math.round(pval(fx.explode, u, k, ctx));
       const near = aliveOf(b, d.side).filter((x) => x !== d);
-      if (v > 0 && near.length) { once(); ev.push({ t: "combo", name: p.d.name, d: d.uid }); near.forEach((x) => hurt(b, u, x, v, ev, { el: fx.el, pas: p.d.name })); }
+      if (v > 0 && near.length) { once(); ev.push({ t: "combo", name: p.d.name, d: d.uid, pas: true }); near.forEach((x) => hurt(b, u, x, v, ev, { el: fx.el, pas: p.d.name })); }
     }
     if (fx.spread && d) { // copy the damage over time of the target on others
       const others = aliveOf(b, d.side).filter((x) => x !== d);

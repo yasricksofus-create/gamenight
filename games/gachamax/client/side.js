@@ -248,7 +248,8 @@
 
   // ---------- data from the server ----------
   socket.on("gm:state", (d) => {
-    const prevLog = V && V.log; // to hear what is new (level up, forge done)
+    // to hear what is new (level up, forge done…): both journals, compared by time + text
+    const prevLog = V ? (V.log || []).concat(V.lootLog || []) : null;
     V = d.view; lastAt = Date.now();
     if (d.info) { info = d.info; TD = null; } // TD: unpacked tree (rebuilt from the new info)
     if (d.pull) {
@@ -259,10 +260,12 @@
       sfx("pull", { exact: true }); setTimeout(() => sfx("reveal-" + rid, { exact: true }), 700);
       reveal(d.pull);
     }
-    if (prevLog && V && V.log && V.log[0] && (!prevLog[0] || V.log[0].t !== prevLog[0].t)) {
-      const fresh = V.log.filter((l) => !prevLog.some((o) => o.t === l.t && o.text === l.text));
+    if (prevLog && V) {
+      const fresh = (V.log || []).concat(V.lootLog || []).filter((l) => !prevLog.some((o) => o.at === l.at && o.text === l.text));
       if (fresh.some((l) => /passe niveau/.test(l.text))) sfx("levelup", { exact: true });
       if (fresh.some((l) => /^Forge : .* terminée/.test(l.text))) sfx("craft", { exact: true });
+      if (fresh.some((l) => /réussit l'Épreuve/.test(l.text))) sfx("trial", { exact: true });
+      if (fresh.some((l) => /^(ARME|ARMURE) UNIQUE/.test(l.text))) sfx("reveal-legendaire", { exact: true });
     }
     if (d.offline) showOffline(d.offline);
     if (treeOpen) drawTree();
@@ -367,6 +370,7 @@
 .gm-ft.barrier .gm-hb{box-shadow:0 0 0 2px #6fe0a0,0 0 6px #6fe0a0}
 .gm-ch{font-size:9px;color:#b8a0ff;font-weight:800}
 .gm-ft.spectre img{opacity:.55;filter:hue-rotate(220deg) brightness(1.3) drop-shadow(0 0 4px #b8a0ff)}
+.gm-itm{image-rendering:pixelated;vertical-align:-4px}
 .gm-dummy{margin-top:4px;font-size:.75rem}.gm-dr{display:grid;grid-template-columns:minmax(0,1.3fr) 1fr 34px;gap:4px;align-items:center;margin:2px 0}
 .gm-dr i{display:block;height:7px;border-radius:3px;background:var(--gold)}.gm-dr span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .gm-ench{display:grid;gap:4px;margin:6px 0}.gm-ench-e{padding:6px 8px;border:1px solid var(--line);border-radius:8px;font-size:.78rem}
@@ -639,7 +643,8 @@ body.mini .gm-snd input{display:none}
       case "skip": if (U[e.u]) { delete U[e.u].st[e.s]; refreshUnit(e.u); } if (!silent) popAt(e.u, e.s === "freeze" ? "Gelé !" : "Étourdi !", "#7fe0ff"); break;
       case "ko": if (U[e.u]) { U[e.u].alive = false; U[e.u].st = {}; refreshUnit(e.u); } if (!silent) { sfx(U[e.u] && U[e.u].side === 0 ? "ko-hero" : "ko-monster"); if (window.GMSprite) GMSprite.play(ftEl(e.u), "death"); FX("ko", ftEl(e.u)); if (U[e.u] && U[e.u].boss) FX("shake", true); } break;
       case "skill": if (!silent) { anim(e.a, "act", 400); playOr(e.a, "cast"); FX("ring", ftEl(e.a), "#ffe14a", 24); sfx(e.sid ? "sk-" + e.sid : "skill", { vol: 0.85, fallback: "skill" }); banner(e.name + " !", "#fff", false, e.icon); } break;
-      case "combo": if (!silent) { sfx("combo"); banner("COMBO : " + e.name + " !", "#ff8ad8", true); FX("ring", ftEl(e.d), "#ff8ad8", 40, 3); FX("burst", ftEl(e.d), ["#ff8ad8", "#ffffff", "#ffe14a"], 20); FX("flash", "#ff8ad8"); FX("shake", false); } break;
+      case "combo": if (!silent && e.pas) { sfx("explode", { vol: 0.7, gap: 150 }); popAt(e.d, e.name + " !", "#ff6b6b", true); FX("burst", ftEl(e.d), ["#ff4d5e", "#ffb43a", "#ffffff"], 16); break; } // a passive explosion (Curée, Cendres…): smaller than a real combo
+        if (!silent) { sfx("combo"); banner("COMBO : " + e.name + " !", "#ff8ad8", true); FX("ring", ftEl(e.d), "#ff8ad8", 40, 3); FX("burst", ftEl(e.d), ["#ff8ad8", "#ffffff", "#ffe14a"], 20); FX("flash", "#ff8ad8"); FX("shake", false); } break;
       case "ult": if (!silent) { sfx("ult", { exact: true }); banner("ULTIME !", "#ffe14a", true); FX("flash", "#ffe14a"); FX("shake", true);
         scene.el.querySelectorAll(".gm-ft.hero").forEach((h) => { FX("burst", h, window.GMFX ? GMFX.COLORS.gold : "#ffe14a", 14); FX("ring", h, "#ffe14a", 30, 3); }); const st = scene.el; st.classList.remove("ultfx"); void st.offsetWidth; st.classList.add("ultfx"); clearTimeout(st._ult); st._ult = setTimeout(() => st.classList.remove("ultfx"), 950); } break;
       case "special": if (!silent) banner(e.text, "#ff6b6b", true); break;
@@ -654,13 +659,13 @@ body.mini .gm-snd input{display:none}
         U[e.u.uid] = { hp: e.u.hp, max: e.u.maxHp, alive: true, st: {}, side: mine ? 0 : 1, name: e.u.name };
         const box = scene.el.querySelector(mine ? ".gm-heroes" : ".gm-foes");
         if (box) { box.insertAdjacentHTML("beforeend", fighterHtml(Object.assign({}, e.u), mine ? 0 : 1)); if (mine) { const f = box.lastElementChild; if (f) f.classList.add("spectre"); } refreshUnit(e.u.uid); crowd(); }
-        if (!silent) banner(mine ? "Spectre !" : "Invocation !", mine ? "#b8a0ff" : "#ff6b6b");
+        if (!silent) { banner(mine ? "Spectre !" : "Invocation !", mine ? "#b8a0ff" : "#ff6b6b"); if (mine) sfx("spectre", { vol: 0.6 }); }
         break;
       }
       // build passives (data/passives.js): a small coloured name over the unit
-      case "passive": if (!silent && !(passSeen[e.u + e.name] > Date.now() - 1200) && (passSeen[e.u + e.name] = Date.now())) { const P = info && info.passives; const f = P && P.families[e.fam]; popAt(e.u, e.name, f ? f.color : "#ffc94a"); } break;
-      case "charge": if (U[e.u]) { U[e.u].ch = e.n; refreshUnit(e.u); } if (!silent && e.spent) popAt(e.u, "Décharge ×" + e.spent, "#8a6bff", true); break;
-      case "barrier": if (U[e.u]) { U[e.u].barrier = e.v; refreshUnit(e.u); } break;
+      case "passive": if (!silent && !(passSeen[e.u + e.name] > Date.now() - 1200) && (passSeen[e.u + e.name] = Date.now())) { sfx("passive", { vol: 0.35, gap: 220 }); const P = info && info.passives; const f = P && P.families[e.fam]; popAt(e.u, e.name, f ? f.color : "#ffc94a"); } break;
+      case "charge": if (U[e.u]) { U[e.u].ch = e.n; refreshUnit(e.u); } if (!silent && e.spent) { popAt(e.u, "Décharge ×" + e.spent, "#8a6bff", true); sfx("charge", { vol: 0.7 }); } break;
+      case "barrier": if (U[e.u]) { if (!silent && e.v > (U[e.u].barrier || 0)) sfx("barrier", { vol: 0.4, gap: 400 }); U[e.u].barrier = e.v; refreshUnit(e.u); } break;
       case "end": scene.ended = true; if (!silent) { banner(e.winner === 0 ? "Victoire !" : "Défaite…", e.winner === 0 ? "#7dff8a" : "#ff6b6b", true); if (e.winner === 0) FX("confetti"); else FX("flash", "#400010"); sfx(e.winner === 0 ? "victory" : "defeat", { vol: 0.7, exact: true }); } break;
       default: break;
     }
@@ -873,6 +878,8 @@ body.mini .gm-snd input{display:none}
     }
     return `<details class="gm-help gm-ascd"${a.unlocked && !a.id ? " open" : ""}><summary>Ascendance${a.id ? " : " + esc((A.find((x) => x.id === a.id) || {}).name || "") : ""}</summary>${body}</details>`;
   }
+  // item pictures (ui/arm-*.png, ench-*.png, jewel.png), with the emoji if the file is missing
+  const itemImg = (file, emoji, px) => `<img class="gm-itm" src="${ui(file)}" alt="${emoji}" style="width:${px || 20}px;height:${px || 20}px" onerror="this.replaceWith(document.createTextNode('${emoji}'))">`;
   // ARMOUR: one select per slot (lib/armor.js); any class can wear any armour
   function armorSlotsHtml(u) {
     const AI = info && info.armor;
@@ -880,7 +887,7 @@ body.mini .gm-snd input{display:none}
     return `<div class="gm-armor">${Object.entries(AI.slots).map(([slot, d]) => {
       const list = V.armors.filter((a) => a.slot === slot).sort((a, b) => (b.unique ? 9 : b.quality) - (a.unique ? 9 : a.quality) || b.tier - a.tier);
       const cur = u.armor && u.armor[slot];
-      return `<label class="gm-aslot"><span title="${esc(d.name)}">${d.icon}</span><select class="gm-sel" data-aequip="${u.id}" data-aslot="${slot}"><option value="">${esc(d.name)} : rien</option>${list.map((a) => `<option value="${a.id}" ${cur === a.id ? "selected" : ""}>${esc(a.name)} (${esc(a.unique ? "Unique" : QNAME(a.quality))})${a.owner && a.owner !== u.id ? " — prise" : ""}</option>`).join("")}</select></label>`;
+      return `<label class="gm-aslot"><span title="${esc(d.name)}">${itemImg("arm-" + slot + ".png", d.icon, 20)}</span><select class="gm-sel" data-aequip="${u.id}" data-aslot="${slot}"><option value="">${esc(d.name)} : rien</option>${list.map((a) => `<option value="${a.id}" ${cur === a.id ? "selected" : ""}>${esc(a.name)} (${esc(a.unique ? "Unique" : QNAME(a.quality))})${a.owner && a.owner !== u.id ? " — prise" : ""}</option>`).join("")}</select></label>`;
     }).join("")}</div>`;
   }
   // BUILD: the families of the unit's passives (tree + weapon), with their effects
@@ -1301,9 +1308,9 @@ body.mini .gm-snd input{display:none}
     const famName = (f) => (P.families[f] ? P.families[f].name : f);
     const famCol = (f) => (P.families[f] ? P.families[f].color : "#fff");
     const owner = (o) => { const u = o && V.units.find((x) => x.id === o); return u ? " — " + u.name : ""; };
-    const mats = `<div class="gm-loot">${fams.map((f) => `<span class="gm-lootit"><b>${E.scroll[f]}</b><span style="color:${famCol(f)}">📜 ${esc(famName(f))}</span></span>`).join("")}
-      <span class="gm-lootit"><b>${E.chaos || 0}</b>🌀 Orbe de chaos</span><span class="gm-lootit"><b>${E.seal || 0}</b>🔏 Rune de scellé</span>
-      <span class="gm-lootit"><b>${E.core || 0}</b>💠 Noyau raffiné</span><span class="gm-lootit"><b>${E.dust || 0}</b>✨ Poussière</span></div>`;
+    const mats = `<div class="gm-loot">${fams.map((f) => `<span class="gm-lootit"><b>${E.scroll[f]}</b>${itemImg("ench-scroll.png", "📜", 18)}<span style="color:${famCol(f)}">${esc(famName(f))}</span></span>`).join("")}
+      <span class="gm-lootit"><b>${E.chaos || 0}</b>${itemImg("ench-chaos.png", "🌀", 18)} Orbe de chaos</span><span class="gm-lootit"><b>${E.seal || 0}</b>${itemImg("ench-seal.png", "🔏", 18)} Rune de scellé</span>
+      <span class="gm-lootit"><b>${E.core || 0}</b>${itemImg("ench-core.png", "💠", 18)} Noyau raffiné</span><span class="gm-lootit"><b>${E.dust || 0}</b>✨ Poussière</span></div>`;
     let body = '<p class="gm-mut">Aucune arme ni armure à enchanter.</p>';
     if (cur) {
       const it = cur.it, en = it.etext || [], k = cur.key[0];
@@ -1360,12 +1367,12 @@ body.mini .gm-snd input{display:none}
         ${AI.sets.map((st) => { const have = V.armors.filter((a) => a.set === st.id).length; return `<div><b style="color:#ff8ad8">${esc(st.name)}</b> <span class="gm-mut">(${have}/4)</span><br><span class="gm-mut">2 pièces : ${esc(st.bonus[2])}<br>4 pièces : ${esc(st.bonus[4])}</span></div>`; }).join("")}</div>
       <div class="gm-card"><h3>Joyaux (${(V.jewels || []).length})</h3><p class="gm-mut">Se placent dans les emplacements « Joyau » de l'arbre d'éveil (touche l'emplacement une fois pris). Coffres des cartes et gardiens.</p>
         ${(V.jewels || []).slice().sort((a, b) => b.quality - a.quality).map((j) => { const q = R.QUALITIES[j.quality] || R.QUALITIES[0], o = j.owner ? V.units.find((x) => x.id === j.owner) : null;
-          return `<div class="gm-unit" style="margin-bottom:6px"><b style="color:${q.color}">💎 ${esc(j.name)}</b> <span class="gm-mut">${esc(q.name)}${o ? " · sur " + esc(o.name) : ""}</span><br><span class="gm-mut">${j.ptext.map(esc).join(" · ")}</span>
+          return `<div class="gm-unit" style="margin-bottom:6px">${itemImg("jewel.png", "💎", 18)} <b style="color:${q.color}">${esc(j.name)}</b> <span class="gm-mut">${esc(q.name)}${o ? " · sur " + esc(o.name) : ""}</span><br><span class="gm-mut">${j.ptext.map(esc).join(" · ")}</span>
             <div class="gm-row"><button class="gm-btn alt" data-jscrap="${j.id}">Briser (cristal)</button></div></div>`; }).join("") || '<span class="gm-mut">Aucun joyau pour l\'instant.</span>'}</div>
       <div class="gm-card"><h3>Tes armures (${V.armors.length}/${V.weaponMax || 120})</h3>
         <div class="gm-row"><button class="gm-btn alt" id="gm-ascrapall">Recycler les Communes et Peu communes libres (${cheap})</button></div>
         ${list.map((a) => { const q = R.QUALITIES[a.quality] || R.QUALITIES[0], o = worn(a);
-          return `<div class="gm-unit ${a.unique ? "gm-uniq" : ""}" style="margin-bottom:6px"><div class="gm-row" style="justify-content:space-between;align-items:center"><span style="font-size:22px">${a.icon}</span><b style="flex:1;color:${a.unique ? "#ff8ad8" : q.color}">${esc(a.name)}</b><span class="gm-mut">${a.unique ? "Unique" : esc(q.name)}</span></div>
+          return `<div class="gm-unit ${a.unique ? "gm-uniq" : ""}" style="margin-bottom:6px"><div class="gm-row" style="justify-content:space-between;align-items:center">${itemImg(a.img || "arm-" + a.slot + ".png", a.icon, 26)}<b style="flex:1;color:${a.unique ? "#ff8ad8" : q.color}">${esc(a.name)}</b><span class="gm-mut">${a.unique ? "Unique" : esc(q.name)}</span></div>
             <span class="gm-mut">${esc(a.stext)}${o ? " · portée par " + esc(o.name) : ""}</span>
             ${(a.ptext || []).length ? `<br><span style="color:${a.unique ? "#ff8ad8" : q.color}">Passifs : ${a.ptext.map(esc).join(" · ")}</span>` : ""}
             ${(a.etext || []).length ? `<br><span class="gm-mut">✨ ${a.etext.map((e) => esc(e.name + " " + e.roman)).join(" · ")}</span>` : ""}
@@ -1484,7 +1491,7 @@ body.mini .gm-snd input{display:none}
     const eto = $("#gm-eto"); if (eto) eto.onchange = () => { encTo = eto.value; };
     const eix = $("#gm-eidx"); if (eix) eix.onchange = () => { encIdx = Number(eix.value); };
     const [ek, eid] = (encItem || ":").split(":");
-    const eap = $("#gm-eapply"); if (eap) eap.onclick = () => send("enchApply", { k: ek, id: eid, fam: encFam });
+    const eap = $("#gm-eapply"); if (eap) eap.onclick = () => { sfx("enchant", { exact: true }); send("enchApply", { k: ek, id: eid, fam: encFam }); };
     const err = $("#gm-ereroll"); if (err) err.onclick = () => send("enchReroll", { k: ek, id: eid });
     all("[data-elock]", (b) => { b.onclick = () => send("enchLock", { k: ek, id: eid, idx: Number(b.dataset.elock) }); });
     all("[data-eup]", (b) => { b.onclick = () => send("enchUp", { k: ek, id: eid, idx: Number(b.dataset.eup) }); });
@@ -1498,7 +1505,7 @@ body.mini .gm-snd input{display:none}
     all("[data-asctake]", (b) => { b.onclick = () => send("ascTake", { unitId: b.dataset.asctake, node: b.dataset.node }); });
     all("[data-ascreset]", (b) => { b.onclick = () => { if (b.dataset.armed) send("ascReset", { unitId: b.dataset.ascreset }); else { b.dataset.armed = "1"; b.textContent = "Sûr ? (5000 or)"; } }; });
     all("[data-jscrap]", (b) => { b.onclick = () => { if (b.dataset.armed) send("scrapJewel", { id: b.dataset.jscrap }); else { b.dataset.armed = "1"; b.textContent = "Sûr ?"; } }; });
-    all("[data-aequip]", (s) => { s.onchange = () => send("equipArmor", { unitId: s.dataset.aequip, slot: s.dataset.aslot, id: s.value || null }); });
+    all("[data-aequip]", (s) => { s.onchange = () => { sfx("equip"); send("equipArmor", { unitId: s.dataset.aequip, slot: s.dataset.aslot, id: s.value || null }); }; });
     all("[data-fmode]", (b) => { b.onclick = () => { forgeMode = b.dataset.fmode; render(); }; });
     const asl = $("#gm-aslot"); if (asl) asl.onchange = () => { armSlot = asl.value; render(); };
     const akd = $("#gm-akind"); if (akd) akd.onchange = () => { armKind = akd.value; render(); };
