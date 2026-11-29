@@ -434,7 +434,7 @@
     pegase:   [SK("Plongeon", "one", 4, { mult: 1.6, crit: 20, scale: { spd: 0.5 }, lvl: 20 }), SK("Tempête d'ailes", "all", 5, { mult: 0.6, el: "foudre", scale: { spd: 0.4 }, lvl: 30 })],
     wyverne:  [SK("Morsure", "one", 4, { mult: 1.6, drain: 30, scale: { str: 0.4 }, lvl: 20 }), SK("Souffle infernal", "all", 6, { mult: 0.8, el: "feu", scale: { str: 0.3, def: 0.3 }, lvl: 30 })],
     dechue:   [SK("Ailes du crépuscule", "one", 4, { mult: 0.45, hits: 4, el: "ombre", scale: { mag: 0.25, spd: 0.2 }, lvl: 10 }),
-               SK("Jugement crépusculaire", "one", 6, { mult: 2.2, el: "sacre", spendCh: 20, scale: { mag: 0.8 }, lvl: 15 })], // her kit opens early (gacha units cap at 20)
+               SK("Jugement crépusculaire", "one", 6, { mult: 2.2, el: "sacre", spendCh: 20, cine: true, scale: { mag: 0.8 }, lvl: 15 })], // her kit opens early (gacha units cap at 20)
     armure:   [SK("Forteresse", "ward", 5, { ward: { def: 0.5 }, lvl: 20 }), SK("Bélier", "one", 5, { mult: 1.8, stun: 35, scale: { def: 0.7 }, lvl: 30 })],
   };
   // an id per skill (its sound: games/gachamax/sounds/sk-<id>.mp3)
@@ -1035,7 +1035,8 @@
       if (sk.kind === "all") targets = foes;
       else if (sk.kind === "front") { const f = foes.filter((u) => u.row === "front"); targets = f.length ? f : foes; }
       else { const t = chooseTarget(b, a, r, sk.kind); targets = t ? [t] : []; }
-      ev.push({ t: "skill", a: a.uid, name: sk.name, sid: sk.id, icon: sk.icon });
+      // cine: a big signature move -> the phone plays a cut-in before the hits (lib/dungeon.js waits for it)
+      ev.push({ t: "skill", a: a.uid, name: sk.name, sid: sk.id, icon: sk.icon, cine: sk.cine ? 1 : undefined });
       // the awakening-tree style wins over the skill's own element (a frost mage's fireball is made of ice)
       const o = { skill: sk.name, el: (a.perks || {}).element || sk.el, pierce: sk.pierce, crit: sk.crit, stun: sk.stun, sure: sk.sure, stacks: sk.stacks,
         flat: skillFlat(sk, a.stats), noDouble: true };

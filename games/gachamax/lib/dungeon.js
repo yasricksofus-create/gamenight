@@ -164,6 +164,14 @@ const stepMs = (ev) => {
   if (ev.some((e) => e.t === "ult")) ms += 900;
   return ms;
 };
+// time stamps of one step's events; after a CINE skill (signature move: cut-in on the phone)
+// the hits wait CINE_MS so they land when the cut-in ends. Returns the step's duration.
+const CINE_MS = 1500;
+function stamp(ev, at, k, events) {
+  let off = 0;
+  ev.forEach((e) => { e.at = at + off; e.k = k; events.push(e); if (e.t === "skill" && e.cine) off += CINE_MS; });
+  return stepMs(ev) + off;
+}
 // ults: step indexes where the player triggered the ultimate
 function simulate(setup, seed, ults) {
   // deep guardians enrage sooner (never said: a team that bursts them down wins, a slow one loses)
@@ -172,10 +180,9 @@ function simulate(setup, seed, ults) {
   const events = [];
   let at = 0, k = 0;
   while (!b.over && k < 3000) {
-    if (ults.includes(k)) { const ev = []; R.ultimate(b, 0, ev); ev.forEach((e) => { e.at = at; e.k = k; events.push(e); }); at += stepMs(ev); if (b.over) break; }
+    if (ults.includes(k)) { const ev = []; R.ultimate(b, 0, ev); at += stamp(ev, at, k, events); if (b.over) break; }
     const ev = R.step(b);
-    ev.forEach((e) => { e.at = at; e.k = k; events.push(e); });
-    at += stepMs(ev); k++;
+    at += stamp(ev, at, k, events); k++;
   }
   const hp = {};
   b.units.filter((u) => u.side === 0).forEach((u) => { hp[u.uid] = u.alive ? u.hp : 0; });

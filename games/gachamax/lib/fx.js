@@ -31,7 +31,37 @@
 @keyframes gmfxShake2{0%,100%{translate:0 0}10%{translate:-6px 2px}25%{translate:6px -2px}40%{translate:-5px 1px}55%{translate:5px -1px}70%{translate:-3px 0}85%{translate:2px 1px}}
 .gmfx-flash{position:absolute;inset:0;pointer-events:none;z-index:6;animation:gmfxFlash .35s ease-out forwards}
 body>.gmfx-flash{position:fixed}
-@keyframes gmfxFlash{0%{opacity:.55}100%{opacity:0}}`;
+@keyframes gmfxFlash{0%{opacity:.55}100%{opacity:0}}
+/* CUT-IN (Persona style): a diagonal band in the top-left of the fight, the hero's face, the move's name */
+.gmfx-cut{position:fixed;pointer-events:none;z-index:70;overflow:hidden;animation:gmcutOut .25s ease-in 1.2s forwards}
+.gmfx-cut .bg{position:absolute;inset:0;background:radial-gradient(120% 90% at 20% 30%,rgba(40,10,70,.55),rgba(5,2,12,.8));animation:gmcutBg .2s ease-out both}
+.gmfx-cut .lines{position:absolute;inset:-20%;background:repeating-linear-gradient(-10deg,transparent 0 14px,rgba(255,255,255,.10) 14px 16px,transparent 16px 34px,rgba(255,210,74,.12) 34px 35px);animation:gmcutLines .35s linear infinite;transform:rotate(-10deg)}
+.gmfx-cut .band{position:absolute;left:-12%;top:6%;width:124%;height:56%;transform:rotate(-9deg) translateX(-105%);transform-origin:left center;
+  background:linear-gradient(90deg,#120622 0 52%,#ffd24a 52% 53%,#2a0f4a 53% 100%);border-top:4px solid #fff3b0;border-bottom:4px solid #b06bff;box-shadow:0 0 0 2px #000,0 8px 24px rgba(176,107,255,.6);
+  animation:gmcutIn .17s cubic-bezier(.2,1.4,.4,1) .05s forwards,gmcutDrift 1.1s linear .22s forwards;overflow:hidden}
+.gmfx-cut .band2{position:absolute;right:-12%;bottom:4%;width:90%;height:16%;transform:rotate(-9deg) translateX(110%);background:repeating-linear-gradient(90deg,#b06bff 0 18px,#120622 18px 24px);border-top:2px solid #fff;animation:gmcutIn2 .2s ease-out .18s forwards}
+.gmfx-cut .face{position:absolute;right:13%;top:0;height:100%;width:44%;background-repeat:no-repeat;background-size:260% auto;background-position:50% 21%;image-rendering:pixelated;clip-path:polygon(14% 0,100% 0,86% 100%,0 100%);
+  filter:drop-shadow(0 0 6px #b06bff) saturate(1.25) contrast(1.1);animation:gmcutFace 1.2s ease-out .1s both}
+.gmfx-cut .t{position:absolute;left:17%;top:22%;font:400 clamp(14px,5.2vw,30px)/1 "Press Start 2P",monospace;color:#ffd24a;letter-spacing:1px;transform:skewX(-12deg);
+  text-shadow:3px 3px 0 #5a2a8a,-1px -1px 0 #000,1px 1px 0 #000,0 0 12px rgba(255,210,74,.7);animation:gmcutTxt .25s ease-out .16s both;white-space:nowrap}
+.gmfx-cut .s{position:absolute;left:20%;top:58%;font:400 clamp(9px,3.4vw,18px)/1 "Press Start 2P",monospace;color:#e9d4ff;transform:skewX(-12deg);
+  text-shadow:2px 2px 0 #000,0 0 10px #b06bff;animation:gmcutTxt .25s ease-out .26s both;white-space:nowrap}
+.gmfx-cut .who{position:absolute;left:17%;top:8%;font:400 clamp(7px,2.4vw,11px)/1 "Press Start 2P",monospace;color:#fff;opacity:.85;transform:skewX(-12deg);animation:gmcutTxt .2s ease-out .12s both}
+@keyframes gmcutIn{to{transform:rotate(-9deg) translateX(0)}}
+@keyframes gmcutIn2{to{transform:rotate(-9deg) translateX(0)}}
+@keyframes gmcutDrift{from{translate:0 0}to{translate:3% 0}}
+@keyframes gmcutFace{0%{opacity:0;transform:translateX(30%) scale(1.25)}25%{opacity:1;transform:translateX(0) scale(1.05)}100%{transform:translateX(-4%) scale(1)}}
+@keyframes gmcutTxt{0%{opacity:0;transform:skewX(-12deg) translateX(-30px)}100%{opacity:1;transform:skewX(-12deg) translateX(0)}}
+@keyframes gmcutLines{to{background-position:68px 0}}
+@keyframes gmcutBg{from{opacity:0}}
+@keyframes gmcutOut{to{opacity:0;transform:translateX(12%)}}
+.gmfx-dim{position:absolute;inset:0;pointer-events:none;z-index:4;background:linear-gradient(90deg,rgba(255,210,74,.28),rgba(20,5,40,.75) 50%,rgba(176,107,255,.35));animation:gmfxDim 1s ease-out forwards}
+@keyframes gmfxDim{0%{opacity:0}15%{opacity:1}100%{opacity:0}}
+.gmfx-punch{animation:gmfxPunch .4s cubic-bezier(.2,1.6,.4,1)}
+@keyframes gmfxPunch{0%{transform:scale(1)}18%{transform:scale(1.09)}100%{transform:scale(1)}}
+.gmfx-bignum{position:absolute;left:50%;top:38%;z-index:7;pointer-events:none;font:400 22px/1 "Press Start 2P",monospace;color:#ffd24a;white-space:nowrap;
+  text-shadow:3px 3px 0 #5a2a8a,-2px -2px 0 #000,2px -2px 0 #000,-2px 2px 0 #000,0 0 14px #b06bff;animation:gmfxBig 1.3s ease-out forwards}
+@keyframes gmfxBig{0%{opacity:0;transform:translate(-50%,-50%) scale(2.6)}12%{opacity:1;transform:translate(-50%,-50%) scale(1)}20%{transform:translate(-50%,-50%) scale(1.15)}30%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-90%) scale(1)}}`;
   document.head.appendChild(st);
 
   const layers = new Set();
@@ -93,7 +123,14 @@ body>.gmfx-flash{position:fixed}
           g.strokeStyle = p.color; g.lineWidth = p.w || 2; g.beginPath(); g.arc(p.x, p.y, r, 0, Math.PI * 2); g.stroke();
           return true;
         }
-        if (p.type === "ray") { g.fillStyle = p.color; g.fillRect(Math.round(p.x - p.w / 2), 0, p.w, p.y); return true; }
+        if (p.type === "ray") { g.fillStyle = p.color; g.fillRect(Math.round(p.x - p.w / 2), p.top || 0, p.w, p.y - (p.top || 0)); return true; }
+        if (p.type === "fea") { // a feather: falls slowly and sways
+          p.x += Math.sin((p.t + (p.ph || 0)) * 7) * 26 * dt; p.y += p.vy * dt;
+          g.fillStyle = p.color; const L = p.s * 2.2, x = Math.round(p.x), y = Math.round(p.y);
+          const tilt = Math.sin((p.t + (p.ph || 0)) * 7) > 0 ? 1 : -1;
+          g.fillRect(x, y, 1, Math.round(L)); g.fillRect(x + tilt, y + 1, 1, Math.round(L - 2)); g.fillRect(x - tilt, y + 2, 1, Math.round(L - 3));
+          return true;
+        }
         p.vy += (p.g || 0) * dt; p.vx *= p.drag || 1;
         p.x += p.vx * dt; p.y += p.vy * dt;
         const s = p.grow ? p.s * (1 + (p.t / p.life) * p.grow) : p.s;
@@ -170,5 +207,63 @@ body>.gmfx-flash{position:fixed}
     f.className = "gmfx-flash"; f.style.background = color || "#fff";
     host.appendChild(f); setTimeout(() => f.remove(), 400);
   }
-  window.GMFX = { hit, bolt, dot, heal, ring, burst: (h, el, color, n) => burst(h, el, color, n || 12), ko, confetti, shake, flash, COLORS };
+  // ---------- SIGNATURE effects (Ophélia, Séraphine déchue) ----------
+  // a straight spear of light from one character to another, sparkles along it
+  function beam(host, fromEl, toEl, colors, w) {
+    const a = posIn(host, fromEl), b = posIn(host, toEl); if (!a || !b) return;
+    colors = colors || COLORS.sacre;
+    const pts = [a, b], parts = [P({ type: "bolt", pts, color: colors[0], w: w || 4, life: 0.22, fade: false }), P({ type: "bolt", pts, color: colors[1] || "#fff", w: Math.max(1, (w || 4) - 2), life: 0.3 })];
+    for (let i = 0; i < 14; i++) { const k = Math.random(); parts.push(P({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k + rnd(-3, 3), vx: rnd(-15, 15), vy: rnd(-30, 5), s: rnd(1.5, 3), color: pick(colors), life: rnd(0.3, 0.6), type: "plus" })); }
+    add(host, parts);
+  }
+  // feathers falling over characters (white, black and violet)
+  function feathers(host, els, n, dark) {
+    const parts = [];
+    (els || []).forEach((el) => { const c = posIn(host, el); if (!c) return;
+      for (let i = 0; i < (n || 8); i++) parts.push(P({ type: "fea", x: c.x + rnd(-22, 22), y: c.y - rnd(30, 70), vy: rnd(25, 55), s: rnd(2, 3.2), ph: rnd(0, 6), t: -rnd(0, 0.35),
+        color: pick(dark ? ["#2a1040", "#5a2a8a", "#b06bff", "#ffffff"] : ["#ffffff", "#fff3b0", "#2a1040", "#b06bff"]), life: rnd(0.8, 1.3) })); });
+    add(host, parts);
+  }
+  // a crescent slash (dark wing) across a character
+  function slash(host, el, colors, dir) {
+    const c = posIn(host, el); if (!c) return;
+    colors = colors || COLORS.ombre; const parts = [], d = dir || 1;
+    for (let i = 0; i < 22; i++) { const k = i / 21, ang = (-0.9 + 1.8 * k) * d, r = 20 + Math.sin(k * Math.PI) * 6;
+      parts.push(P({ x: c.x + Math.cos(ang + Math.PI / 2 * d) * r * 0.2 + (k - 0.5) * 40 * d, y: c.y + (k - 0.5) * -34 + Math.sin(k * Math.PI) * 6, vx: 60 * d, vy: -20, s: 3 - Math.abs(k - 0.5) * 3, color: pick(colors), life: 0.22 + Math.random() * 0.1, t: -k * 0.05 })); }
+    add(host, parts);
+  }
+  // JUDGEMENT: a pillar of light and shadow crashing on the target
+  function pillar(host, el) {
+    const c = posIn(host, el); if (!c) return;
+    const parts = [P({ type: "ray", x: c.x - 11, y: c.y + 20, w: 22, color: "rgba(255,210,74,.9)", life: 0.8 }), P({ type: "ray", x: c.x + 11, y: c.y + 20, w: 22, color: "rgba(176,107,255,.9)", life: 0.8 }),
+      P({ type: "ray", x: c.x, y: c.y + 20, w: 8, color: "#ffffff", life: 0.6 }), P({ type: "ray", x: c.x, y: c.y + 20, w: 60, color: "rgba(255,255,255,.22)", life: 0.9 })];
+    // shock wave along the ground
+    for (let i = 0; i < 24; i++) { const d = i % 2 ? 1 : -1; parts.push(P({ x: c.x, y: c.y + 18, vx: d * rnd(80, 220), vy: rnd(-30, -5), g: 120, s: rnd(2, 4), color: pick(["#ffd24a", "#b06bff", "#ffffff"]), life: rnd(0.35, 0.6) })); }
+    [26, 44, 64, 90].forEach((r1, i) => parts.push(P({ type: "ring", x: c.x, y: c.y + 6, r0: 6, r1, color: i % 2 ? "#b06bff" : "#ffd24a", w: 3, life: 0.45 + i * 0.1, t: -i * 0.06 })));
+    add(host, parts);
+    burst(host, el, ["#ffd24a", "#fff3b0", "#ffffff"], 18, { vmin: 80, vmax: 200, g: 160, type: "plus", smin: 2.5, smax: 4.5 });
+    burst(host, el, ["#b06bff", "#5a2a8a", "#2a1040"], 16, { vmin: 30, vmax: 90, g: -40, grow: 1.5, smin: 3, smax: 5, lmin: 0.5, lmax: 0.9 });
+    feathers(host, [el], 14, true);
+  }
+  // the whole fight "punches" toward the player (impact frame)
+  function punch(el) { if (reduced() || !el) return; el.classList.remove("gmfx-punch"); void el.offsetWidth; el.classList.add("gmfx-punch"); setTimeout(() => el.classList.remove("gmfx-punch"), 450); }
+  // a dark screen tint for the big moment (split gold / violet)
+  function dim(host) {
+    if (reduced() || !host) return;
+    const d = document.createElement("div"); d.className = "gmfx-dim"; host.appendChild(d); setTimeout(() => d.remove(), 1050);
+  }
+  // CUT-IN (Persona style) over the fight area `host`: { img, title, sub, who }
+  function cutin(host, o) {
+    if (!host || !host.getBoundingClientRect) return;
+    if (reduced()) return;
+    const r = host.getBoundingClientRect(), h = Math.max(150, r.height * 1.5);
+    const box = document.createElement("div"); box.className = "gmfx-cut";
+    box.style.cssText = `left:${Math.max(0, r.left)}px;top:${Math.max(0, r.top + r.height / 2 - h / 2)}px;width:${Math.min(window.innerWidth, r.width)}px;height:${h}px`;
+    box.innerHTML = `<div class="bg"></div><div class="lines"></div><div class="band">${o.img ? `<div class="face" style="background-image:url('${o.img}')"></div>` : ""}<span class="who"></span><span class="t"></span><span class="s"></span></div><div class="band2"></div>`;
+    box.querySelector(".who").textContent = o.who || ""; box.querySelector(".t").textContent = o.title || ""; box.querySelector(".s").textContent = o.sub || "";
+    document.body.appendChild(box);
+    setTimeout(() => box.remove(), 1500);
+  }
+  window.GMFX = { hit, bolt, dot, heal, ring, burst: (h, el, color, n) => burst(h, el, color, n || 12), ko, confetti, shake, flash, COLORS, beam, feathers, slash, pillar, dim, cutin, punch,
+    bignum(host, text) { if (!host) return; const n = document.createElement("span"); n.className = "gmfx-bignum"; n.textContent = text; host.appendChild(n); setTimeout(() => n.remove(), 1350); } };
 })();
