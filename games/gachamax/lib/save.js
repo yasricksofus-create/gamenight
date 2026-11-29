@@ -231,6 +231,9 @@ function withGear(s, baseStats, tree, cls, weaponId, armorMap, rec) {
   const tag = (src) => (fx) => (fx.passive ? Object.assign({}, fx, { src: fx.src || src }) : fx);
   const extra = FORGE.passiveFx(w).map(tag("arme")).concat(ARMOR.passiveFx(pieces).map(tag("armure")));
   if (w && w.unique && w.upassive) extra.push({ passive: w.upassive, pk: 1 + 0.05 * (w.plus || 0), src: "arme" });
+  // signature KIT of a special gacha unit (data/roster.js "kit"): always active, grows with awakening
+  const ent = rec && rec.rosterId ? rosterById(rec.rosterId) : null;
+  if (ent && Array.isArray(ent.kit)) ent.kit.forEach((id) => extra.push({ passive: id, pk: 1 + 0.1 * (rec.awaken || 0), src: "kit" }));
   // jewels in the TAKEN sockets of the tree
   if (rec && rec.jewels) Object.entries(rec.jewels).forEach(([sock, jid]) => {
     if (!(tree || []).includes(sock)) return;
@@ -251,7 +254,7 @@ function unitSources(s) {
   s.gacha.forEach((ga) => {
     const e = rosterById(ga.rosterId);
     if (!e) return;
-    const g = withGear(s, R.gachaStats(e, ga.awaken, ga.level || 1), ga.tree, e.cls, ga.weaponId, ga.armor, ga);
+    const g = withGear(s, R.gachaStats(e, ga.awaken, ga.level || 1), ga.tree, e.cls, ga.weaponId, ga.armor, ga); // ga.rosterId -> kit
     // rarity also multiplies the FINAL stats (tree and gear included): rare units stay ahead
     const post = R.rarityOf(e.rarity).post || 1;
     if (post !== 1) R.STATS.forEach((k) => { if (typeof g.stats[k] === "number") g.stats[k] = Math.round(g.stats[k] * post); });

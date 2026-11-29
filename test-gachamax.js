@@ -399,7 +399,7 @@ const unit = (cls, lvl, extra) => R.makeUnit(Object.assign({ id: cls + lvl, name
       }
       return { procs, dmg };
     };
-    const FAM_CLS = { sang: "hachier", crit: "epeiste", feu: "mage", poison: "archer", gel: "mage", chaine: "pegase", ombre: "chaman", sacre: "soigneur", epines: "armure", berserk: "hachier", vitesse: "voleur", charges: "hachier", barriere: "soigneur", invoc: "chaman" };
+    const FAM_CLS = { sang: "hachier", crit: "epeiste", feu: "mage", poison: "archer", gel: "mage", chaine: "pegase", ombre: "chaman", sacre: "soigneur", epines: "armure", berserk: "hachier", vitesse: "voleur", charges: "hachier", barriere: "soigneur", invoc: "chaman", cmd: "soigneur" };
     Object.keys(PS.FAMILIES).forEach((f) => {
       const ids = PS.LIST.filter((p) => p.fam[0] === f).map((p) => p.id);
       const base = runWith(FAM_CLS[f], []), withP = runWith(FAM_CLS[f], ids);
@@ -416,11 +416,37 @@ const unit = (cls, lvl, extra) => R.makeUnit(Object.assign({ id: cls + lvl, name
     assert.ok(ev.some((e) => e.t === "status" && e.s === "bleed" && e.n >= 2), "bleed should stack");
   });
 
+  await test("Ophélia (Séraphine déchue): kit, Éclipse charges, support buffs give her charges", async () => {
+    assert.ok(R.CLASSES.dechue.gachaOnly, "gacha only");
+    const t0 = Date.now(), s = SV.emptySave(t0);
+    assert.ok(GM.ACTIONS.create(s, { name: "X", cls: "dechue" }, t0), "cannot create the gacha-only class");
+    GM.ACTIONS.create(s, { name: "Léa", cls: "mage" }, t0);
+    SV.grantUnit(s, SV.ROSTER.find((x) => x.id === "g801"), t0);
+    const oph = SV.unitSources(s).find((u) => u.rosterId === "g801");
+    ["kit-coeur", "kit-grace", "kit-halo", "kit-aile"].forEach((id) => assert.ok(oph.perks.pass.some((p) => p.id === id && p.src === "kit"), id));
+    assert.deepStrictEqual(R.rolesOf("dechue").slice(0, 1), ["nuker"]);
+    // a support with "Ordre d'attaque" buffs her -> "Grâce volée" gives her charges
+    const mk = (cls, ids, lvl) => R.makeUnit({ id: cls, name: cls, cls, level: lvl || 30, stats: R.averageStats(cls, lvl || 30), perks: { pass: ids.map((id) => ({ id, k: 1 })) } });
+    let buffedCh = 0, spent = 0;
+    for (let seed = 1; seed <= 6; seed++) {
+      const o = mk("dechue", ["kit-coeur", "kit-grace", "kit-halo", "kit-aile"]); o.uid = "o";
+      const sup = mk("soigneur", ["cmd-ordre", "cmd-ferveur", "cmd-egide"]); sup.uid = "s";
+      const foes = [0, 1].map((i) => Object.assign(R.monster(25), { uid: "f" + i }));
+      R.runBattle(R.createBattle([[o, sup], foes], { seed, maxRounds: 25 })).forEach((e) => {
+        if (e.t === "passive" && e.u === "o" && e.name === "Grâce volée") buffedCh++;
+        if (e.t === "charge" && e.u === "o" && e.spent) spent++;
+      });
+    }
+    assert.ok(buffedCh > 0, "the support's buffs give charges " + spent);
+    assert.ok(spent > 0, "Jugement / skills spend the charges");
+  });
+
   await test("build passives in the tree (notables + family keystones) and on forged weapons", async () => {
     const T = SV.TREE, PS = require("./games/gachamax/data/passives");
     const withP = T.NODES.filter((n) => n.fx.passive);
     assert.ok(withP.length > 100, "notables carry build passives");
-    Object.keys(PS.FAMILIES).forEach((f) => assert.ok(T.NODES.some((n) => n.kind === "keystone" && n.fam === f), "keystone for " + f));
+    // (Commandement is on items / enchantments / jewels only: not in the tree on purpose)
+    Object.keys(PS.FAMILIES).filter((f) => f !== "cmd").forEach((f) => assert.ok(T.NODES.some((n) => n.kind === "keystone" && n.fam === f), "keystone for " + f));
     const t = T.apply({ str: 10, hp: 50 }, [withP[0].id], []);
     assert.ok(t.perks.pass.some((p) => p.id === withP[0].fx.passive));
     // a keystone brings its price too (Inquisition)

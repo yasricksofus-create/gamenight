@@ -46,7 +46,7 @@ const ACTIONS = {
     if (s.dungeon.best < R.CREATE_UNLOCK[slot]) return `Débloqué à l'étage ${R.CREATE_UNLOCK[slot]} du donjon.`;
     const name = cleanName(p.name);
     if (name.length < 2) return "Donne-lui un nom (2 à 16 lettres).";
-    if (!R.CLASSES[p.cls]) return "Classe inconnue.";
+    if (!R.CLASSES[p.cls] || R.CLASSES[p.cls].gachaOnly) return "Classe inconnue.";
     const ch = R.newCharacter(SV.uid(s, "c"), name, p.cls);
     s.chars.push(ch);
     if (s.team.length < R.TEAM_MAX) s.team.push(ch.id);

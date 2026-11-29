@@ -8,12 +8,14 @@
 //   rarity  : "commun", "rare", "epique", "legendaire", "mythique", "celeste" or "secret"
 //             (a "secret" unit is only obtainable during an event that announces it: data/events.js)
 //   bonus   : optional extra stats, e.g. { spd: 2 }
+//   kit     : optional signature passives (data/passives.js "kit-*"), always active for this unit
 //   portrait: optional big illustration (file in sprites/), shown full screen when the
 //             character is pulled. Style reference: sprites/references/README.txt
 // Every tier except "secret" must have at least one character.
 module.exports = [
   // ----- Secret (events only) -----
-  { id: "g801", name: "Ophélia", cls: "seraphin", rarity: "secret", art: "chibi-g801.png", portrait: "portrait-ophelia.png" },
+  { id: "g801", name: "Ophélia", cls: "dechue", rarity: "secret", art: "chibi-g801.png", portrait: "portrait-ophelia.png",
+    kit: ["kit-coeur", "kit-grace", "kit-halo", "kit-aile"], bonus: { mag: 2, spd: 1 } },
   // ----- Céleste -----
   { id: "g701", name: "Aurion", cls: "heros", rarity: "celeste", art: "chibi-g701.png" },
   // ----- Mythique -----

@@ -29,6 +29,8 @@ const FAMILIES = {
   charges: { name: "Charges", color: "#8a6bff", icon: "tree-notable.png" },
   barriere: { name: "Barrière", color: "#6fe0a0", icon: "st-res.png" },
   invoc: { name: "Invocation", color: "#b8a0ff", icon: "tree-major.png" },
+  // SUPPORT ("battlebots"): effects given to the team's best damage dealer (lib/rules.js carryOf)
+  cmd: { name: "Commandement", color: "#ffd27a", icon: "icon-trophee.png" },
 };
 
 const LIST = [
@@ -202,6 +204,21 @@ const LIST = [
   P("in-key", "Seigneur des morts", ["invoc"], "always", null, { rule: { spectrePct: 40, spectreMax: 2, dmgPct: -30 } }, "NŒUD CLÉ : spectres +40 % et +2 max, mais −30 % de tes propres dégâts.", "k"),
 
   // ---------------- UNIQUES (src "u": only on unique weapons and unique armour sets) ----------------
+  // ---------------- COMMANDEMENT (soutien) ----------------
+  // weapons / armour rolls, enchantments and jewels (not on the tree: its notables stay as they are)
+  P("cmd-ordre", "Ordre d'attaque", ["cmd"], "turn", null, { boost: { b: 15, mag: 0.4, lck: 0.3 }, turns: 2 }, "À ton tour (toutes les 3 tours) : ton allié le plus fort gagne +15 % de dégâts (+0,4 % par Magie, +0,3 % par Chance) pendant 2 tours.", "tw", { cd: 2 }),
+  P("cmd-ferveur", "Ferveur", ["cmd", "charges"], "skill", null, { boostCh: 2 }, "Après une de tes compétences : ton allié le plus fort gagne 2 charges.", "tw"),
+  P("cmd-egide", "Égide du champion", ["cmd", "barriere"], "start", null, { boostShield: { maxHp: 25, res: 1 } }, "Au début du combat : barrière de 25 % de tes PV max (+ Résistance) sur ton allié le plus fort.", "tw"),
+  P("cmd-tempo", "Tempo", ["cmd", "vitesse"], "turn", { chance: 30 }, { boostCd: 1 }, "À ton tour : 30 % de chance de réduire de 1 la recharge des compétences de ton allié le plus fort.", "tw"),
+  P("cmd-cible", "Désigner la cible", ["cmd", "ombre"], "hit", { chance: 35 }, { st: "mark", turns: 2 }, "Au coup : 35 % de chance de poser Éclipse (+30 % de dégâts subis) pour que ton équipe en profite.", "tw"),
+  P("cmd-aura", "Aura de bataille", ["cmd"], "start", null, { buffTeam: { b: 10, lck: 0.2 }, turns: 3 }, "Au début du combat : toute l'équipe gagne +10 % de dégâts (+0,2 % par Chance) pendant 3 tours.", "tw"),
+  P("cmd-lien", "Lien de vie", ["cmd", "sacre"], "heal", null, { boost: { b: 10, mag: 0.2 }, turns: 2 }, "Quand tu soignes : ton allié le plus fort gagne +10 % de dégâts (+0,2 % par Magie).", "tw", { cd: 1 }),
+  P("cmd-relais", "Relais", ["cmd"], "buffed", null, { boostCh: 1 }, "Quand un allié te renforce : ton allié le plus fort gagne aussi 1 charge.", "tw", { cd: 1 }),
+  // ---------------- KITS: the signature passives of one special unit (data/roster.js "kit") ----------------
+  P("kit-grace", "Grâce volée", ["charges", "cmd"], "buffed", null, { ch: 1 }, "KIT : chaque renfort reçu d'un allié lui donne 1 charge d'Éclipse. Chaque charge : +5 % de dégâts.", "u", { also: { rule: { chDmg: 5 } } }),
+  P("kit-coeur", "Cœur d'éclipse", ["charges"], "hit", null, { ch: 1 }, "KIT : chaque coup qui touche donne 1 charge d'Éclipse (10 max). Ses coups normaux alternent Sacré et Ombre.", "u"),
+  P("kit-halo", "Halo brisé", ["sacre", "ombre"], "mod", { tAny: true }, { dmg: 30 }, "KIT : +30 % de dégâts contre une cible qui a un statut (Éclipse, Malédiction…).", "u"),
+  P("kit-aile", "Aile noire", ["crit"], "always", null, { rule: { focus: 8 } }, "KIT : chaque coup d'affilée sur la même cible : +8 % de dégâts (jusqu'à 6 fois, +48 %). En changeant de cible, elle garde la moitié de ses cumuls.", "u"),
   P("u-lame-givre", "Morsure du Givre", ["gel"], "hit", { tSt: "chill", chance: 50 }, { st: "freeze" }, "UNIQUE : 1 coup sur 2 gèle une cible ralentie.", "u"),
   P("u-croc-braise", "Braise vive", ["feu", "crit"], "crit", null, { st: "burn", spread: 1 }, "UNIQUE : tes critiques brûlent, et la brûlure saute sur un autre ennemi.", "u"),
   P("u-lance-aube", "Première lumière", ["sacre", "barriere"], "start", null, { shieldTeam: { maxHp: 15 }, buffTeam: 15 }, "UNIQUE : au 1er tour, toute l'équipe gagne un bouclier (15 % de tes PV max) et +15 % de dégâts.", "u"),

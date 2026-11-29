@@ -17,7 +17,7 @@ const SLOTS = {
 const KINDS = {
   plaques: { name: "Plaques", mult: { def: 1.8, hp: 1.5, res: 0.6 }, add: { spd: -1 }, families: ["epines", "berserk", "barriere"], text: "Défense et PV, un peu lent" },
   cuir: { name: "Cuir", mult: { def: 0.8, skl: 1.3 }, add: { spd: 1, lck: 1 }, families: ["vitesse", "crit", "poison", "sang"], text: "Vitesse, Chance, esquive" },
-  tissu: { name: "Tissu", mult: { def: 0.4, res: 1.8, hp: 0.8 }, add: { mag: 2 }, families: ["feu", "gel", "chaine", "ombre", "invoc", "sacre"], text: "Résistance et Magie" },
+  tissu: { name: "Tissu", mult: { def: 0.4, res: 1.8, hp: 0.8 }, add: { mag: 2 }, families: ["feu", "gel", "chaine", "ombre", "invoc", "sacre", "cmd"], text: "Résistance et Magie" },
   mailles: { name: "Mailles", mult: { def: 1.3 }, add: { spd: 1 }, families: ["epines", "vitesse", "crit", "charges"], text: "Défense et un peu de Vitesse" },
   ecailles: { name: "Écailles", mult: { def: 1.2, res: 1.3 }, add: {}, families: ["sacre", "epines", "gel", "barriere"], text: "Défense et Résistance" },
 };

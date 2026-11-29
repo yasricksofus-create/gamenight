@@ -66,8 +66,28 @@
 
   const CLASS_COLORS = {
     epeiste: "#d8434e", lancier: "#3f7fd6", hachier: "#d7843a", mage: "#4fa8ff", soigneur: "#f2e48a", chaman: "#8d5ad6",
-    archer: "#4fbf6a", voleur: "#9aa3b4", cavalier: "#c9a35a", pegase: "#9fe3f0", wyverne: "#4f7a5a", armure: "#7d8796",
+    archer: "#4fbf6a", voleur: "#9aa3b4", cavalier: "#c9a35a", pegase: "#9fe3f0", wyverne: "#4f7a5a", armure: "#7d8796", dechue: "#b06bff",
   };
+  // ROLES (tags shown like a wiki: "Nuker", "Soutien", "Debuff"…). Only information: any team
+  // works; the "meta" is 1-2 big damage dealers + "battlebots" that buff them (client/side.js).
+  const ROLES = {
+    dps: { name: "DPS", color: "#ff5a5a" }, nuker: { name: "Nuker", color: "#ff4fd8" }, zone: { name: "Zone", color: "#ff9a3c" },
+    soutien: { name: "Soutien", color: "#ffd27a" }, soin: { name: "Soigneur", color: "#6fe0a0" }, tank: { name: "Tank", color: "#8fa6c8" },
+    debuff: { name: "Debuff", color: "#b06bff" }, rapide: { name: "Rapide", color: "#7cf5ff" }, volant: { name: "Volant", color: "#bfe8ff" },
+    butin: { name: "Butin", color: "#ffe14a" }, crit: { name: "Critique", color: "#ffc94a" }, antiair: { name: "Anti-air", color: "#4fbf6a" },
+  };
+  const CLASS_ROLES = {
+    epeiste: ["dps", "crit", "rapide"], lancier: ["dps", "tank"], hachier: ["dps", "tank"], mage: ["dps", "zone"], soigneur: ["soin", "soutien"],
+    chaman: ["debuff", "zone"], archer: ["dps", "antiair"], voleur: ["rapide", "butin", "crit"], cavalier: ["soutien", "rapide"],
+    pegase: ["volant", "rapide"], wyverne: ["volant", "tank"], armure: ["tank"], dechue: ["nuker", "dps", "volant"],
+    bretteur: ["dps", "crit", "rapide"], heros: ["dps", "crit"], hallebardier: ["dps", "zone"], sentinelle: ["tank", "soutien"],
+    guerrier: ["dps", "tank"], berserker: ["dps", "nuker"], sage: ["dps", "zone"], mage_bataille: ["dps"], eveque: ["soin", "soutien"],
+    valkyrie: ["soin", "soutien", "dps"], druide: ["debuff", "soutien"], sorcier: ["debuff", "dps"], tireur: ["dps", "antiair", "crit"],
+    arc_cavalier: ["dps", "antiair", "rapide"], assassin: ["nuker", "crit", "rapide"], filou: ["butin", "debuff"], paladin: ["soutien", "tank"],
+    grand_chevalier: ["tank"], faucon: ["volant", "dps"], seraphin: ["volant", "soin", "soutien"], seigneur_wyverne: ["volant", "dps"],
+    griffon: ["volant", "rapide"], general: ["tank"], forteresse: ["tank", "soutien"],
+  };
+  const rolesOf = (cls) => CLASS_ROLES[cls] || CLASS_ROLES[(PROMOTIONS[cls] || {}).from] || [];
 
   // Base classes: stats at level 1, growth rates (% chance per level), weapon,
   // tags (flying, armored, mounted, healer, debuff, loot, first, crit, antiAir).
@@ -86,6 +106,9 @@
     pegase:   C("Chevalier Pégase", "lance", S(16, 4, 2, 6, 8, 6, 3, 7), S(55, 35, 15, 45, 60, 50, 20, 50), ["flying"], ["faucon", "seraphin"], "Montures", "Volant, résiste à la magie, faible aux arcs."),
     wyverne:  C("Chevalier Wyverne", "axe", S(22, 7, 0, 4, 4, 3, 8, 1), S(80, 50, 0, 35, 30, 25, 45, 10), ["flying"], ["seigneur_wyverne", "griffon"], "Montures", "Volant, fort et solide, faible aux arcs."),
     armure:   C("Chevalier en armure", "lance", S(24, 7, 0, 4, 2, 2, 11, 1), S(85, 45, 0, 35, 20, 25, 55, 10), ["armored"], ["general", "forteresse"], "Montures", "Énorme défense, faible à la magie."),
+    // GACHA-ONLY classes (never in the creation screen): the kit of one special unit
+    dechue:   Object.assign(C("Séraphine déchue", "tome", S(16, 0, 9, 6, 9, 5, 2, 6), S(55, 0, 70, 45, 60, 40, 15, 45), ["flying", "eclipse"], [], "Spéciale",
+      "Nukeuse : ses coups alternent Sacré et Ombre, chaque coup charge l'Éclipse, son Jugement dépense tout."), { gachaOnly: true }),
   };
   // Promoted classes: bonus added at promotion, growth bonus, extra tags.
   const P = (name, from, weapon, bonus, growthAdd, tags) => ({ name, from, weapon, bonus, growthAdd, tags, tier: 2 });
@@ -389,6 +412,8 @@
                SK("Vent céleste", "heal", 5, { heal: { res: 0.5, spd: 0.2 }, lvl: 10 })],
     wyverne:  [SK("Souffle", "front", 4, { mult: 0.7, el: "feu", scale: { str: 0.3 } }),
                SK("Écrasement", "one", 4, { mult: 1.5, stun: 15, scale: { def: 0.5 }, lvl: 10 })],
+    dechue:   [SK("Lance d'aube", "one", 3, { mult: 1.5, el: "sacre", mark: 2, scale: { mag: 0.6 } }),
+               SK("Pluie de plumes noires", "all", 4, { mult: 0.6, el: "ombre", scale: { mag: 0.35 }, lvl: 5 })],
     armure:   [SK("Provocation", "taunt", 4, { fort: { def: 0.6 } }),
                SK("Riposte", "one", 3, { mult: 1.0, scale: { def: 0.8 }, lvl: 10 })],
   };
@@ -405,6 +430,8 @@
     cavalier: [SK("Piétinement", "front", 5, { mult: 0.9, stun: 25, scale: { str: 0.3, spd: 0.2 }, lvl: 20 }), SK("Charge de cavalerie", "all", 6, { mult: 0.8, scale: { str: 0.3, spd: 0.3 }, lvl: 30 })],
     pegase:   [SK("Plongeon", "one", 4, { mult: 1.6, crit: 20, scale: { spd: 0.5 }, lvl: 20 }), SK("Tempête d'ailes", "all", 5, { mult: 0.6, el: "foudre", scale: { spd: 0.4 }, lvl: 30 })],
     wyverne:  [SK("Morsure", "one", 4, { mult: 1.6, drain: 30, scale: { str: 0.4 }, lvl: 20 }), SK("Souffle infernal", "all", 6, { mult: 0.8, el: "feu", scale: { str: 0.3, def: 0.3 }, lvl: 30 })],
+    dechue:   [SK("Ailes du crépuscule", "one", 4, { mult: 0.45, hits: 4, el: "ombre", scale: { mag: 0.25, spd: 0.2 }, lvl: 10 }),
+               SK("Jugement crépusculaire", "one", 6, { mult: 2.2, el: "sacre", spendCh: 20, scale: { mag: 0.8 }, lvl: 15 })], // her kit opens early (gacha units cap at 20)
     armure:   [SK("Forteresse", "ward", 5, { ward: { def: 0.5 }, lvl: 20 }), SK("Bélier", "one", 5, { mult: 1.8, stun: 35, scale: { def: 0.7 }, lvl: 30 })],
   };
   // an id per skill (its sound: games/gachamax/sounds/sk-<id>.mp3)
@@ -455,6 +482,8 @@
     if (sk.stun) parts.push(`étourdit (${sk.stun} % + Force/2)`);
     if (sk.drain) parts.push(`rend ${sk.drain} % des dégâts en PV`);
     if (sk.stacks) parts.push(`${sk.stacks} doses de poison`);
+    if (sk.mark) parts.push(`pose Éclipse (${sk.mark} tours : +30 % de dégâts subis)`);
+    if (sk.spendCh) parts.push(`dépense toutes les charges : +${sk.spendCh} % par charge ; à 10 charges, ignore Défense et résistances`);
     if (sk.heal) parts.push(`${Object.entries(sk.heal).map(([k, c]) => pctTxt(c) + " " + STAT_NAMES[k]).join(" + ")} (≈ ${Math.round(Object.entries(sk.heal).reduce((t, [k, c]) => t + (stats[k] || 0) * c, 0) + (might || 0) * 0.5)} PV)`);
     if (sk.buff) parts.push(`+${sk.buff + Math.floor((stats[sk.buffStat] || 0) / 2)} % (${sk.buff} + ${STAT_NAMES[sk.buffStat]}/2)`);
     if (sk.ward) parts.push(`-${Math.min(50, Math.round(Object.entries(sk.ward).reduce((t, [k, c]) => t + (stats[k] || 0) * c, 0)))} % de dégâts subis (${Object.entries(sk.ward).map(([k, c]) => STAT_NAMES[k] + " x" + c).join(" + ")})`);
@@ -488,7 +517,9 @@
     let kind = w.dmg === "phys" ? "phys" : "mag";
     if (pk.conv === "mag") kind = "mag";
     if (pk.conv === "phys" || pk.conv === "def") kind = "phys";
-    const el = o.el || pk.element || kind;
+    let el = o.el || pk.element || kind;
+    // "eclipse" tag (Séraphine déchue): her plain hits alternate Sacré and Ombre
+    if (!o.el && a.tags && a.tags.includes("eclipse")) { a._ecl = !a._ecl; el = a._ecl ? "sacre" : "ombre"; }
     const elemental = el !== "phys" && el !== "mag";
     a._el = el;
     const pm = (a.pas && a.pas.length) || (d.pas && d.pas.length) ? passiveMods(a, d) : null;
@@ -506,7 +537,7 @@
     if (pierce) defv *= Math.max(0, 1 - pierce / 100);
     let dmg = Math.max(1, Math.round(atk - defv));
     if (battleBonus) dmg = Math.round(dmg * (1 + battleBonus));
-    let mult = (1 + (pk.dmg || 0) / 100) * (o.mult || 1) * elementMult(d, el);
+    let mult = (1 + (pk.dmg || 0) / 100) * (o.mult || 1) * (o.noResist ? Math.max(1, elementMult(d, el)) : elementMult(d, el));
     if (el === "sacre" && d.boss) mult *= 1.3;
     if (pk.execute && d.maxHp && d.hp < d.maxHp * 0.3) mult *= 1 + pk.execute / 100;
     if (dk.armor) mult *= Math.max(0.2, 1 - dk.armor / 100);
@@ -519,6 +550,11 @@
     const ar = a.rule || {}, dr = d.rule || {};
     if (ar.dmgPct) mult *= Math.max(0.1, 1 + ar.dmgPct / 100);
     if (ar.dmgSpd) mult *= 1 + a.stats.spd * ar.dmgSpd / 100;
+    if (ar.chDmg && a.ch) mult *= 1 + a.ch * ar.chDmg / 100;                      // "Grâce volée": +x % per charge
+    if (ar.focus) { // "Aile noire": hits in a row on the same target (max 6); a new target keeps half
+      if (a._fid === d.uid) a._fn = Math.min(6, (a._fn || 0) + 1); else { a._fn = Math.floor((a._fn || 0) / 2); a._fid = d.uid; }
+      mult *= 1 + ar.focus * a._fn / 100;
+    }
     if (dr.takenPct) mult *= 1 + dr.takenPct / 100;
     if (ast.curse) mult *= 0.85;
     if (ast.rage) mult *= 1 + (ast.ragePct || 0) / 100;                       // "Cri de guerre", "Étendard"
@@ -619,6 +655,7 @@
     ((u.perks && u.perks.pass) || []).forEach((p) => { if (PDEF[p.id]) merged[p.id] = (merged[p.id] || 0) + (p.k || 1); });
     Object.entries(merged).forEach(([id, k]) => u.pas.push({ d: PDEF[id], k }));
     const ratio = u.maxHp ? u.hp / u.maxHp : 1;
+    u.pas.filter((p) => p.d.also && p.d.also.rule).forEach(({ d, k }) => Object.entries(d.also.rule).forEach(([key, v]) => { u.rule[key] = (u.rule[key] || 0) + v * k; }));
     u.pas.filter((p) => p.d.when === "always").forEach(({ d, k }) => {
       const fx = d.fx || {};
       if (fx.rule) Object.entries(fx.rule).forEach(([key, v]) => { u.rule[key] = (u.rule[key] || 0) + v * k; });
@@ -630,6 +667,13 @@
     if (u.rule.shieldStart) u.barrier = Math.round(u.maxHp * u.rule.shieldStart / 100);
     if (u.rule.chStart) u.ch = Math.min(10 + (u.rule.chMax || 0), Math.round(u.rule.chStart));
   }
+  // the "carry" of a side for support effects: the ally (not `u` if possible) who hits hardest
+  function carryOf(b, u) {
+    const al = aliveOf(b, u.side).filter((x) => !x.spectre);
+    const pow = (x) => Math.max(x.stats.str || 0, x.stats.mag || 0) + (x.weapon ? x.weapon.might : 0) + (x.tags && x.tags.includes("eclipse") ? 5 : 0) - (isHealer(x) ? 15 : 0);
+    const others = al.filter((x) => x !== u);
+    return (others.length ? others : al).sort((a, c) => pow(c) - pow(a))[0] || null;
+  }
   // effects of one passive that triggered
   function doPassive(b, u, p, ctx, ev) {
     const fx = p.d.fx || {}, k = p.k, r = b._r, d = ctx.d;
@@ -640,7 +684,7 @@
     if (fx.heal && u.alive && !(u.rule && u.rule.noHeal)) { const v = Math.min(u.maxHp - u.hp, Math.round(pval(fx.heal, u, k, ctx))); if (v > 0) { u.hp += v; ev.push({ t: "heal", a: u.uid, d: u.uid, amount: v, hp: u.hp }); once(); } }
     if (fx.healTeam) { const v = Math.round(pval(fx.healTeam, u, k, ctx)); aliveOf(b, u.side).forEach((x) => { const a = x.rule && x.rule.noHeal ? 0 : Math.min(x.maxHp - x.hp, v); if (a > 0) { x.hp += a; ev.push({ t: "heal", a: u.uid, d: x.uid, amount: a, hp: x.hp }); } }); once(); }
     if (fx.shield && u.alive) { u.barrier = Math.min(u.maxHp, (u.barrier || 0) + Math.round(pval(fx.shield, u, k, ctx))); ev.push({ t: "barrier", u: u.uid, v: u.barrier }); once(); }
-    if (fx.ch) { const max = 10 + (u.rule.chMax || 0); const before = u.ch || 0; u.ch = Math.min(max, before + Math.round(pval(fx.ch, u, k, ctx))); if (u.ch !== before) ev.push({ t: "charge", u: u.uid, n: u.ch }); }
+    if (fx.ch) { const max = 10 + (u.rule.chMax || 0); const before = u.ch || 0; u.ch = Math.min(max, before + Math.round(pval(fx.ch, u, k, ctx))); if (u.ch !== before) { ev.push({ t: "charge", u: u.uid, n: u.ch }); if (p.d.when !== "hit") once(); } }
     if (fx.cdr) { (u.skills || []).forEach((sl) => { sl.cd = Math.max(0, sl.cd - fx.cdr); }); once(); }
     if (fx.buff && u.alive) { u.st.rage = fx.turns || 2; u.st.ragePct = Math.max(u.st.ragePct || 0, Math.round(pval(fx.buff, u, k, ctx))); ev.push({ t: "status", u: u.uid, s: "rage" }); once(); }
     if (fx.taunt && u.alive) { u.st.taunt = fx.taunt; ev.push({ t: "status", u: u.uid, s: "taunt" }); once(); }
@@ -666,7 +710,19 @@
     if (fx.smiteAll) { const v = Math.round(pval(fx.smiteAll, u, k, ctx)); if (v > 0) { once(); aliveOf(b, 1 - u.side).forEach((t) => hurt(b, u, t, v, ev, { el: fx.el, pas: p.d.name })); } }
     if (fx.shieldTeam) { const v = Math.round(pval(fx.shieldTeam, u, k, ctx)); aliveOf(b, u.side).forEach((x) => { x.barrier = Math.min(x.maxHp, (x.barrier || 0) + v); ev.push({ t: "barrier", u: x.uid, v: x.barrier }); }); once(); }
     if (fx.shieldD && d && d.alive && d.side === u.side) { d.barrier = Math.min(d.maxHp, (d.barrier || 0) + Math.round(pval(fx.shieldD, u, k, ctx))); ev.push({ t: "barrier", u: d.uid, v: d.barrier }); once(); }
-    if (fx.buffTeam) { const v = Math.round(pval(fx.buffTeam, u, k, ctx)); aliveOf(b, u.side).forEach((x) => { x.st.rage = fx.turns || 2; x.st.ragePct = Math.max(x.st.ragePct || 0, v); ev.push({ t: "status", u: x.uid, s: "rage" }); }); once(); }
+    if (fx.buffTeam) { const v = Math.round(pval(fx.buffTeam, u, k, ctx)); aliveOf(b, u.side).forEach((x) => { x.st.rage = fx.turns || 2; x.st.ragePct = Math.max(x.st.ragePct || 0, v); ev.push({ t: "status", u: x.uid, s: "rage" }); if (x !== u) fire(b, x, "buffed", { d: u }, ev); }); once(); }
+    // COMMANDEMENT (support passives): the best damage dealer of the team gets the effect
+    if (fx.boost || fx.boostCh || fx.boostShield || fx.boostCd) {
+      const t = carryOf(b, u);
+      if (t) {
+        if (fx.boost) { const v = Math.round(pval(fx.boost, u, k, ctx)); t.st.rage = Math.max(t.st.rage || 0, fx.turns || 2); t.st.ragePct = Math.max(t.st.ragePct || 0, v); ev.push({ t: "status", u: t.uid, s: "rage" }); }
+        if (fx.boostCh) { const max = 10 + ((t.rule || {}).chMax || 0); t.ch = Math.min(max, (t.ch || 0) + Math.round(pval(fx.boostCh, u, k, ctx))); ev.push({ t: "charge", u: t.uid, n: t.ch }); }
+        if (fx.boostShield) { t.barrier = Math.min(t.maxHp, (t.barrier || 0) + Math.round(pval(fx.boostShield, u, k, ctx))); ev.push({ t: "barrier", u: t.uid, v: t.barrier }); }
+        if (fx.boostCd) (t.skills || []).forEach((sl) => { sl.cd = Math.max(0, sl.cd - fx.boostCd); });
+        once();
+        if (t !== u) fire(b, t, "buffed", { d: u }, ev);
+      }
+    }
     if (fx.cleave && u.alive && !b._extra) { const o = aliveOf(b, 1 - u.side); if (o.length) { b._extra = true; once(); strike(b, u, r.pick(o), r, ev, pval(fx.cleave, u, k, ctx) / 100, { noDouble: true, extra: true }); b._extra = false; } }
   }
   // a passive event: every passive of `u` with this trigger whose condition holds
@@ -960,7 +1016,7 @@
     } else if (sk.kind === "buff") {
       ev.push({ t: "skill", a: a.uid, name: sk.name, sid: sk.id, icon: sk.icon });
       const pct = Math.round((sk.buff + Math.floor((a.stats[sk.buffStat] || 0) / 2)) * pw);
-      allies.forEach((u) => { u.st.rage = 2; u.st.ragePct = pct; ev.push({ t: "status", u: u.uid, s: "rage" }); });
+      allies.forEach((u) => { u.st.rage = 2; u.st.ragePct = Math.max(pct, u.st.rage ? u.st.ragePct || 0 : 0); ev.push({ t: "status", u: u.uid, s: "rage" }); if (u !== a) fire(b, u, "buffed", { d: a }, ev); });
     } else if (sk.kind === "taunt") {
       ev.push({ t: "skill", a: a.uid, name: sk.name, sid: sk.id, icon: sk.icon });
       a.st.taunt = 2; a.guarding = true; ev.push({ t: "status", u: a.uid, s: "taunt" });
@@ -975,11 +1031,14 @@
       // the awakening-tree style wins over the skill's own element (a frost mage's fireball is made of ice)
       const o = { skill: sk.name, el: (a.perks || {}).element || sk.el, pierce: sk.pierce, crit: sk.crit, stun: sk.stun, sure: sk.sure, stacks: sk.stacks,
         flat: skillFlat(sk, a.stats), noDouble: true };
+      // "Jugement crépusculaire": all the charges are spent; 10 charges = ignores Défense and resistances
+      if (sk.spendCh) { const n = a.ch || 0; if (n > 0) { a.tmpMult = (a.tmpMult || 1) * (1 + n * sk.spendCh / 100); a.ch = 0; ev.push({ t: "charge", u: a.uid, n: 0, spent: n }); }
+        if (n >= 10) { o.pierce = 100; o.noResist = true; } }
       // healers' skills that hit use light magic
       const wt = a.weaponType;
       if (isHealer(a)) a.weaponType = "tome";
       const from = ev.length;
-      targets.forEach((d) => { for (let h = 0; h < (sk.hits || 1) && d.alive; h++) strike(b, a, d, r, ev, sk.mult * pw, o); });
+      targets.forEach((d) => { for (let h = 0; h < (sk.hits || 1) && d.alive; h++) strike(b, a, d, r, ev, sk.mult * pw, o); if (sk.mark && d.alive) addStatus(b, a, d, "mark", { turns: sk.mark }, ev); });
       a.weaponType = wt;
       if (sk.drain && a.alive) {
         const dealt = ev.slice(from).filter((e) => e.t === "attack" && e.a === a.uid && e.hit).reduce((t, e) => t + e.dmg, 0);
@@ -1319,7 +1378,7 @@
   }
 
   return {
-    rng, clamp, round1, STATS, STAT_NAMES, WEAPONS, triangle, CLASSES, PROMOTIONS, CLASS_COLORS, CAPS, MAX_LEVEL,
+    rng, clamp, round1, STATS, STAT_NAMES, WEAPONS, triangle, CLASSES, PROMOTIONS, CLASS_COLORS, CAPS, MAX_LEVEL, ROLES, CLASS_ROLES, rolesOf,
     classInfo, familyOf, classColor, xpToNext, newCharacter, levelUp, giveXp, canPromote, promote,
     ELEMENT_GUIDE, COMBOS, SKILLS, skillDef, skillIcon, skillsFor, skillText, skillCd, skillFlat, AFFIXES, ELEMENT_NAMES, STATUS_NAMES, elementMult, ultimate, RARITY, RARITIES, rarityOf, gachaMaxLevel, giveXpGacha, AWAKEN_COST, AWAKEN_MAX, averageStats, gachaStats,
     TIERS, QUALITIES, MAX_PLUS, UNIQUE_MULT, UNIQUE_DROP, FORGE_TYPES, forgeTypeOf, weaponStats, craftCost, upgradeCost, rollQuality,

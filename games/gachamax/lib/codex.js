@@ -34,6 +34,7 @@ const WHEN = {
   dodge: "Quand tu esquives", skill: "Après une compétence", preskill: "Juste avant une compétence offensive",
   turn: "À chacun de tes tours", start: "Au début du combat", status: "Quand tu poses un statut", heal: "Quand tu soignes",
   allyDown: "Quand un allié tombe", barrier: "Quand ta barrière casse", chain: "À chaque rebond d'éclair",
+  buffed: "Quand un allié te renforce (buff, charges, barrière)",
 };
 const COND = {
   tSt: (v) => "la cible a « " + (ST[v] || v) + " »", tNoSt: (v) => "la cible n'a pas « " + (ST[v] || v) + " »", tAny: () => "la cible a un statut",
@@ -54,6 +55,7 @@ const RULE = {
   dodge: "% d'esquive", firstTwice: "(agit 2 fois au 1er tour)", zeroDef: "(Défense mise à 0)", dmgSpd: "% de dégâts par point de Vitesse",
   chMax: "charges max", chStart: "charge(s) au début", shieldStart: "% des PV max en barrière au début", spectrePct: "% de puissance des spectres",
   spectreMax: "spectre(s) max", skillPower: "% de puissance des compétences",
+  chDmg: "% de dégâts par charge", focus: "% de dégâts par coup d'affilée sur la même cible (6 max)",
 };
 const FX = {
   st: (v) => "pose « " + (ST[v] || v) + " » sur la cible", stAll: (v) => "pose « " + (ST[v] || v) + " » sur tous les ennemis", stOther: (v) => "pose aussi « " + (ST[v] || v) + " »",
@@ -68,7 +70,9 @@ const FX = {
   consume: (v) => "consomme « " + (ST[v] || v) + " » pour un gros coup", reduce: (v) => "−" + spec(v) + " % de dégâts reçus", shield: (v) => "barrière de " + spec(v),
   shieldTeam: (v) => "barrière de " + spec(v) + " pour l'équipe", shieldD: (v) => "barrière de " + spec(v) + " sur l'allié soigné", sunder: (v) => "brise " + v + " point(s) d'armure",
   summon: (v) => "invoque un spectre (" + spec(v) + " % de ta puissance)", smite: (v) => "frappe : " + spec(v), smiteAll: (v) => "frappe tous les ennemis : " + spec(v),
-  taunt: (v) => "provoque pendant " + v + " tours", cleave: (v) => "touche aussi les voisins à " + spec(v) + " %", pierce: (v) => "ignore " + spec(v) + " % de la Défense", n: (v) => "×" + v,
+  taunt: (v) => "provoque pendant " + v + " tours",
+  boost: (v) => "ton allié le plus fort : +" + spec(v) + " % de dégâts", boostCh: (v) => "ton allié le plus fort : +" + spec(v) + " charge(s)",
+  boostShield: (v) => "ton allié le plus fort : barrière de " + spec(v), boostCd: (v) => "ton allié le plus fort : recharges −" + v, cleave: (v) => "touche aussi les voisins à " + spec(v) + " %", pierce: (v) => "ignore " + spec(v) + " % de la Défense", n: (v) => "×" + v,
 };
 function formula(p) {
   const lines = ["Déclencheur : " + (WHEN[p.when] || p.when)];
@@ -77,6 +81,7 @@ function formula(p) {
   if (f.length) lines.push("Alors : " + f.join(" · "));
   if (p.once) lines.push("Limite : une fois par combat");
   if (p.cd) lines.push("Limite : puis attend " + p.cd + " tour(s)");
+  if (p.also && p.also.rule) lines.push("En plus, toujours : " + FX.rule(p.also.rule));
   return lines;
 }
 
@@ -89,6 +94,7 @@ function sources() {
   (ARM.SETS || []).forEach((s) => { Object.values(s.pieces).forEach((id) => add(id, "Panoplie unique : " + s.name)); Object.entries(s.bonus).forEach(([n, id]) => add(id, s.name + " : bonus " + n + " pièces")); });
   (REN.LIST || REN).forEach && (REN.LIST || REN).forEach((x) => (x.passives || []).forEach((id) => add(id, "Renommé : " + x.name)));
   ASC.LIST.forEach((a) => a.nodes.forEach((n) => add(n.passive, "Ascendance : " + a.name)));
+  require("../data/roster").forEach((e) => (e.kit || []).forEach((id) => add(id, "Kit : " + e.name + " (" + R.rarityOf(e.rarity).name + ")")));
   // random rolls
   PS.LIST.forEach((p) => {
     if (p.src.includes("w") && p.src !== "k") add(p.id, "Armes et armures forgées / trouvées (au hasard)");
@@ -107,6 +113,8 @@ function links(p) {
   if (fx.crit || ru.critLck) gives.add("crit");
   if (ru.chain || ru.chainSpd) gives.add("chain");
   if (ru.dodge) gives.add("dodge");
+  if (fx.buff || fx.buffTeam || fx.boost || fx.boostCh || fx.boostShield || fx.boostCd) gives.add("buff");
+  if (fx.boostCh) gives.add("ch");
   if (ru.chainShock) gives.add("shock");
   if (ru.freezePct) gives.add("freeze");
   [c.tSt, c.s, fx.consume].forEach((x) => x && needs.add(x));
@@ -118,6 +126,8 @@ function links(p) {
   if (p.when === "chain") needs.add("chain");
   if (p.when === "dodge") needs.add("dodge");
   if (p.when === "status") needs.add("anyst");
+  if (p.when === "buffed") needs.add("buff");
+  if ((p.also && p.also.rule && p.also.rule.chDmg)) needs.add("ch");
   return { gives: [...gives], needs: [...needs] };
 }
 
@@ -127,12 +137,12 @@ function info() {
   const src = sources();
   const list = {};
   PS.LIST.forEach((p) => {
-    const kind = p.src === "k" ? "Nœud clé" : p.src === "u" ? "Unique" : p.src === "a" ? "Ascendance" : "Build";
+    const kind = p.src === "k" ? "Nœud clé" : p.id.startsWith("kit-") ? "Kit" : p.src === "u" ? "Unique" : p.src === "a" ? "Ascendance" : "Build";
     list[p.id] = Object.assign({ when: p.when, kind, formula: formula(p), sources: src[p.id] || [] }, links(p));
   });
   cache = {
     list,
-    tokens: Object.assign({ ch: "charges", barrier: "barrière", spectre: "spectres", crit: "critiques", chain: "éclairs", dodge: "esquives", anyst: "statuts" }, R.STATUS_NAMES),
+    tokens: Object.assign({ buff: "renforts", ch: "charges", barrier: "barrière", spectre: "spectres", crit: "critiques", chain: "éclairs", dodge: "esquives", anyst: "statuts" }, R.STATUS_NAMES),
     notes: [
       "Puissance : un passif « ×1,3 » a tous ses nombres (même la chance) multipliés par 1,3.",
       "Le même passif venant de plusieurs sources (arbre + arme + enchantement…) additionne sa puissance : ×1 + ×1,3 = ×2,3.",
@@ -154,6 +164,9 @@ function info() {
       "Rebond": "Un éclair qui saute d'ennemi en ennemi.",
       "Provocation": "Les ennemis te visent en priorité.",
       "Puissance": "Multiplie les nombres d'un passif (×1,3 = 30 % plus fort).",
+      "Renfort": "Un buff, des charges, une barrière ou une recharge réduite donnés par un allié (déclenche « Quand un allié te renforce »).",
+      "Commandement": "Famille de soutien : ses effets vont à ton allié qui frappe le plus fort (le carry).",
+      "Éclipse": "Statut : la cible subit +30 % de dégâts. Aussi le nom des charges d'Ophélia.",
     },
   };
   return cache;

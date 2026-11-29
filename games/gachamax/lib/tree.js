@@ -43,6 +43,7 @@ const CLASS_SECTOR = {
   mage: "arcane", chaman: "arcane",
   archer: "preci", epeiste: "preci",
   voleur: "agile", pegase: "agile",
+  dechue: "arcane", // gacha only (Séraphine déchue)
 };
 const ELEMENTS = {
   feu: { name: "Feu", color: "#ff7a2f", text: "brûlure 3 tours (20 % du coup + Magie/4 par tour), frappe la Résistance" },

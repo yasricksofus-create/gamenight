@@ -267,6 +267,9 @@
 .gm-portbtn{display:block;width:100%;margin:8px 0;padding:0;border:2px solid #fff;border-radius:10px;overflow:hidden;background:#0d0b17;cursor:zoom-in;box-shadow:0 0 14px rgba(190,140,255,.5)}
 .gm-portbtn img{display:block;width:100%;max-height:220px;object-fit:cover;object-position:center 20%;image-rendering:pixelated}
 .gm-portov{display:flex;align-items:center;justify-content:center;cursor:zoom-out}.gm-portov img{width:min(92vw,92vh,768px);image-rendering:pixelated;border:3px solid #fff;border-radius:6px;box-shadow:0 0 30px rgba(190,140,255,.7)}
+.gm-rv-roles{display:flex;gap:6px;justify-content:center;margin-top:8px}.gm-rv-roles .gm-role{font-size:.55rem!important}
+.gm-role{padding:1px 6px;border:1px solid;border-radius:5px;font-size:.45rem!important}
+.gm-meta{margin-top:8px;padding:6px 8px;border-radius:8px;background:#14121f;border:2px solid #2c2850}.gm-meta.on{border-color:#ffd27a;color:#ffd27a}
 .gm-toast.ok{background:#14301f;border-color:#6fe0a0}
 .gm-snd .gm-sndbtn{min-width:34px;min-height:32px;font-family:system-ui,"Apple Color Emoji","Segoe UI Emoji",sans-serif!important;font-size:16px!important;line-height:1}
 .gm-up{position:absolute;right:4px;top:10px;color:#6fe0a0;font-size:.5rem!important}
@@ -482,7 +485,7 @@ body.gm-read .gm .gm-mut,body.gm-read .gm .gm-mut *,body.gm-read .gm .gm-sheet,b
     return `<div class="gm-card"><h3>${first ? "Crée ton premier héros" : "Nouveau héros"}</h3>
       <p class="gm-mut">Choisis sa classe (inspirée de Fire Emblem). Au niveau 20, il pourra être promu.</p>
       <input class="gm-in" id="gm-name" maxlength="16" placeholder="Son nom">
-      <div class="gm-classes" style="margin-top:10px">${Object.keys(R.CLASSES).map((id) => {
+      <div class="gm-classes" style="margin-top:10px">${Object.keys(R.CLASSES).filter((id) => !R.CLASSES[id].gachaOnly).map((id) => {
         const c = R.CLASSES[id];
         return `<button data-cls="${id}" class="${pickCls === id ? "on" : ""}"><b style="color:${R.CLASS_COLORS[id]}">${esc(c.name)}</b><br><span class="gm-mut">${esc(R.WEAPONS[c.weapon].name)} · ${esc(c.desc)}</span></button>`;
       }).join("")}</div>
@@ -877,7 +880,7 @@ body.mini .gm-snd input{display:none}
       ${team.length ? `<div class="gm-acts">${ultButton(d)}${mapsBtn(d)}</div>${lastReport ? `<button class="gm-repchip ${lastReport.win ? "" : "bad"}" id="gm-rep">📊 Dernier combat : ${lastReport.win ? "victoire" : "défaite, voir pourquoi"} ›</button>` : ""}` : '<p style="color:var(--bad)">Ajoute des personnages à ton équipe (onglet Héros).</p>'}
     </div>
     ${mapsOpen || map ? mapsHtml(d) : ""}
-    <div class="gm-card"><h3>Équipe (${team.length}/${R.TEAM_MAX})</h3>${d.treeFree > 0 ? `<p class="gm-warn">★ ${d.treeFree} point(s) d'arbre d'éveil à dépenser (onglet Héros) !</p>` : ""}<div class="gm-units">${team.map(unitMini).join("")}</div>${guideHtml()}</div>
+    <div class="gm-card"><h3>Équipe (${team.length}/${R.TEAM_MAX})</h3>${d.treeFree > 0 ? `<p class="gm-warn">★ ${d.treeFree} point(s) d'arbre d'éveil à dépenser (onglet Héros) !</p>` : ""}<div class="gm-units">${team.map(unitMini).join("")}</div>${metaHtml(team)}${guideHtml()}</div>
     ${journalHtml()}`;
   }
   // journal folded by default: one line with the last event, tap to open
@@ -957,7 +960,7 @@ body.mini .gm-snd input{display:none}
         ${p.portrait
           ? `<div class="gm-rv-portrait"><img src="/games/gachamax/sprites/${encodeURIComponent(p.portrait)}" alt="" onerror="this.parentNode.remove()"></div>`
           : `<div class="gm-rv-art">${unitArt({ cls: p.cls, art: p.art, className: R.classInfo(p.cls).name }, 144)}</div>`}
-        <div class="gm-rv-name">${esc(p.name)}</div><div class="gm-rv-cls">${esc(R.classInfo(p.cls).name)}${p.dup ? " · doublon : +" + p.frag + " fragments" : " · Nouveau !"}</div>
+        <div class="gm-rv-name">${esc(p.name)}</div><div class="gm-rv-cls">${esc(R.classInfo(p.cls).name)}${p.dup ? " · doublon : +" + p.frag + " fragments" : " · Nouveau !"}</div><div class="gm-rv-roles">${roleTags(p.cls)}</div>
         <div class="gm-rv-tap">Touche pour continuer</div></div>${big.length ? `<button class="gm-btn alt gm-rv-skip">Passer (${big.length + 1})</button>` : ""}`;
       // combat sprite (big), not the small out-of-combat one
       ov.querySelectorAll("img[data-mini]").forEach((im) => im.removeAttribute("data-mini"));
@@ -1051,7 +1054,7 @@ body.mini .gm-snd input{display:none}
     const fams = Object.entries(count).sort((a, b) => b[1] - a[1]);
     const pip = (n, c) => `<span class="pips">${Array.from({ length: Math.max(5, Math.min(10, n)) }, (_, i) => `<i style="${i < n ? "background:" + c : ""}"></i>`).join("")}</span>`;
     // where the passives come from
-    const SRC = { arbre: "Arbre", arme: "Arme", armure: "Armure", enchant: "Enchant.", joyau: "Joyaux", ascendance: "Ascendance" };
+    const SRC = { arbre: "Arbre", arme: "Arme", armure: "Armure", enchant: "Enchant.", joyau: "Joyaux", ascendance: "Ascendance", kit: "Kit" };
     const bySrc = {}; pass.forEach((x) => { const k = x.src || "arbre"; bySrc[k] = (bySrc[k] || 0) + 1; });
     const D = V.dummy && V.dummy.unitId === u.id ? V.dummy : null;
     const dTotal = D ? Math.max(1, D.total) : 1;
@@ -1084,6 +1087,18 @@ body.mini .gm-snd input{display:none}
       ${nextSlot ? `<button class="gm-thumb add" id="gm-new" ${canCreate ? "" : "disabled"} title="${canCreate ? "Créer un héros" : "Débloqué à l'étage " + nextSlot.need}">+</button>` : ""}</div>`;
     return `<div class="gm-card gm-hsheet">${thumbs}${heroSheet(u)}</div>`;
   }
+  // ROLES of a class, as wiki-like tags (lib/rules.js ROLES / CLASS_ROLES)
+  const roleTags = (cls) => (R.rolesOf ? R.rolesOf(cls) : []).map((id) => { const r = R.ROLES[id]; return r ? `<span class="gm-role" style="background:${r.color}26;border-color:${r.color};color:${r.color}">${esc(r.name)}</span>` : ""; }).join("");
+  // "META" team: 1-2 big damage dealers + the others buff them. Only a hint: any team works.
+  function metaHtml(team) {
+    if (!team.length) return "";
+    const has = (u, ids) => (R.rolesOf(u.cls) || []).some((x) => ids.includes(x));
+    const carries = team.filter((u) => has(u, ["dps", "nuker"]) && !has(u, ["soutien", "soin"]));
+    const bots = team.filter((u) => has(u, ["soutien", "soin", "debuff", "tank"]) || (u.perks && (u.perks.pass || []).some((x) => /^cmd-/.test(x.id))));
+    const ok = carries.length >= 1 && carries.length <= 2 && bots.length >= team.length - carries.length && team.length >= 3;
+    return `<div class="gm-meta ${ok ? "on" : ""}">${ok ? "★ Compo méta" : "Compo libre"} <span class="gm-mut">· ${carries.length} DPS · ${bots.length} soutien(s)</span>
+      <details class="gm-help"><summary>C'est quoi la compo méta ?</summary><div>1 ou 2 gros DPS (Nuker, DPS) entourés de « battlebots » : Soutien, Soigneur, Debuff, Tank. Les passifs <b style="color:#ffd27a">Commandement</b> (armes Bâton, armures en Tissu, enchantements, joyaux) donnent dégâts, charges, barrière et recharges à l'allié qui frappe le plus fort. Pas obligatoire : toute équipe marche.</div></details></div>`;
+  }
   // the 2 main families of a hero's build, as little pills
   function famPills(u) {
     const P = info && info.passives; if (!P) return "";
@@ -1094,7 +1109,7 @@ body.mini .gm-snd input{display:none}
     const SUB = [["stats", "Stats"], ["equip", "Équip."], ["arbre", "Arbre" + (u.treeFree > 0 ? " ★" + u.treeFree : "")], ["build", "Build"]];
     const rt = u.kind === "gacha" ? R.rarityOf(u.rarity) : null;
     const rline = rt ? `<div class="gm-mut">Rareté ${esc(rt.name)} : stats de base ×${String(rt.mult).replace(".", ",")} +${rt.bonus}, puis tout (arbre et équipement compris) ×${String(rt.post || 1).replace(".", ",")}. Niveau jamais sous ${Math.round((rt.catch || 0) * 100)} % de ton meilleur héros.</div>` : "";
-    const head = `<div class="gm-row gm-hhead">${unitArt(u, 64)}<div style="min-width:0"><b class="gm-hname">${esc(u.name)}</b> ${elIco(unitEl(u))}<br><span class="gm-mut">${esc(u.className)}${unitEl(u) ? " · " + EL_NAME[unitEl(u)] : ""}</span><br>${lvlText(u)}${u.kind === "gacha" ? " · " + stars(u.rarity) + (u.awaken ? " · Éveil " + u.awaken : "") : ""}<div class="gm-pills">${famPills(u)}</div></div></div>
+    const head = `<div class="gm-row gm-hhead">${unitArt(u, 64)}<div style="min-width:0"><b class="gm-hname">${esc(u.name)}</b> ${elIco(unitEl(u))}<br><span class="gm-mut">${esc(u.className)}${unitEl(u) ? " · " + EL_NAME[unitEl(u)] : ""}</span><br>${lvlText(u)}${u.kind === "gacha" ? " · " + stars(u.rarity) + (u.awaken ? " · Éveil " + u.awaken : "") : ""}<div class="gm-pills">${roleTags(u.cls)}${famPills(u)}</div></div></div>
       ${u.portrait ? `<button class="gm-portbtn" data-portrait="${esc(u.portrait)}" title="Voir le portrait"><img src="${sprUrl(u.portrait)}" alt="Portrait de ${esc(u.name)}"></button>` : ""}
       ${xpBar(u)}${rline}
       <div class="gm-row">
@@ -1473,14 +1488,14 @@ body.mini .gm-snd input{display:none}
   const scaleText = (text, k) => esc(text).replace(/(\d+(?:[.,]\d+)?)(\s?%)/g, (m, n, pc) => { const v = parseFloat(n.replace(",", ".")); return `<b class="gm-scaled">${String(Math.round(v * k * 10) / 10).replace(".", ",")}${pc}</b>`; });
   // every hero that has this passive: total power and the part of each source
   function holders(id) {
-    const SRC = { arbre: "arbre", arme: "arme", armure: "armure", enchant: "enchant.", joyau: "joyau", ascendance: "ascendance" };
+    const SRC = { arbre: "arbre", arme: "arme", armure: "armure", enchant: "enchant.", joyau: "joyau", ascendance: "ascendance", kit: "kit" };
     return V.units.map((u) => {
       const own = ((u.perks && u.perks.pass) || []).filter((x) => x.id === id); if (!own.length) return null;
       const by = {}; own.forEach((x) => { const s = x.src || "arbre"; by[s] = (by[s] || 0) + (x.k || 1); });
       return { u, k: own.reduce((a, x) => a + (x.k || 1), 0), parts: Object.entries(by).map(([s, k]) => (SRC[s] || s) + " ×" + String(Math.round(k * 10) / 10).replace(".", ",")) };
     }).filter(Boolean);
   }
-  const WHEN_TAG = { always: "Permanent", mod: "Frappe", guard: "Défense", hit: "Au coup", crit: "Sur critique", kill: "Achève", hurt: "Touché", dodge: "Esquive", skill: "Compétence", preskill: "Compétence", turn: "Chaque tour", start: "Début", status: "Statut", heal: "Soin", allyDown: "Allié KO", barrier: "Barrière", chain: "Rebond" };
+  const WHEN_TAG = { always: "Permanent", mod: "Frappe", guard: "Défense", hit: "Au coup", crit: "Sur critique", kill: "Achève", hurt: "Touché", dodge: "Esquive", skill: "Compétence", preskill: "Compétence", turn: "Chaque tour", start: "Début", status: "Statut", heal: "Soin", allyDown: "Allié KO", barrier: "Barrière", chain: "Rebond", buffed: "Renforcé" };
   const famTag = (f) => { const F = info.passives.families[f]; return F ? `<button class="gm-ctag" data-cxf="${f}" style="background:${F.color}22;border-color:${F.color};color:${F.color}">${esc(F.name)}</button>` : ""; };
   function openCodex(id) { sheet = { kind: "codex", id, prev: sheet && sheet.kind !== "codex" ? sheet : sheet && sheet.prev }; render(); }
   function codexSheet() {

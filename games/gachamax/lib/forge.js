@@ -11,7 +11,7 @@ const D = require("../data/forge");
 const PS = require("../data/passives");
 // build passives a weapon type likes (data/passives.js families); the others stay possible
 const TYPE_FAMILIES = { sword: ["crit", "sang", "vitesse"], lance: ["epines", "chaine", "crit"], axe: ["sang", "berserk", "charges"],
-  bow: ["crit", "poison", "vitesse", "chaine"], tome: ["feu", "gel", "chaine", "ombre", "invoc", "poison"], staff: ["sacre", "barriere", "invoc", "gel"] };
+  bow: ["crit", "poison", "vitesse", "chaine"], tome: ["feu", "gel", "chaine", "ombre", "invoc", "poison"], staff: ["sacre", "barriere", "invoc", "gel", "cmd"] };
 const BUILD_W = PS.bySrc("w").filter((p) => p.src !== "k");
 
 const modelById = Object.fromEntries(D.MODELS.map((m) => [m.id, m]));
