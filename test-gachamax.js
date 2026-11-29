@@ -101,6 +101,7 @@ const unit = (cls, lvl, extra) => R.makeUnit(Object.assign({ id: cls + lvl, name
 
   await test("guardian: a blocked team trains, tries again and gets through once strong enough", async () => {
     const s = SV.emptySave(OUT);
+    s.seed = 42; // a fixed dice: with a random one, a lucky level 1 sometimes beats the guardian
     const ch = R.newCharacter("c1", "Test", "epeiste"); s.chars.push(ch); s.team.push("c1");
     s.dungeon.floor = 10; s.dungeon.best = 9;
     SV.advance(s, OUT); SV.advance(s, OUT + 60000);
@@ -521,7 +522,9 @@ const unit = (cls, lvl, extra) => R.makeUnit(Object.assign({ id: cls + lvl, name
   await test("unique weapons: rare loot, stronger than a legendary Cristal one, bonus, +1..+10, never recycled", async () => {
     const s = SV.emptySave(OUT);
     const ch = R.newCharacter("c1", "Test", "epeiste"); s.chars.push(ch); s.team.push("c1");
-    const w = SV.dropUnique(s, OUT, 100, "test");
+    // half of the unique drops are armour pieces now: draw until a weapon comes
+    let w = null;
+    for (let i = 0; i < 60 && !(w && w.uname); i++) w = SV.dropUnique(s, OUT, 100, "test");
     assert.ok(w && w.unique && w.uname, "une arme unique tombe");
     const legend = R.weaponStats({ type: w.type, tier: R.TIERS.length - 1, quality: R.QUALITIES.length - 1, plus: 0 }, w.type);
     assert.ok(R.weaponStats(w, w.type).might > legend.might, "plus forte qu'une Cristal mythique");
