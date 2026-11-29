@@ -88,8 +88,8 @@
     gacha: { title: "Le gacha", steps: () => [
       { t: "Les <b>Orbes</b> servent à invoquer des héros. Les cartes en donnent le plus.",
         h: btn("Invoquer ×1", 15, 40, 0) + btn("Invoquer ×10", 55, 40, 0.3) + tap(70, 48, 0.8) + pop("★★★★", 58, 15, 1.6, "#ffb43a") },
-      { t: "Un doublon donne des <b>fragments</b>. Les fragments servent à l'<b>Éveil</b> : niveau max +5 et +5 points d'arbre.",
-        h: card("Doublon", ["→ 10 fragments"], 10, 25, 0) + card("Éveil ★", ["Niveau max +5", "+5 points d'arbre"], 55, 25, 0.8) },
+      { t: "Un doublon donne des <b>fragments</b>. Les fragments servent à l'<b>Éveil</b> : +5 % de stats et +5 points d'arbre.",
+        h: card("Doublon", ["→ 10 fragments"], 10, 25, 0) + card("Éveil ★", ["+5 % de stats", "+5 points d'arbre"], 55, 25, 0.8) },
       { t: "Pendant les <b>événements</b>, un héros <b>Secret</b> peut tomber (gacha, forge, cartes difficiles…).",
         h: pop("SECRET !", 35, 35, 0.4, "#ff4fd8") },
     ] },

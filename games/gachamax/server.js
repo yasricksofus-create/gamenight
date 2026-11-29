@@ -330,13 +330,24 @@ const ACTIONS = {
     s.dungeon.recheck = true;
     path.map((id) => T.byId[id]).filter((n) => n.kind === "keystone" || n.kind === "notable").forEach((n) => SV.addLog(s, `${u.name} éveille « ${n.name} » !`, now));
   },
+  // MASTERY (tree v2): 3 / 6 / 10 notables in a sector open a tier; pick 1 of its 3 bonuses
+  mastery(s, p) {
+    const own = s.chars.find((c) => c.id === p.id) || s.gacha.find((g) => g.id === p.id);
+    if (!own) return "Personnage inconnu.";
+    const T = SV.TREE, key = String(p.key || ""), i = Math.floor(Number(p.choice));
+    if (!T.masteryOpen(own.tree).open.includes(key)) return "Cette maîtrise n'est pas encore ouverte.";
+    if (![0, 1, 2].includes(i)) return "Choix inconnu.";
+    own.masteries = own.masteries || {};
+    own.masteries[key] = i;
+    s.dungeon.recheck = true;
+  },
   treeReset(s, p, now) {
     const own = s.chars.find((c) => c.id === p.id) || s.gacha.find((g) => g.id === p.id);
     if (!own || !own.tree.length) return "Rien à réinitialiser.";
     const cost = SV.TREE.resetCost(own.tree.length);
     if (s.gold < cost) return `Il faut ${cost} or.`;
     s.gold -= cost;
-    own.tree = []; own.attrs = {}; own.jewels = {};
+    own.tree = []; own.attrs = {}; own.jewels = {}; own.masteries = {};
     s.dungeon.recheck = true;
   },
   // ----- ENCHANTEUR: up to 3 enchantments per weapon / armour piece (tier I to V) -----

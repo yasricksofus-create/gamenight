@@ -166,7 +166,9 @@ const stepMs = (ev) => {
 };
 // ults: step indexes where the player triggered the ultimate
 function simulate(setup, seed, ults) {
-  const b = R.createBattle([clone(setup.team), clone(setup.foes)], { seed, maxRounds: setup.guardian ? 30 : 25, timeoutWinner: 1 });
+  // deep guardians enrage sooner (never said: a team that bursts them down wins, a slow one loses)
+  const enrageAt = setup.guardian && setup.floor >= 30 ? Math.max(10, 18 - Math.floor((setup.floor - 30) / 20)) : 21;
+  const b = R.createBattle([clone(setup.team), clone(setup.foes)], { seed, maxRounds: setup.guardian ? 30 : 25, timeoutWinner: 1, enrageAt });
   const events = [];
   let at = 0, k = 0;
   while (!b.over && k < 3000) {
@@ -185,7 +187,7 @@ function simulate(setup, seed, ults) {
 // H: helpers from save.js (teamUnits, addLog, bumpDaily, secretRoll, dropUnique, rosterById, rngOf, uid)
 function newEncounter(s, H) {
   const D = s.dungeon;
-  const team = H.teamUnits(s);
+  const team = H.teamUnits(s, true); // a real fight: hidden links can be discovered
   if (!team.length) return null;
   D.hp = D.hp || {};
   const map = s.maps && s.maps.active;

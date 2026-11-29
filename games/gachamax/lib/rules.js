@@ -138,8 +138,10 @@
     general:          P("Général", "armure", "lance", S(6, 3, 0, 2, 1, 1, 4, 3), S(10, 5, 0, 5, 0, 0, 10, 5), ["armored"]),
     forteresse:       P("Forteresse", "armure", "lance", S(8, 2, 0, 1, 0, 1, 6, 2), S(15, 0, 0, 0, 0, 0, 15, 5), ["armored"]),
   };
-  const CAPS = { 1: { hp: 60, other: 26 }, 2: { hp: 80, other: 40 } };
-  const MAX_LEVEL = 20;
+  const CAPS = { 1: { hp: 60, other: 26 }, 2: { hp: 150, other: 75 } }; // tier 2 goes to level 60
+  const MAX_LEVEL = 20;      // a created hero must be promoted at this level to go on
+  const LEVEL_CAP = 60;      // the real maximum for every unit (promoted heroes, gacha units)
+  const levelCap = (u) => (u && u.kind === "created" && (classInfo(u.cls) || {}).tier !== 2 ? MAX_LEVEL : LEVEL_CAP);
 
   function classInfo(id) {
     if (CLASSES[id]) return Object.assign({ id }, CLASSES[id]);
@@ -184,11 +186,12 @@
     if (ch.kind !== "created") return [];
     const ups = [];
     ch.xp += amount;
-    while (ch.level < MAX_LEVEL && ch.xp >= xpToNext(ch.level)) {
+    const top = levelCap(ch); // base class: 20 (then promotion), promoted: 60
+    while (ch.level < top && ch.xp >= xpToNext(ch.level)) {
       ch.xp -= xpToNext(ch.level);
       ups.push({ level: ch.level + 1, gained: levelUp(ch, r) });
     }
-    if (ch.level >= MAX_LEVEL) ch.xp = 0;
+    if (ch.level >= top) ch.xp = 0;
     return ups;
   }
   // XP for a gacha unit ({ level, xp }): its stats come from its level, nothing to roll
@@ -204,7 +207,7 @@
     if (!canPromote(ch) || !CLASSES[ch.cls].promo.includes(to)) return false;
     const p = PROMOTIONS[to];
     STATS.forEach((s) => { ch.stats[s] += p.bonus[s] || 0; });
-    ch.cls = to; ch.level = 1; ch.xp = 0;
+    ch.cls = to; ch.xp = 0; // the level goes on (21 -> 60) after the promotion
     return true;
   }
 
@@ -246,7 +249,7 @@
     return out;
   }
   // Gacha units level up too: level 1 to 20, +5 levels per awakening (max 45).
-  const gachaMaxLevel = (awaken) => MAX_LEVEL + 5 * (awaken || 0);
+  const gachaMaxLevel = () => LEVEL_CAP; // awakening now gives stats and tree points, not levels
   function gachaStats(entry, awaken, level) {
     const r = rarityOf(entry.rarity);
     const st = averageStats(entry.cls, level || r.level);
@@ -290,7 +293,7 @@
       // a unique weapon: a bit above a legendary Cristal one, plus its own bonus
       const b = w.ubonus || {};
       return {
-        might: Math.round((t.might + 12) * UNIQUE_MULT) + w.plus,
+        might: Math.round((t.might + 12 + (b.might || 0)) * UNIQUE_MULT) + w.plus,
         hit: t.hit + 8 + (b.hit || 0),
         crit: t.crit + 20 + (b.crit || 0),
         stats: b.stats || null,
@@ -551,6 +554,7 @@
     if (ar.dmgPct) mult *= Math.max(0.1, 1 + ar.dmgPct / 100);
     if (ar.dmgSpd) mult *= 1 + a.stats.spd * ar.dmgSpd / 100;
     if (ar.chDmg && a.ch) mult *= 1 + a.ch * ar.chDmg / 100;                      // "Grâce volée": +x % per charge
+    if (a.pst && a.pst.stk) mult *= 1 + a.pst.stk * (a.pst.stkPct || 0) / 100;   // "Lumière fracturée": stacks for the fight
     if (ar.focus) { // "Aile noire": hits in a row on the same target (max 6); a new target keeps half
       if (a._fid === d.uid) a._fn = Math.min(6, (a._fn || 0) + 1); else { a._fn = Math.floor((a._fn || 0) / 2); a._fid = d.uid; }
       mult *= 1 + ar.focus * a._fn / 100;
@@ -572,7 +576,9 @@
     const critMult = 3 + (((a.rule || {}).critMult || 0) + (pm ? pm.critMult : 0)) / 100;
     // "Vitesse": one more swing every N points of Speed above the target
     const extraSwings = !o.noDouble && (a.rule || {}).spdSwing ? Math.min(3, Math.floor(Math.max(0, a.stats.spd - d.stats.spd) / a.rule.spdSwing)) : 0;
-    return { dmg, hit, crit, doubles, el, critMult, extraSwings };
+    // part of the damage due to allies' buffs (fight report: "grâce aux renforts")
+    const bf = ast.rage ? 1 - 1 / (1 + (ast.ragePct || 0) / 100) : 0;
+    return { dmg, hit, crit, doubles, el, critMult, extraSwings, bf };
   }
   // average damage of one action (dungeon estimates)
   function expectedDamage(a, d) {
@@ -628,6 +634,7 @@
     if (c.tSt && !(d && d.st && d.st[c.tSt])) return false;
     if (c.tNoSt && d && d.st && d.st[c.tNoSt]) return false;
     if (c.tAny && !(d && badCount(d) > 0)) return false;
+    if (c.tag && !(u.tags || []).includes(c.tag)) return false; // signature weapons: only in the right hands
     if (c.boss && !(d && d.boss)) return false;
     if (c.tLow && !(d && d.hp < d.maxHp * c.tLow / 100)) return false;
     if (c.tFull && !(d && d.hp >= d.maxHp * 0.9)) return false;
@@ -656,7 +663,7 @@
     Object.entries(merged).forEach(([id, k]) => u.pas.push({ d: PDEF[id], k }));
     const ratio = u.maxHp ? u.hp / u.maxHp : 1;
     u.pas.filter((p) => p.d.also && p.d.also.rule).forEach(({ d, k }) => Object.entries(d.also.rule).forEach(([key, v]) => { u.rule[key] = (u.rule[key] || 0) + v * k; }));
-    u.pas.filter((p) => p.d.when === "always").forEach(({ d, k }) => {
+    u.pas.filter((p) => p.d.when === "always" && !(p.d.cond && p.d.cond.tag && !(u.tags || []).includes(p.d.cond.tag))).forEach(({ d, k }) => {
       const fx = d.fx || {};
       if (fx.rule) Object.entries(fx.rule).forEach(([key, v]) => { u.rule[key] = (u.rule[key] || 0) + v * k; });
       if (fx.convert) { const [from, to, pct] = fx.convert; u.stats[to] = (u.stats[to] || 0) + Math.round((u.stats[from] || 0) * pct * k / 100); }
@@ -686,6 +693,7 @@
     if (fx.shield && u.alive) { u.barrier = Math.min(u.maxHp, (u.barrier || 0) + Math.round(pval(fx.shield, u, k, ctx))); ev.push({ t: "barrier", u: u.uid, v: u.barrier }); once(); }
     if (fx.ch) { const max = 10 + (u.rule.chMax || 0); const before = u.ch || 0; u.ch = Math.min(max, before + Math.round(pval(fx.ch, u, k, ctx))); if (u.ch !== before) { ev.push({ t: "charge", u: u.uid, n: u.ch }); if (p.d.when !== "hit") once(); } }
     if (fx.cdr) { (u.skills || []).forEach((sl) => { sl.cd = Math.max(0, sl.cd - fx.cdr); }); once(); }
+    if (fx.stack && u.pst) { u.pst.stk = Math.min(fx.stack.max || 5, (u.pst.stk || 0) + 1); u.pst.stkPct = Math.max(u.pst.stkPct || 0, fx.stack.pct * k); once(); }
     if (fx.buff && u.alive) { u.st.rage = fx.turns || 2; u.st.ragePct = Math.max(u.st.ragePct || 0, Math.round(pval(fx.buff, u, k, ctx))); ev.push({ t: "status", u: u.uid, s: "rage" }); once(); }
     if (fx.taunt && u.alive) { u.st.taunt = fx.taunt; ev.push({ t: "status", u: u.uid, s: "taunt" }); once(); }
     if (fx.spend) { const n = u.ch || 0; if (n > 0) { u.tmpMult = 1 + n * pval(fx.spend, u, k, ctx) / 100; u.ch = 0; ev.push({ t: "charge", u: u.uid, n: 0, spent: n }); once(); } }
@@ -827,7 +835,7 @@
       if (!Array.isArray(u.skills)) u.skills = [];
       initPassives(u);
     }));
-    return { units, round: 0, queue: [], rng: (opts.seed >>> 0) || 1, maxRounds: opts.maxRounds || 40,
+    return { units, round: 0, queue: [], rng: (opts.seed >>> 0) || 1, maxRounds: opts.maxRounds || 40, enrageAt: opts.enrageAt || 21,
       timeoutWinner: opts.timeoutWinner == null ? null : opts.timeoutWinner, over: false, winner: null, bonus: [0, 0], summons: 0 };
   }
   const aliveOf = (b, side) => b.units.filter((u) => u.alive && u.side === side);
@@ -846,7 +854,7 @@
     // passives "au 1er tour" / "début de combat" (and "Vitesse pure": act twice in round 1)
     if (b.round === 1) b.units.filter((u) => u.alive).forEach((u) => { fire(b, u, "start", {}, ev); if (u.rule && u.rule.firstTwice) b.queue.push(u.uid); });
     // bosses get angry after 20 rounds
-    if (b.round === 21) b.units.filter((u) => u.alive && u.boss && !u.enraged).forEach((u) => { u.enraged = true; ev.push({ t: "special", a: u.uid, text: `${u.name} entre en rage ! (dégâts x2)` }); });
+    if (b.round === (b.enrageAt || 21)) b.units.filter((u) => u.alive && u.boss && !u.enraged).forEach((u) => { u.enraged = true; ev.push({ t: "special", a: u.uid, text: `${u.name} entre en rage ! (dégâts x2)` }); });
   }
   function chooseTarget(b, a, r, kind) {
     const foes = aliveOf(b, 1 - a.side);
@@ -937,7 +945,7 @@
       dmg = absorb(b, d, dmg, pv.el, ev);
       dmg = eatBarrier(b, d, dmg, ev);
       d.hp = Math.max(0, d.hp - dmg);
-      ev.push({ t: "attack", a: a.uid, d: d.uid, hit, crit, dmg, hp: d.hp, second: i > 0, el: pv.el, skill: o.skill || undefined, weak: elementMult(d, pv.el) });
+      ev.push({ t: "attack", a: a.uid, d: d.uid, hit, crit, dmg, hp: d.hp, second: i > 0, el: pv.el, skill: o.skill || undefined, weak: elementMult(d, pv.el), bf: pv.bf && dmg ? Math.round(dmg * pv.bf) : undefined });
       if (hit) {
         if (a.tags.includes("debuff")) { const cap = d.boss ? 4 : 6, step = d.boss ? 1 : 2; d.debuff.def = Math.min(cap, d.debuff.def + step); d.debuff.res = Math.min(cap, d.debuff.res + step); ev.push({ t: "debuff", d: d.uid }); }
         const died = d.hp <= 0 && ko(b, a, d, ev);
@@ -1033,12 +1041,14 @@
         flat: skillFlat(sk, a.stats), noDouble: true };
       // "Jugement crépusculaire": all the charges are spent; 10 charges = ignores Défense and resistances
       if (sk.spendCh) { const n = a.ch || 0; if (n > 0) { a.tmpMult = (a.tmpMult || 1) * (1 + n * sk.spendCh / 100); a.ch = 0; ev.push({ t: "charge", u: a.uid, n: 0, spent: n }); }
-        if (n >= 10) { o.pierce = 100; o.noResist = true; } }
+        if (n >= 10) { o.pierce = 100; o.noResist = true; if ((a.rule || {}).echo) o.echo = a.rule.echo; } }
       // healers' skills that hit use light magic
       const wt = a.weaponType;
       if (isHealer(a)) a.weaponType = "tome";
       const from = ev.length;
       targets.forEach((d) => { for (let h = 0; h < (sk.hits || 1) && d.alive; h++) strike(b, a, d, r, ev, sk.mult * pw, o); if (sk.mark && d.alive) addStatus(b, a, d, "mark", { turns: sk.mark }, ev); });
+      // "Crépuscule partagé" (signature staff): the full Jugement strikes a 2nd time
+      if (o.echo) targets.forEach((d) => { if (d.alive && a.alive) strike(b, a, d, r, ev, sk.mult * pw * o.echo / 100, Object.assign({}, o, { echo: 0 })); });
       a.weaponType = wt;
       if (sk.drain && a.alive) {
         const dealt = ev.slice(from).filter((e) => e.t === "attack" && e.a === a.uid && e.hit).reduce((t, e) => t + e.dmg, 0);
@@ -1378,7 +1388,7 @@
   }
 
   return {
-    rng, clamp, round1, STATS, STAT_NAMES, WEAPONS, triangle, CLASSES, PROMOTIONS, CLASS_COLORS, CAPS, MAX_LEVEL, ROLES, CLASS_ROLES, rolesOf,
+    rng, clamp, round1, STATS, STAT_NAMES, WEAPONS, triangle, CLASSES, PROMOTIONS, CLASS_COLORS, CAPS, MAX_LEVEL, LEVEL_CAP, levelCap, ROLES, CLASS_ROLES, rolesOf,
     classInfo, familyOf, classColor, xpToNext, newCharacter, levelUp, giveXp, canPromote, promote,
     ELEMENT_GUIDE, COMBOS, SKILLS, skillDef, skillIcon, skillsFor, skillText, skillCd, skillFlat, AFFIXES, ELEMENT_NAMES, STATUS_NAMES, elementMult, ultimate, RARITY, RARITIES, rarityOf, gachaMaxLevel, giveXpGacha, AWAKEN_COST, AWAKEN_MAX, averageStats, gachaStats,
     TIERS, QUALITIES, MAX_PLUS, UNIQUE_MULT, UNIQUE_DROP, FORGE_TYPES, forgeTypeOf, weaponStats, craftCost, upgradeCost, rollQuality,

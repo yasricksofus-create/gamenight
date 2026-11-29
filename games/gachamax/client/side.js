@@ -269,7 +269,11 @@
 .gm-portov{display:flex;align-items:center;justify-content:center;cursor:zoom-out}.gm-portov img{width:min(92vw,92vh,768px);image-rendering:pixelated;border:3px solid #fff;border-radius:6px;box-shadow:0 0 30px rgba(190,140,255,.7)}
 .gm-rv-roles{display:flex;gap:6px;justify-content:center;margin-top:8px}.gm-rv-roles .gm-role{font-size:.55rem!important}
 .gm-role{padding:1px 6px;border:1px solid;border-radius:5px;font-size:.45rem!important}
-.gm-meta{margin-top:8px;padding:6px 8px;border-radius:8px;background:#14121f;border:2px solid #2c2850}.gm-meta.on{border-color:#ffd27a;color:#ffd27a}
+.gm-mast{margin-top:8px;padding:6px 8px;border-radius:8px;background:#14121f;line-height:1.5}
+.gm-masts{margin-top:6px}.gm-mrow{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:4px 0}.gm-mrow.lock{opacity:.5}
+.gm-mopt{font:inherit;text-align:left;padding:4px 6px;border-radius:6px;border:1px solid #3a3366;background:#171428;color:#ece8ff;cursor:pointer;flex:1 1 30%;min-width:90px}
+.gm-mopt.on{border-color:#ffc94a;background:#2a2414;color:#ffc94a}.gm-mopt:disabled{cursor:default}
+.gm-link{padding:5px 0;border-bottom:1px solid #2c2850;line-height:1.5}.gm-link.on b{color:#ffd27a}
 .gm-toast.ok{background:#14301f;border-color:#6fe0a0}
 .gm-snd .gm-sndbtn{min-width:34px;min-height:32px;font-family:system-ui,"Apple Color Emoji","Segoe UI Emoji",sans-serif!important;font-size:16px!important;line-height:1}
 .gm-up{position:absolute;right:4px;top:10px;color:#6fe0a0;font-size:.5rem!important}
@@ -355,9 +359,11 @@ body.gm-read .gm .gm-mut,body.gm-read .gm .gm-mut *,body.gm-read .gm .gm-sheet,b
       if (/^(ARME|ARMURE) UNIQUE|^RENOMMÉ/.test(l.text)) { newsAcc.big++; big = 2; }
       if (/passe niveau/.test(l.text)) { newsAcc.levels++; big = Math.max(big, 1); }
       if (/[Gg]ardien.*(vaincu|battu)|réussit l'Épreuve/.test(l.text)) big = 2;
+      if (/^Lien découvert/.test(l.text)) { newsAcc.link = l.text.replace(/^Lien découvert : /, ""); big = 2; }
     });
     if (big === 2) buzz([60, 40, 120]); else if (big === 1) buzz(40);
     const parts = [];
+    if (newsAcc.link) parts.push("✨ Lien découvert : " + newsAcc.link);
     if (newsAcc.big) parts.push("★ " + newsAcc.big + " objet(s) rare(s) !");
     if (newsAcc.items) parts.push("+" + newsAcc.items + " objet(s)");
     if (newsAcc.levels) parts.push("+" + newsAcc.levels + " niveau(x)");
@@ -880,7 +886,7 @@ body.mini .gm-snd input{display:none}
       ${team.length ? `<div class="gm-acts">${ultButton(d)}${mapsBtn(d)}</div>${lastReport ? `<button class="gm-repchip ${lastReport.win ? "" : "bad"}" id="gm-rep">📊 Dernier combat : ${lastReport.win ? "victoire" : "défaite, voir pourquoi"} ›</button>` : ""}` : '<p style="color:var(--bad)">Ajoute des personnages à ton équipe (onglet Héros).</p>'}
     </div>
     ${mapsOpen || map ? mapsHtml(d) : ""}
-    <div class="gm-card"><h3>Équipe (${team.length}/${R.TEAM_MAX})</h3>${d.treeFree > 0 ? `<p class="gm-warn">★ ${d.treeFree} point(s) d'arbre d'éveil à dépenser (onglet Héros) !</p>` : ""}<div class="gm-units">${team.map(unitMini).join("")}</div>${metaHtml(team)}${guideHtml()}</div>
+    <div class="gm-card"><h3>Équipe (${team.length}/${R.TEAM_MAX})</h3>${d.treeFree > 0 ? `<p class="gm-warn">★ ${d.treeFree} point(s) d'arbre d'éveil à dépenser (onglet Héros) !</p>` : ""}<div class="gm-units">${team.map(unitMini).join("")}</div>${guideHtml()}</div>
     ${journalHtml()}`;
   }
   // journal folded by default: one line with the last event, tap to open
@@ -1089,16 +1095,17 @@ body.mini .gm-snd input{display:none}
   }
   // ROLES of a class, as wiki-like tags (lib/rules.js ROLES / CLASS_ROLES)
   const roleTags = (cls) => (R.rolesOf ? R.rolesOf(cls) : []).map((id) => { const r = R.ROLES[id]; return r ? `<span class="gm-role" style="background:${r.color}26;border-color:${r.color};color:${r.color}">${esc(r.name)}</span>` : ""; }).join("");
-  // "META" team: 1-2 big damage dealers + the others buff them. Only a hint: any team works.
-  function metaHtml(team) {
-    if (!team.length) return "";
-    const has = (u, ids) => (R.rolesOf(u.cls) || []).some((x) => ids.includes(x));
-    const carries = team.filter((u) => has(u, ["dps", "nuker"]) && !has(u, ["soutien", "soin"]));
-    const bots = team.filter((u) => has(u, ["soutien", "soin", "debuff", "tank"]) || (u.perks && (u.perks.pass || []).some((x) => /^cmd-/.test(x.id))));
-    const ok = carries.length >= 1 && carries.length <= 2 && bots.length >= team.length - carries.length && team.length >= 3;
-    return `<div class="gm-meta ${ok ? "on" : ""}">${ok ? "★ Compo méta" : "Compo libre"} <span class="gm-mut">· ${carries.length} DPS · ${bots.length} soutien(s)</span>
-      <details class="gm-help"><summary>C'est quoi la compo méta ?</summary><div>1 ou 2 gros DPS (Nuker, DPS) entourés de « battlebots » : Soutien, Soigneur, Debuff, Tank. Les passifs <b style="color:#ffd27a">Commandement</b> (armes Bâton, armures en Tissu, enchantements, joyaux) donnent dégâts, charges, barrière et recharges à l'allié qui frappe le plus fort. Pas obligatoire : toute équipe marche.</div></details></div>`;
+  // MASTERIES (tree v2): 3 / 6 / 10 notables in a sector -> choose 1 bonus of 3 per tier
+  function masteryHtml(u) {
+    const M = info && info.tree && info.tree.mastery; if (!M || !u.mastery) return "";
+    const cnt = u.mastery.cnt || {}, open = u.mastery.open || [];
+    const secs = Object.keys(M.list).filter((sec) => cnt[sec]);
+    if (!secs.length) return `<div class="gm-mast"><b>Maîtrises</b> <span class="gm-mut">· prends ${M.at[0]} nœuds majeurs dans une même zone pour en ouvrir une.</span></div>`;
+    return `<div class="gm-mast"><b>Maîtrises</b>${secs.map((sec) => `<div class="gm-masts"><b>${esc(M.names[sec])}</b> <span class="gm-mut">${cnt[sec]} nœud(s) majeur(s) · paliers à ${M.at.join(" / ")}</span>
+      ${M.list[sec].map((opts, t) => { const key = sec + "-" + t, isOpen = open.includes(key), pick = (u.masteries || {})[key];
+        return `<div class="gm-mrow ${isOpen ? "" : "lock"}"><span class="gm-mut">${isOpen ? "Palier " + (t + 1) : "🔒 " + M.at[t]}</span>${opts.map((txt, i) => `<button class="gm-mopt ${pick === i ? "on" : ""}" ${isOpen ? `data-mast="${key}" data-u="${u.id}" data-c="${i}"` : "disabled"}>${esc(txt)}</button>`).join("")}</div>`; }).join("")}</div>`).join("")}</div>`;
   }
+  const mastToPick = (u) => (u.mastery && u.mastery.open || []).filter((k) => !((u.masteries || {})[k] >= 0)).length;
   // the 2 main families of a hero's build, as little pills
   function famPills(u) {
     const P = info && info.passives; if (!P) return "";
@@ -1106,7 +1113,7 @@ body.mini .gm-snd input{display:none}
     return Object.entries(count).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([f, n]) => { const F = P.families[f]; return F ? `<span class="gm-pill" style="color:${F.color};border-color:${F.color}">${esc(F.name)} ${n}</span>` : ""; }).join("");
   }
   function heroSheet(u) {
-    const SUB = [["stats", "Stats"], ["equip", "Équip."], ["arbre", "Arbre" + (u.treeFree > 0 ? " ★" + u.treeFree : "")], ["build", "Build"]];
+    const SUB = [["stats", "Stats"], ["equip", "Équip."], ["arbre", "Arbre" + (u.treeFree > 0 ? " ★" + u.treeFree : "") + (mastToPick(u) ? " ◆" : "")], ["build", "Build"]];
     const rt = u.kind === "gacha" ? R.rarityOf(u.rarity) : null;
     const rline = rt ? `<div class="gm-mut">Rareté ${esc(rt.name)} : stats de base ×${String(rt.mult).replace(".", ",")} +${rt.bonus}, puis tout (arbre et équipement compris) ×${String(rt.post || 1).replace(".", ",")}. Niveau jamais sous ${Math.round((rt.catch || 0) * 100)} % de ton meilleur héros.</div>` : "";
     const head = `<div class="gm-row gm-hhead">${unitArt(u, 64)}<div style="min-width:0"><b class="gm-hname">${esc(u.name)}</b> ${elIco(unitEl(u))}<br><span class="gm-mut">${esc(u.className)}${unitEl(u) ? " · " + EL_NAME[unitEl(u)] : ""}</span><br>${lvlText(u)}${u.kind === "gacha" ? " · " + stars(u.rarity) + (u.awaken ? " · Éveil " + u.awaken : "") : ""}<div class="gm-pills">${roleTags(u.cls)}${famPills(u)}</div></div></div>
@@ -1119,7 +1126,7 @@ body.mini .gm-snd input{display:none}
     const bar = `<div class="gm-subtabs">${SUB.map(([id, l]) => `<button data-hsub="${id}" class="${heroSub === id ? "on" : ""}">${esc(l)}</button>`).join("")}</div>`;
     let body = "";
     if (heroSub === "equip") body = dollHtml(u);
-    else if (heroSub === "arbre") body = `<div class="gm-row"><button class="gm-btn ${u.treeFree > 0 ? "gold" : "alt"}" data-tree="${u.id}">Ouvrir l'arbre d'éveil${u.treeFree > 0 ? " (" + u.treeFree + " pt)" : ""}</button>${u.treeSum && u.treeSum.element && info && info.tree ? `<span class="gm-style" style="color:${info.tree.elements[u.treeSum.element].color}">Style ${esc(info.tree.elements[u.treeSum.element].name)}</span>` : `<span class="gm-mut">${u.tree.length}/${u.treePoints} pt</span>`}</div>${ascHtml(u)}`;
+    else if (heroSub === "arbre") body = `<div class="gm-row"><button class="gm-btn ${u.treeFree > 0 ? "gold" : "alt"}" data-tree="${u.id}">Ouvrir l'arbre d'éveil${u.treeFree > 0 ? " (" + u.treeFree + " pt)" : ""}</button>${u.treeSum && u.treeSum.element && info && info.tree ? `<span class="gm-style" style="color:${info.tree.elements[u.treeSum.element].color}">Style ${esc(info.tree.elements[u.treeSum.element].name)}</span>` : `<span class="gm-mut">${u.tree.length}/${u.treePoints} pt</span>`}</div>${masteryHtml(u)}${ascHtml(u)}`;
     else if (heroSub === "build") body = buildHtml(u);
     else {
       const st = u.stats;
@@ -1128,7 +1135,7 @@ body.mini .gm-snd input{display:none}
         ${u.wskill ? `<div class="gm-skills"><div class="wsk">${u.wskill.icon ? `<img class="gm-skico" src="${ui(u.wskill.icon)}" alt="">` : ""}<b>${esc(u.wskill.name)}</b> <span class="gm-mut">(arme)</span><br><span class="gm-mut">${esc(u.wskill.text)}</span></div></div>` : ""}
         <details class="gm-help"><summary>À quoi servent les stats ?</summary>${R.STATS.map((k) => `<div>${esc(STAT_HELP[k])}</div>`).join("")}</details>
         ${u.canPromote ? `<div class="gm-row">${u.promos.map((p) => `<button class="gm-btn gold" data-promote="${u.id}" data-to="${p}">→ ${esc(R.classInfo(p).name)}</button>`).join("")}</div>` : ""}
-        ${u.kind === "gacha" ? `<div class="gm-row"><span class="gm-mut">Fragments : ${u.fragments}</span>${u.awaken < R.AWAKEN_MAX ? `<button class="gm-btn alt" data-awaken="${u.id}" ${u.fragments >= R.AWAKEN_COST[u.awaken] ? "" : "disabled"} title="Niveau max +5 et stats +5 %">★ Niv. max +5 (${R.AWAKEN_COST[u.awaken]} frag.)</button>` : ""}</div>` : ""}`;
+        ${u.kind === "gacha" ? `<div class="gm-row"><span class="gm-mut">Fragments : ${u.fragments}</span>${u.awaken < R.AWAKEN_MAX ? `<button class="gm-btn alt" data-awaken="${u.id}" ${u.fragments >= R.AWAKEN_COST[u.awaken] ? "" : "disabled"} title="Stats +5 % et +5 points d'arbre">★ Éveil : +5 % stats, +5 pts d'arbre (${R.AWAKEN_COST[u.awaken]} frag.)</button>` : ""}</div>` : ""}`;
     }
     return head + bar + `<div class="gm-hbody">${body}</div>`;
   }
@@ -1371,14 +1378,14 @@ body.mini .gm-snd input{display:none}
     const el = u.treeSum && u.treeSum.element ? D.elements[u.treeSum.element] : null;
     const hits = treeSearch ? D.nodes.filter((n) => n.low.includes(treeSearch)).length : 0;
     let html;
-    if (treeSumOpen) html = `<b>Résumé de ${esc(u.name)}</b> ${el ? `<span class="gm-style" style="color:${el.color}">Style ${esc(el.name)}</span>` : ""}<br>${esc(u.treeSum.text || "Rien de pris pour l'instant.")}
+    if (treeSumOpen) html = `<b>Résumé de ${esc(u.name)}</b> ${el ? `<span class="gm-style" style="color:${el.color}">Style ${esc(el.name)}</span>` : ""}<br>${esc(u.treeSum.text || "Rien de pris pour l'instant.")}${masteryHtml(u)}
         ${u.tree.length ? `<div class="gm-row"><button class="gm-btn alt" id="gm-treset">Tout réinitialiser (${fmt(u.treeReset)} or)</button></div>` : ""}`;
     else if (sel) {
       const n = path ? path.length : 0;
       html = `<b style="color:${col(sel)}">${esc(sel.kind === "small" ? D.sectors[sel.sec].name : sel.name)}</b> <span class="gm-mut">· ${kindName[sel.kind]}${sel.style ? " · change ton style" : ""}</span><br>${esc(sel.text || (sel.i === start ? "Ton point de départ." : "Départ d'une autre classe."))}
-        ${owned.has(sel.i) && sel.attr ? `<br><span class="gm-mut">Choisi : <b>${esc(STAT_LABEL[(u.attrs || {})[sel.id] || "hp"])}</b> ${((u.attrs || {})[sel.id] || "hp") === "hp" ? "+10" : "+5"}</span>` : ""}
+        ${owned.has(sel.i) && sel.attr ? `<br><span class="gm-mut">Choisi : <b>${esc(STAT_LABEL[(u.attrs || {})[sel.id] || "hp"])}</b> ${((u.attrs || {})[sel.id] || "hp") === "hp" ? "+15" : "+8"}</span>` : ""}
         ${owned.has(sel.i) && sel.socket ? jewelPicker(u, sel) : ""}
-        ${!owned.has(sel.i) && path && path.some((i) => D.nodes[i].attr) ? `<div class="gm-row"><span class="gm-mut">${path.filter((i) => D.nodes[i].attr).length} nœud(s) d'attribut sur le chemin :</span><select class="gm-sel" id="gm-tstat">${R.STATS.map((k) => `<option value="${k}" ${k === treeStat ? "selected" : ""}>${esc(STAT_LABEL[k])} ${k === "hp" ? "+10" : "+5"}</option>`).join("")}</select></div>` : ""}
+        ${!owned.has(sel.i) && path && path.some((i) => D.nodes[i].attr) ? `<div class="gm-row"><span class="gm-mut">${path.filter((i) => D.nodes[i].attr).length} nœud(s) d'attribut sur le chemin :</span><select class="gm-sel" id="gm-tstat">${R.STATS.map((k) => `<option value="${k}" ${k === treeStat ? "selected" : ""}>${esc(STAT_LABEL[k])} ${k === "hp" ? "+15" : "+8"}</option>`).join("")}</select></div>` : ""}
         <div class="gm-row">${owned.has(sel.i) ? `<span class="gm-mut">${sel.i === start ? "Départ" : "✓ Pris"}</span>`
           : path ? `<button class="gm-btn gold" id="gm-ttake" ${n <= u.treeFree ? "" : "disabled"}>Prendre (${n} point${n > 1 ? "s" : ""})</button>${n > u.treeFree ? `<span class="gm-mut">Il te manque ${n - u.treeFree} point(s).</span>` : ""}`
           : !nodeAllowed(sel) ? `<span style="color:var(--bad)">Réservé : ${esc(D.weapons[sel.weapon] || sel.weapon)}. Ton arme : ${esc(D.weapons[treeWeapon] || "?")}.</span>`
@@ -1521,18 +1528,29 @@ body.mini .gm-snd input{display:none}
     const q = (document.getElementById("gm-cxq") || {}).value || "";
     const mine = new Set(); V.units.forEach((u) => ((u.perks && u.perks.pass) || []).forEach((x) => mine.add(x.id)));
     const ql = q.trim().toLowerCase();
+    const found = new Set((V.links || []).filter((l) => l.id).map((l) => "lien-" + l.id));
     const ids = Object.keys(P.list).filter((id) => { const p = P.list[id];
+      if (id.startsWith("lien-") && !found.has(id)) return false; // hidden links stay hidden
       if (cxFam && !p.fam.includes(cxFam)) return false;
       if (cxMine && !mine.has(id)) return false;
       return !ql || (p.name + " " + p.text + " " + ((C.list[id] || {}).sources || []).join(" ")).toLowerCase().includes(ql); });
     return `<div class="gm-card"><div class="gm-row" style="justify-content:space-between"><h3 style="margin:0">📖 Codex des passifs</h3><button class="gm-btn alt" data-tab="${codexBack}">← Retour</button></div>
       <p class="gm-mut">Chaque passif : ses étiquettes, sa formule exacte, sa valeur chez tes héros et où le trouver. Les mots soulignés s'expliquent d'un tap.</p>
+      ${linksHtml()}
       <input class="gm-in" id="gm-cxq" placeholder="Chercher : poison, critique, Hache du boucher…" value="${esc(q)}">
       <div class="gm-chips"><button data-cxf="" class="${cxFam ? "" : "on"}">Toutes</button>${Object.entries(P.families).map(([f, F]) => `<button data-cxf="${f}" class="${cxFam === f ? "on" : ""}" style="${cxFam === f ? "background:" + F.color + ";border-color:" + F.color + ";color:#111" : "color:" + F.color}">${esc(F.name)}</button>`).join("")}<button id="gm-cxmine" class="${cxMine ? "on" : ""}">Mes passifs (${mine.size})</button></div>
       <div class="gm-cxlist">${ids.slice(0, 250).map((id) => { const p = P.list[id], F = P.families[p.fam[0]] || {}, c = C.list[id] || {};
         return `<button class="gm-cxrow" data-cx="${id}" style="border-left-color:${F.color || "#555"}"><b style="color:${F.color || "#fff"}">${esc(p.name)}</b>${mine.has(id) ? ' <span class="gm-pw">✓</span>' : ""} <small class="gm-mut">${esc(WHEN_TAG[c.when] || "")} · ${esc(c.kind || "")}</small><br><span class="gm-mut">${esc(p.text)}</span></button>`; }).join("") || '<span class="gm-mut">Aucun passif.</span>'}</div></div>`;
   }
   let codexBack = "donjon";
+  // HIDDEN TEAM LINKS: the discovered ones, and a riddle for each of the others
+  function linksHtml() {
+    const L = V.links || []; if (!L.length) return "";
+    const n = L.filter((l) => l.id).length;
+    return `<details class="gm-help gm-links"><summary>Liens d'équipe (${n}/${L.length} découverts)</summary>
+      ${L.map((l) => l.id ? `<div class="gm-link on">✨ <b>${esc(l.name)}</b><br><span class="gm-mut">${esc(l.text)}</span></div>` : `<div class="gm-link">❔ <b>???</b><br><span class="gm-mut">« ${esc(l.hint)} »</span></div>`).join("")}
+      <p class="gm-mut">Certaines équipes s'accordent mieux que d'autres. À toi de trouver lesquelles.</p></details>`;
+  }
   // BUILD COMBOS: which passive feeds which one, and what waits for something nobody gives
   function combosHtml(u) {
     const P = info && info.passives, C = CX(); if (!P || !C) return "";
@@ -1569,10 +1587,10 @@ body.mini .gm-snd input{display:none}
     if (!scene.events || !scene.units || scene.reported === scene.encId) return;
     scene.reported = scene.encId;
     const U = scene.units, R0 = {};
-    Object.keys(U).forEach((id) => { R0[id] = { name: U[id].name, side: U[id].side, dealt: 0, taken: 0, procs: {}, killer: null, hits: 0, crits: 0 }; });
+    Object.keys(U).forEach((id) => { R0[id] = { name: U[id].name, side: U[id].side, dealt: 0, taken: 0, procs: {}, killer: null, hits: 0, crits: 0, bf: 0 }; });
     let lastHit = {};
     scene.events.forEach((e) => {
-      if (e.t === "attack" && R0[e.a] && R0[e.d]) { if (e.hit) { R0[e.a].dealt += e.dmg || 0; R0[e.d].taken += e.dmg || 0; R0[e.a].hits++; if (e.crit) R0[e.a].crits++; } lastHit[e.d] = e.a; }
+      if (e.t === "attack" && R0[e.a] && R0[e.d]) { if (e.hit) { R0[e.a].dealt += e.dmg || 0; R0[e.a].bf += e.bf || 0; R0[e.d].taken += e.dmg || 0; R0[e.a].hits++; if (e.crit) R0[e.a].crits++; } lastHit[e.d] = e.a; }
       else if (e.t === "dot" && R0[e.u]) { R0[e.u].taken += e.dmg || 0; if (e.a && R0[e.a]) { R0[e.a].dealt += e.dmg || 0; lastHit[e.u] = e.a; } else lastHit[e.u] = "st:" + e.s; }
       else if (e.t === "passive" && R0[e.u]) R0[e.u].procs[e.name] = (R0[e.u].procs[e.name] || 0) + 1;
       else if (e.t === "ko" && R0[e.u]) R0[e.u].killer = lastHit[e.u] || null;
@@ -1608,7 +1626,7 @@ body.mini .gm-snd input{display:none}
     const nm = (id) => !id ? "?" : id.startsWith("st:") ? (R.STATUS_NAMES[id.slice(3)] || id.slice(3)) : (rep.units[id] ? rep.units[id].name : "?");
     const row = (x) => `<div class="gm-rep"><b>${esc(x.name)}</b>${x.killer ? ` <span class="gm-dn">✝ par ${esc(nm(x.killer))}</span>` : ""}
       <div class="gm-dr"><span>Infligés</span><i style="width:${Math.max(2, Math.round(x.dealt / top * 100))}%"></i><span class="num">${fmt(x.dealt)}</span></div>
-      <span class="gm-mut">Reçus ${fmt(x.taken)} · ${x.hits} coup(s), ${x.crits} critique(s)${Object.keys(x.procs).length ? " · passifs : " + Object.entries(x.procs).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([n, c]) => esc(n) + " ×" + c).join(", ") : ""}</span></div>`;
+      <span class="gm-mut">${x.bf ? `dont <b style="color:#ffd27a">${fmt(x.bf)} grâce aux renforts</b> · ` : ""}Reçus ${fmt(x.taken)} · ${x.hits} coup(s), ${x.crits} critique(s)${Object.keys(x.procs).length ? " · passifs : " + Object.entries(x.procs).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([n, c]) => esc(n) + " ×" + c).join(", ") : ""}</span></div>`;
     return `<div class="gm-sheet" style="border-color:${rep.win ? "#6fe0a0" : "#ff6b6b"}"><i class="gm-grip"></i>
       <b>📊 Dernier combat · étage ${rep.floor} · ${rep.win ? '<span class="up">Victoire</span>' : '<span class="dn">Défaite</span>'}</b>
       <h4>Ton équipe</h4>${rows(0).map(row).join("")}
@@ -1765,7 +1783,7 @@ body.mini .gm-snd input{display:none}
     const who = it.owner ? ownerName(it.owner) : "";
     let stats = "", acts = "", equip = "";
     if (x.t === "w") {
-      stats = `Puissance ${it.stats.might} · Précision ${it.stats.hit} · Critique ${it.stats.crit}${it.eltext ? ` · <b style="color:${EL_COLOR[it.el]}">${esc(it.eltext)}</b>` : ""}${it.skill ? `<br>Compétence : <b>${esc(it.skill.name)}</b>` : ""}${it.unique && it.utext ? "<br>" + esc(it.utext) : ""}`;
+      stats = `Puissance ${it.stats.might} · Précision ${it.stats.hit} · Critique ${it.stats.crit}${it.eltext ? ` · <b style="color:${EL_COLOR[it.el]}">${esc(it.eltext)}</b>` : ""}${it.skill ? `<br>Compétence : <b>${esc(it.skill.name)}</b>` : ""}${it.unique && it.utext ? "<br>" + esc(it.utext) : ""}${it.signature ? `<br><b style="color:#ff8ad8">★ Arme signature : bien plus forte entre les mains de ${esc(it.signame || "son héros")}</b>` : ""}`;
       const can = V.units.filter((u) => R.forgeTypeOf(u.weaponType) === it.type);
       equip = can.length ? `<select class="gm-sel" id="gm-bequip"><option value="">${who ? "Porté par " + esc(who) + " · changer…" : "Équiper sur…"}</option>${can.filter((u) => u.id !== it.owner).map((u) => `<option value="${u.id}">${esc(u.name)}</option>`).join("")}</select>` : '<span class="gm-mut">Aucun héros ne manie ce type.</span>';
       const uc = it.plus < R.MAX_PLUS ? R.upgradeCost(it) : null;
@@ -2113,6 +2131,7 @@ body.mini .gm-snd input{display:none}
     const sa = $("#gm-scrapall"); if (sa) sa.onclick = () => { if (!scrapCount(1)) return toast("Aucune arme à recycler."); if (sa.dataset.armed) send("scrapAll", { quality: 1 }); else { sa.dataset.armed = "1"; sa.textContent = `Sûr ? ${scrapCount(1)} arme(s) recyclée(s)`; } };
     all("[data-lock]", (b) => { b.onclick = () => send("lock", { id: b.dataset.lock }); });
     // a big portrait (data/roster.js "portrait"), full screen on tap
+    all("[data-mast]", (b) => { b.onclick = () => { send("mastery", { id: b.dataset.u, key: b.dataset.mast, choice: +b.dataset.c }); sfx("passive", { vol: 0.6 }); }; });
     all("[data-portrait]", (b) => { b.onclick = () => { const ov = document.createElement("div"); ov.className = "gm-ov gm-portov"; ov.innerHTML = `<img src="${sprUrl(b.dataset.portrait)}" alt="">`; ov.onclick = () => ov.remove(); document.body.appendChild(ov); }; });
     // ----- QOL: codex, settings, report, presets, bulk recycle, bag search -----
     const refocus = (id) => { const i = $("#" + id); if (i) { i.focus(); const n = i.value.length; try { i.setSelectionRange(n, n); } catch (e) {} } };

@@ -8,7 +8,9 @@
 //   type  : sword, lance, axe, bow, tome or staff (who can hold it)
 //   bonus : crit (+ % critical), hit (+ accuracy), stats ({ spd: 3 } = +3 Vitesse…)
 //   text  : the bonus shown to the player
-//   passive: its UNIQUE build passive (data/passives.js, src "u")
+//   passive: its UNIQUE build passive (data/passives.js, src "u"); a list for a SIGNATURE weapon
+//   signature: the weapon of one special unit (like Genshin): good for every holder of its type,
+//              much better in the hands of that unit (passives with cond { tag })
 // Picture: games/gachamax/ui/weapon-<id>.png (icon), optional.
 module.exports = [
   { id: "lame-givre",       name: "Lame du Givre",      type: "sword", bonus: { crit: 10, passive: "u-lame-givre" },          text: "+10 % de critique" },
@@ -23,4 +25,9 @@ module.exports = [
   { id: "codex-liriel",     name: "Codex de Liriel",    type: "tome",  bonus: { stats: { mag: 3 }, passive: "u-codex-liriel" }, text: "+3 Magie" },
   { id: "baton-aurore",     name: "Bâton de l'Aurore",  type: "staff", bonus: { stats: { mag: 3 }, passive: "u-baton-aurore" }, text: "+3 Magie (soins plus forts)" },
   { id: "sceptre-glacier",  name: "Sceptre du Glacier", type: "staff", bonus: { stats: { hp: 8 }, passive: "u-sceptre-glacier" },  text: "+8 PV" },
+  // SIGNATURE of Ophélia (Séraphine déchue): a mage staff, held as a magic weapon (Grimoire family:
+  // mages, sages, sorcerers, shamans… and Ophélia). Its third passive only wakes up in her hands.
+  { id: "sceptre-crepuscule", name: "Sceptre du Crépuscule", type: "tome", signature: "g801",
+    bonus: { crit: 15, might: 14, stats: { mag: 8, spd: 3 } }, passive: ["u-crep-lumiere", "u-crep-dualite", "u-crep-eclipse"],
+    text: "+14 puissance, +8 Magie, +3 Vitesse, +15 % de critique · arme signature d'Ophélia" },
 ];

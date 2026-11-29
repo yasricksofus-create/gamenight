@@ -165,7 +165,7 @@ const unit = (cls, lvl, extra) => R.makeUnit(Object.assign({ id: cls + lvl, name
     if (s.maps.done) assert.ok(s.orbs > orbs && s.maps.best === 1);
   });
 
-  await test("gacha units gain levels in the team (and their max level grows with awakening)", async () => {
+  await test("gacha units gain levels in the team (max level 60 for everybody)", async () => {
     const s = SV.emptySave(OUT);
     s.gacha.push({ id: "gg", rosterId: "g301", awaken: 0, weaponId: null, level: 1, xp: 0 }); s.team.push("gg");
     const before = SV.unitSources(s)[0].stats;
@@ -173,7 +173,7 @@ const unit = (cls, lvl, extra) => R.makeUnit(Object.assign({ id: cls + lvl, name
     assert.ok(s.gacha[0].level > 1, "niveau " + s.gacha[0].level);
     const after = SV.unitSources(s)[0].stats;
     assert.ok(after.hp >= before.hp && after.str > before.str, "les stats montent");
-    assert.strictEqual(R.gachaMaxLevel(2), 30);
+    assert.strictEqual(R.gachaMaxLevel(2), 60);
     // an old save (no level) keeps its former power level
     const old = SV.normalize({ gacha: [{ id: "x", rosterId: "g501", awaken: 0, weaponId: null }] }, OUT);
     assert.strictEqual(old.gacha[0].level, R.RARITY.legendaire.level);
@@ -441,6 +441,43 @@ const unit = (cls, lvl, extra) => R.makeUnit(Object.assign({ id: cls + lvl, name
     assert.ok(spent > 0, "Jugement / skills spend the charges");
   });
 
+  await test("hidden team links: switched on by the team's shape, discovered once, then shown", async () => {
+    const t0 = Date.now(), s = SV.emptySave(t0);
+    GM.ACTIONS.create(s, { name: "Prêtre", cls: "soigneur" }, t0);
+    SV.grantUnit(s, SV.ROSTER.find((x) => x.id === "g801"), t0);
+    const sup = SV.ROSTER.find((x) => ["eveque", "valkyrie", "paladin", "soigneur", "druide"].includes(x.cls));
+    SV.grantUnit(s, sup, t0);
+    s.team = [s.chars[0].id].concat(s.gacha.map((g) => g.id));
+    assert.ok(!SV.view(s, t0).links.some((l) => l.id === "choeur"), "hidden at first");
+    assert.ok(!SV.teamUnits(s).length || !s.links.choeur, "a preview does not discover");
+    const units = SV.teamUnits(s, true);
+    assert.ok(s.links.choeur, "discovered");
+    const oph = units.find((u) => u.name === "Ophélia");
+    assert.ok(oph.perks.pass.some((p) => p.id === "lien-choeur" && p.src === "lien"), "the carry gets it");
+    assert.ok(SV.view(s, t0).links.some((l) => l.id === "choeur" && l.name), "shown once found");
+    assert.ok(SV.view(s, t0).links.some((l) => l.hint && !l.name), "the others keep a riddle");
+  });
+
+  await test("tree v2: % stats, masteries open at 3 notables and are chosen", async () => {
+    const T = SV.TREE, t0 = Date.now(), s = SV.emptySave(t0);
+    GM.ACTIONS.create(s, { name: "Léa", cls: "mage" }, t0);
+    const c = s.chars[0]; c.level = 60; c.cls = "sage"; c.tree = c.tree || [];
+    const before = SV.unitSources(s)[0].stats.mag;
+    const sec = T.sectorOf(c.cls);
+    for (let k = 0; k < 40; k++) {
+      const cand = T.NODES.filter((n) => n.kind === "notable" && !n.socket && n.sector === sec && !c.tree.includes(n.id)).map((n) => T.pathTo(c.cls, c.tree, n.id)).filter((p) => p && p.length <= 60 - c.tree.length).sort((a, b) => a.length - b.length)[0];
+      if (!cand) break; c.tree.push(...cand);
+    }
+    const open = T.masteryOpen(c.tree).open;
+    assert.ok(open.includes(sec + "-0"), "a mastery is open");
+    assert.ok(GM.ACTIONS.mastery(s, { id: c.id, key: "force-2", choice: 0 }), "a closed one cannot be taken");
+    assert.ok(!GM.ACTIONS.mastery(s, { id: c.id, key: sec + "-0", choice: 0 }));
+    const u = SV.unitSources(s)[0];
+    assert.ok(u.stats.mag > before * 1.3, "the tree weighs a lot now: " + before + " -> " + u.stats.mag);
+    SV.normalize(s, t0);
+    assert.strictEqual(s.chars[0].masteries[sec + "-0"], 0);
+  });
+
   await test("build passives in the tree (notables + family keystones) and on forged weapons", async () => {
     const T = SV.TREE, PS = require("./games/gachamax/data/passives");
     const withP = T.NODES.filter((n) => n.fx.passive);
@@ -639,7 +676,8 @@ const unit = (cls, lvl, extra) => R.makeUnit(Object.assign({ id: cls + lvl, name
     const before = ch.stats.str;
     assert.ok(R.promote(ch, "heros"));
     assert.strictEqual(ch.cls, "heros");
-    assert.strictEqual(ch.level, 1);
+    assert.strictEqual(ch.level, 20, "the level goes on after the promotion");
+    assert.strictEqual(R.levelCap(ch), 60);
     assert.ok(ch.stats.str > before);
   });
 

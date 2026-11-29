@@ -10,11 +10,14 @@
 // Agilité). Each class starts in its sector, near the center. Around: ~230
 // clusters (wheels with a notable in the middle, chains, forks, stat hubs) joined
 // by paths; 24 keystones on the outer edge.
-// Points: 1 per level (+20 for a promoted hero), +5 per awakening (gacha).
+// Points: 1 per level (up to 60), +5 per awakening (gacha).
+// v2 (29 nov.): the tree is the BIG part of a hero's power: stats in % (they keep up at
+// level 60), stronger notables, MASTERIES (3 / 6 / 10 notables in a sector -> pick 1 of 3
+// big bonuses), keystones that change the role. Every save got its points back.
 // A node can be taken when it touches the unit's start or a node already taken.
 //
 // Node effect ("fx") — read by lib/rules.js (makeUnit perks, attackPreview, dungeon):
-//   stats {str:2,...}   flat stats          hp      % max HP
+//   stats {str:2,...}   flat stats          pct {str:4,...}  % of the stat   hp  % max HP
 //   dmg   % damage      heal  % heals       hit/crit  + hit / + crit
 //   pierce % of the enemy's Déf/Rés ignored  leech  % of damage dealt healed
 //   thorns % of damage taken sent back      armor  % less damage taken
@@ -57,18 +60,18 @@ const ELEMENTS = {
 // ---------- what the nodes give ----------
 // small nodes (picked at random in the sector's list)
 const SMALL = {
-  force:  [{ stats: { str: 2 } }, { stats: { hp: 5 } }, { stats: { str: 2 } }, { dmg: 3 }],
-  garde:  [{ stats: { def: 2 } }, { stats: { res: 2 } }, { stats: { hp: 4 } }, { armor: 2 }],
-  soin:   [{ stats: { mag: 2 } }, { stats: { res: 2 } }, { heal: 4 }, { stats: { lck: 2 } }],
-  arcane: [{ stats: { mag: 2 } }, { stats: { skl: 2 } }, { dmg: 3 }, { stats: { mag: 2 } }],
-  preci:  [{ stats: { skl: 2 } }, { stats: { lck: 2 } }, { hit: 3 }, { crit: 2 }],
-  agile:  [{ stats: { spd: 2 } }, { stats: { lck: 2 } }, { stats: { spd: 2 } }, { dodge: 2 }],
+  force:  [{ pct: { str: 3 } }, { hp: 3 }, { pct: { str: 3 } }, { dmg: 3 }],
+  garde:  [{ pct: { def: 4 } }, { pct: { res: 4 } }, { hp: 4 }, { armor: 2 }],
+  soin:   [{ pct: { mag: 3 } }, { pct: { res: 3 } }, { heal: 5 }, { pct: { lck: 4 } }],
+  arcane: [{ pct: { mag: 3 } }, { pct: { skl: 3 } }, { dmg: 3 }, { pct: { mag: 3 } }],
+  preci:  [{ pct: { skl: 3 } }, { pct: { lck: 4 } }, { hit: 4 }, { crit: 2 }],
+  agile:  [{ pct: { spd: 3 } }, { pct: { lck: 3 } }, { pct: { spd: 3 } }, { dodge: 2 }],
 };
 // "major" stat nodes (middle of the stat hubs)
 const MAJOR = {
-  force: { name: "Puissance", fx: { stats: { str: 5 } } }, garde: { name: "Carapace", fx: { stats: { def: 4, res: 2 } } },
-  soin: { name: "Ferveur", fx: { stats: { mag: 3, res: 3 } } }, arcane: { name: "Érudition", fx: { stats: { mag: 5 } } },
-  preci: { name: "Adresse", fx: { stats: { skl: 5 } } }, agile: { name: "Célérité", fx: { stats: { spd: 5 } } },
+  force: { name: "Puissance", fx: { pct: { str: 10 } } }, garde: { name: "Carapace", fx: { pct: { def: 12, res: 6 } } },
+  soin: { name: "Ferveur", fx: { pct: { mag: 8, res: 8 } } }, arcane: { name: "Érudition", fx: { pct: { mag: 10 } } },
+  preci: { name: "Adresse", fx: { pct: { skl: 10, lck: 5 } } }, agile: { name: "Célérité", fx: { pct: { spd: 10 } } },
 };
 // notables: [effect, three names]
 const NOTABLE = {
@@ -157,14 +160,40 @@ const STYLE = {
   agile:  [["Lames empoisonnées", { element: "poison" }], ["Double frappe", { multi: 1, dmg: -30 }], ["Pas de l'ombre", { element: "ombre", dodge: 3 }]],
 };
 // keystones (outer edge): strong, with a drawback
+// v2: much stronger, with a real price; some change what the hero is FOR (role)
 const KEYSTONE = {
-  force:  [["Fureur", { dmg: 40, hit: -15 }], ["Brise-armure", { pierce: 50 }], ["Soif de sang", { leech: 15, hp: -20 }], ["Berserk", { dmg: 60, armor: -30 }]],
-  garde:  [["Inébranlable", { hp: 30, stats: { spd: -4 } }], ["Épines", { thorns: 50 }], ["Bastion", { armor: 25, dmg: -15 }], ["Marteau de fer", { conv: "def", dmg: 10 }]],
-  soin:   [["Lumière sacrée", { heal: 50, dmg: -25 }], ["Châtiment", { smite: 1, element: "sacre", dmg: 10 }], ["Martyr", { regen: 6, hp: -15 }], ["Jugement", { element: "sacre", dmg: 20 }]],
-  arcane: [["Surcharge", { dmg: 35, hp: -20 }], ["Pyromancie", { element: "feu", dmg: 15 }], ["Cœur de givre", { element: "glace", armor: 10 }], ["Foudre en chaîne", { element: "foudre", chain: 50 }]],
-  preci:  [["Exécuteur", { crit: 25, stats: { def: -3, res: -3 } }], ["Coup de grâce", { execute: 100 }], ["Tir parfait", { alwaysHit: 1, noCrit: 1, dmg: 20 }], ["Venin mortel", { element: "poison", pierce: 20 }]],
-  agile:  [["Tempête", { stats: { spd: 8 }, hp: -15 }], ["Rafale", { multi: 1, dmg: -25 }], ["Danse des ombres", { dodge: 25, element: "ombre" }], ["Main d'or", { gold: 40, mine: 30, dmg: -10 }]],
+  force:  [["Fureur", { dmg: 70, hit: -20 }], ["Brise-armure", { pierce: 70 }], ["Soif de sang", { leech: 25, hp: -25 }], ["Berserk", { dmg: 100, armor: -40 }]],
+  garde:  [["Rempart vivant", { hp: 60, armor: 20, dmg: -35 }], ["Épines", { thorns: 90 }], ["Bastion", { armor: 40, dmg: -25 }], ["Marteau de fer", { conv: "def", dmg: 30 }]],
+  soin:   [["Lumière sacrée", { heal: 90, dmg: -40 }], ["Prêtre de guerre", { smite: 1, element: "sacre", dmg: 40, heal: -50 }], ["Martyr", { regen: 10, hp: -20 }], ["Jugement", { element: "sacre", dmg: 45 }]],
+  arcane: [["Canon de verre", { dmg: 90, hp: -50 }], ["Pyromancie", { element: "feu", dmg: 35 }], ["Cœur de givre", { element: "glace", armor: 20 }], ["Foudre en chaîne", { element: "foudre", chain: 80 }]],
+  preci:  [["Exécuteur", { crit: 40, pct: { def: -30, res: -30 } }], ["Coup de grâce", { execute: 180 }], ["Tir parfait", { alwaysHit: 1, noCrit: 1, dmg: 45 }], ["Venin mortel", { element: "poison", pierce: 40 }]],
+  agile:  [["Tempête", { pct: { spd: 40 }, hp: -25 }], ["Rafale", { multi: 1, dmg: -15 }], ["Danse des ombres", { dodge: 40, element: "ombre" }], ["Main d'or", { gold: 80, mine: 60, dmg: -15 }]],
 };
+// MASTERIES (like PoE2): taking 3, 6 and 10 notables (keystones count) in a sector opens a
+// tier there; the hero picks ONE of its 3 bonuses (rec.masteries = { "force-1": 0..2 }).
+const MASTERY_AT = [3, 6, 10];
+const MASTERY = {
+  force:  [[{ pct: { str: 15 } }, { hp: 12 }, { dmg: 12 }], [{ dmg: 20, hit: 6 }, { leech: 8 }, { pierce: 20 }], [{ dmg: 40, armor: -10 }, { execute: 50 }, { crit: 15, dmg: 15 }]],
+  garde:  [[{ pct: { def: 18 } }, { pct: { res: 18 } }, { hp: 15 }], [{ armor: 12 }, { thorns: 30 }, { dodge: 8 }], [{ armor: 22, hp: 20 }, { thorns: 50, pct: { def: 15 } }, { hp: 40, dmg: -10 }]],
+  soin:   [[{ pct: { mag: 15 } }, { heal: 25 }, { pct: { res: 15 } }], [{ regen: 4 }, { heal: 30, hp: 10 }, { pct: { lck: 20 } }], [{ heal: 60 }, { regen: 8, armor: 10 }, { smite: 1, dmg: 30 }]],
+  arcane: [[{ pct: { mag: 15 } }, { dmg: 12 }, { pct: { skl: 15 } }], [{ pierce: 20 }, { crit: 10, dmg: 10 }, { chain: 30 }], [{ dmg: 45, hp: -10 }, { pierce: 45 }, { crit: 18, pct: { mag: 15 } }]],
+  preci:  [[{ pct: { skl: 15 } }, { crit: 8 }, { hit: 12 }], [{ execute: 30 }, { crit: 12 }, { pct: { lck: 20 } }], [{ crit: 25, dmg: 12 }, { execute: 80 }, { alwaysHit: 1, dmg: 25 }]],
+  agile:  [[{ pct: { spd: 15 } }, { dodge: 6 }, { pct: { lck: 15 } }], [{ dodge: 12 }, { pct: { spd: 20 } }, { gold: 30, mine: 25 }], [{ multi: 1, dmg: -10 }, { dodge: 22, pct: { spd: 12 } }, { crit: 15, pct: { spd: 15 } }]],
+};
+const MASTERY_NAMES = { force: "Maîtrise de la Force", garde: "Maîtrise de la Garde", soin: "Maîtrise du Soin", arcane: "Maîtrise des Arcanes", preci: "Maîtrise de la Précision", agile: "Maîtrise de l'Agilité" };
+// notables taken per sector -> which mastery tiers are open
+function masteryOpen(taken) {
+  const cnt = {};
+  (taken || []).forEach((id) => { const n = byId[id]; if (n && (n.kind === "notable" || n.kind === "keystone") && !n.socket) cnt[n.sector] = (cnt[n.sector] || 0) + 1; });
+  const open = [];
+  Object.keys(MASTERY).forEach((sec) => MASTERY_AT.forEach((need, t) => { if ((cnt[sec] || 0) >= need) open.push(sec + "-" + t); }));
+  return { cnt, open };
+}
+// the effects of the chosen masteries that are still open
+function masteryFx(taken, chosen) {
+  const { open } = masteryOpen(taken);
+  return Object.entries(chosen || {}).filter(([key, i]) => open.includes(key)).map(([key, i]) => { const [sec, t] = key.split("-"); const fx = (MASTERY[sec] || [])[+t]; return fx && fx[i] ? fx[i] : null; }).filter(Boolean);
+}
 
 // ---------- build families of each sector (data/passives.js) ----------
 const SECTOR_FAMILIES = {
@@ -207,6 +236,7 @@ function fxText(fx) {
   if (fx.alwaysHit) out.push("Touche toujours");
   if (fx.noCrit) out.push("Ne fait jamais de critique");
   Object.entries(fx.stats || {}).forEach(([k, v]) => out.push(`${sign(v)} ${R.STAT_NAMES[k]}`));
+  Object.entries(fx.pct || {}).forEach(([k, v]) => out.push(`${sign(v)} % ${R.STAT_NAMES[k]}`));
   Object.keys(PCT).forEach((k) => { if (fx[k]) out.push(`${sign(fx[k])} % ${PCT[k]}`); });
   if (fx.hit) out.push(`${sign(fx.hit)} précision`);
   if (fx.crit) out.push(`${sign(fx.crit)} critique`);
@@ -232,12 +262,22 @@ function sectorAt(x, y) {
   SECTORS.forEach((s, i) => { const d = Math.abs(((a - s.angle + 540) % 360) - 180); if (d < bd) { bd = d; best = i; } });
   return SECTORS[best].id;
 }
+// v2: notables hit much harder: flat stats become % (x3), the other numbers x1,4
+function boostNotable(fx) {
+  const out = {};
+  Object.entries(fx).forEach(([k, v]) => {
+    if (k === "stats") { out.pct = Object.assign({}, out.pct); Object.entries(v).forEach(([s, n]) => { out.pct[s] = (out.pct[s] || 0) + n * 3; }); }
+    else if (typeof v === "number" && !["multi", "smite", "alwaysHit", "noCrit"].includes(k)) out[k] = Math.round(v * 1.4);
+    else out[k] = v;
+  });
+  return out;
+}
 // bigger values far from the center
 function scaled(fx, r) {
   const k = 1 + Math.max(0, r - 300) / 1200 * 0.8;
   const out = {};
   Object.entries(fx).forEach(([key, v]) => {
-    if (key === "stats") { out.stats = {}; Object.entries(v).forEach(([s, n]) => { out.stats[s] = Math.round(n * (n > 0 ? k : 1)); }); }
+    if (key === "stats" || key === "pct") { out[key] = {}; Object.entries(v).forEach(([s, n]) => { out[key][s] = Math.round(n * (n > 0 ? k : 1)); }); }
     else if (typeof v === "number" && !["multi", "smite", "alwaysHit", "noCrit"].includes(key)) out[key] = v > 0 ? Math.round(v * k) : v;
     else out[key] = v;
   });
@@ -272,7 +312,7 @@ function scaled(fx, r) {
     const [fx, names] = list[i % list.length];
     const round = Math.floor(i / list.length);
     const name = names[round % 3] + (round >= 3 ? " " + ["II", "III", "IV", "V"][Math.min(3, round - 3)] : "");
-    return { kind: "notable", name, fx: scaled(fx, rr) };
+    return { kind: "notable", name, fx: scaled(boostNotable(fx), rr) };
   }
   centers.forEach((c) => {
     const sec = sectorAt(c.x, c.y), rr = Math.hypot(c.x, c.y), ids = [];
@@ -360,7 +400,7 @@ function scaled(fx, r) {
       const [name, fx] = defs[k % defs.length];
       const round = Math.floor(k / defs.length);
       n.name = name + (round ? " " + ["II", "III", "IV", "V", "VI", "VII"][Math.min(5, round - 1)] : "");
-      n.fx = scaled(fx, Math.hypot(n.x, n.y)); n.weapon = w;
+      n.fx = scaled(boostNotable(fx), Math.hypot(n.x, n.y)); n.weapon = w;
     });
     NODES.filter((n) => n.style && STYLE_WEAPON[n.name]).forEach((n) => { n.weapon = STYLE_WEAPON[n.name]; });
   });
@@ -381,7 +421,7 @@ function scaled(fx, r) {
     list.forEach((n, i) => {
       if (!pool.length) return;
       const p = pool[i % pool.length], round = Math.floor(i / pool.length);
-      const pk = Math.round((1 + Math.max(0, Math.hypot(n.x, n.y) - 300) / 1200 * 0.6) * 10) / 10;
+      const pk = Math.round(1.3 * (1 + Math.max(0, Math.hypot(n.x, n.y) - 300) / 1200 * 0.6) * 10) / 10; // v2: x1,3
       n.name = p.name + (round ? " " + ["II", "III", "IV", "V", "VI", "VII", "VIII"][Math.min(6, round - 1)] : "");
       n.fx = Object.assign({}, n.fx, { passive: p.id, pk }); n.fam = p.fam[0];
     });
@@ -415,7 +455,7 @@ function scaled(fx, r) {
   });
   NODES.forEach((n) => { n.text = (n.weapon ? WEAPON_NAMES[n.weapon] + " seulement : " : "") + fxText(n.fx); n.icon = iconOf(n); });
   NODES.forEach((n) => {
-    if (n.attr) n.text = "+5 dans la stat de ton choix (ou +10 PV), choisie en le prenant";
+    if (n.attr) n.text = "+8 dans la stat de ton choix (ou +15 PV), choisie en le prenant";
     if (n.socket) { n.text = "Emplacement de joyau : insère un joyau (butin des cartes et des gardiens) pour gagner ses passifs."; n.icon = "jewel.png"; }
   });
 })();
@@ -435,7 +475,8 @@ function iconOf(n) {
   if (fx.hit || fx.pierce) return "st-skl.png";
   if (fx.gold) return "icon-or.png";
   if (fx.mine) return "icon-mine.png";
-  const st = Object.keys(fx.stats || {}).sort((a, b) => fx.stats[b] - fx.stats[a])[0];
+  const all = Object.assign({}, fx.stats, fx.pct);
+  const st = Object.keys(all).sort((a, b) => all[b] - all[a])[0];
   return st ? "st-" + st + ".png" : "st-crit.png";
 }
 
@@ -444,9 +485,8 @@ const sectorOf = (cls) => CLASS_SECTOR[R.familyOf(cls)] || "force";
 const startOf = (cls) => sectorOf(cls) + "-start";
 // 1 point per level (a promoted hero keeps its first 20), +5 per awakening
 function points(unit) {
-  const info = R.classInfo(unit.cls);
-  const promoted = unit.kind === "created" && info && info.tier === 2;
-  return (unit.level || 1) + (promoted ? R.MAX_LEVEL : 0) + 5 * (unit.awaken || 0);
+  // 1 point per level (a promoted hero keeps his level: 21 -> 60), +5 per awakening
+  return (unit.level || 1) + 5 * (unit.awaken || 0);
 }
 function canTake(cls, taken, id) {
   const n = byId[id];
@@ -490,16 +530,18 @@ function clean(cls, taken, free) {
 const NUM = ["dmg", "heal", "hp", "hit", "crit", "mine", "gold", "pierce", "leech", "thorns", "armor", "dodge", "execute", "regen", "chain"];
 const FLAG = ["multi", "smite", "alwaysHit", "noCrit"];
 // extra: more effects in the same format (the passives of the weapon, lib/forge.js)
-function bonus(taken, extra, attrs) {
-  const b = { stats: {}, element: null, conv: null, pass: [] };
+function bonus(taken, extra, attrs, masteries) {
+  const b = { stats: {}, pct: {}, element: null, conv: null, pass: [] };
+  extra = (extra || []).concat(masteryFx(taken, masteries));
   // attribute nodes: the stat chosen by the player (lib/tree.js step 8)
-  (taken || []).forEach((id) => { const n = byId[id]; if (n && n.attr) { const st = (attrs && R.STATS.includes(attrs[id]) && attrs[id]) || "hp"; b.stats[st] = (b.stats[st] || 0) + (st === "hp" ? 10 : 5); } });
+  (taken || []).forEach((id) => { const n = byId[id]; if (n && n.attr) { const st = (attrs && R.STATS.includes(attrs[id]) && attrs[id]) || "hp"; b.stats[st] = (b.stats[st] || 0) + (st === "hp" ? 15 : 8); } });
   NUM.forEach((k) => { b[k] = 0; });
   const elw = {};
   (taken || []).map((id) => byId[id]).concat((extra || []).map((fx) => ({ fx, kind: "extra" }))).forEach((n) => {
     if (!n) return;
     const fx = n.fx;
     Object.entries(fx.stats || {}).forEach(([k, v]) => { b.stats[k] = (b.stats[k] || 0) + v; });
+    Object.entries(fx.pct || {}).forEach(([k, v]) => { b.pct[k] = (b.pct[k] || 0) + v; });
     NUM.forEach((k) => { b[k] += fx[k] || 0; });
     FLAG.forEach((k) => { if (fx[k]) b[k] = 1; });
     // the damage style with the most weight wins (keystone = 3, notable = 1; tie: the latest)
@@ -511,18 +553,20 @@ function bonus(taken, extra, attrs) {
   Object.entries(elw).forEach(([el, w]) => { if (w >= best) { best = w; b.element = el; } });
   return b;
 }
-function apply(stats, taken, extra, attrs) {
-  const b = bonus(taken, extra, attrs);
+function apply(stats, taken, extra, attrs, masteries) {
+  const b = bonus(taken, extra, attrs, masteries);
   const out = Object.assign({}, stats);
   Object.entries(b.stats).forEach(([k, v]) => { out[k] = Math.max(0, (out[k] || 0) + v); });
+  // % of the stats (tree v2): after the flat part, so gear and attributes are multiplied too
+  Object.entries(b.pct).forEach(([k, v]) => { if (k !== "hp") out[k] = Math.max(0, Math.round((out[k] || 0) * (1 + v / 100))); });
   if (b.hp) out.hp = Math.max(1, Math.round(out.hp * (1 + b.hp / 100)));
   const perks = { element: b.element, conv: b.conv, pass: b.pass };
   NUM.concat(FLAG).forEach((k) => { if (k !== "hp" && b[k]) perks[k] = b[k]; });
   return { stats: out, perks };
 }
 // short summary for the phone: "Style Feu · +35 % dégâts, ..."
-function summary(taken) {
-  const b = bonus(taken);
+function summary(taken, masteries) {
+  const b = bonus(taken, [], null, masteries);
   const fx = Object.assign({}, b); delete fx.element;
   return { element: b.element, text: fxText(Object.assign(fx, { element: b.element })) };
 }
@@ -538,6 +582,7 @@ function data() {
   cached = {
     sectors: SECTORS.map((s) => ({ id: s.id, name: s.name, color: s.color })),
     elements: ELEMENTS,
+    mastery: { at: MASTERY_AT, names: MASTERY_NAMES, list: Object.fromEntries(Object.entries(MASTERY).map(([sec, tiers]) => [sec, tiers.map((t) => t.map((fx) => fxText(fx)))])) },
     weapons: WEAPON_NAMES, classWeapon: Object.fromEntries(Object.keys(R.CLASSES).concat(Object.keys(R.PROMOTIONS)).map((c) => [c, weaponOf(c)])),
     // [id, kind, sectorIndex, x, y, name ("" for small nodes), text, style(0/1), links as indexes, weapon ("" = any), icon, flags ("a" attribute node, "j" jewel socket)]
     nodes: NODES.map((n) => [n.id, KIND[n.kind], SECTORS.findIndex((s) => s.id === n.sector), n.x, n.y,
@@ -546,4 +591,5 @@ function data() {
   return cached;
 }
 
-module.exports = { WEAPON_NAMES, weaponOf, allowed, SEED, SECTORS, CLASS_SECTOR, ELEMENTS, NODES, byId, sectorOf, startOf, points, canTake, pathTo, clean, bonus, apply, summary, resetCost, fxText, data };
+module.exports = { WEAPON_NAMES, weaponOf, allowed, SEED, SECTORS, CLASS_SECTOR, ELEMENTS, NODES, byId, sectorOf, startOf, points, canTake, pathTo, clean, bonus, apply, summary, resetCost, fxText, data,
+  MASTERY, MASTERY_AT, MASTERY_NAMES, masteryOpen, masteryFx };

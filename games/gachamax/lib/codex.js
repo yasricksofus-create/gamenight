@@ -42,7 +42,7 @@ const COND = {
   meLow: (v) => "tu as moins de " + v + " % de PV", meFull: () => "tu as plus de 90 % de PV", s: (v) => "le statut posé est « " + (ST[v] || v) + " »",
   poisonN: (v) => "la cible a au moins " + v + " cumul(s) de Poison", over: () => "le soin dépasse les PV max", boss: () => "la cible est un boss",
   faster: () => "tu es plus rapide que la cible", ch: (v) => "tu as au moins " + v + " charge(s)", barrier: () => "tu as une barrière",
-  spectre: () => "tu as un spectre", el: (v) => "le coup est " + [].concat(v).map((e) => R.ELEMENT_NAMES[e] || e).join(" ou "),
+  spectre: () => "tu as un spectre", tag: (v) => (v === "eclipse" ? "le porteur est la Séraphine déchue (Ophélia)" : "le porteur a « " + v + " »"), el: (v) => "le coup est " + [].concat(v).map((e) => R.ELEMENT_NAMES[e] || e).join(" ou "),
 };
 const RULE = {
   bleedMax: "cumuls de Saignement max", bleedTurns: "tours de Saignement", dotPct: "% de dégâts des statuts (Brûlure, Poison, Saignement)",
@@ -55,7 +55,7 @@ const RULE = {
   dodge: "% d'esquive", firstTwice: "(agit 2 fois au 1er tour)", zeroDef: "(Défense mise à 0)", dmgSpd: "% de dégâts par point de Vitesse",
   chMax: "charges max", chStart: "charge(s) au début", shieldStart: "% des PV max en barrière au début", spectrePct: "% de puissance des spectres",
   spectreMax: "spectre(s) max", skillPower: "% de puissance des compétences",
-  chDmg: "% de dégâts par charge", focus: "% de dégâts par coup d'affilée sur la même cible (6 max)",
+  chDmg: "% de dégâts par charge", echo: "% : le Jugement à 10 charges frappe une 2e fois à ce %", focus: "% de dégâts par coup d'affilée sur la même cible (6 max)",
 };
 const FX = {
   st: (v) => "pose « " + (ST[v] || v) + " » sur la cible", stAll: (v) => "pose « " + (ST[v] || v) + " » sur tous les ennemis", stOther: (v) => "pose aussi « " + (ST[v] || v) + " »",
@@ -71,6 +71,7 @@ const FX = {
   shieldTeam: (v) => "barrière de " + spec(v) + " pour l'équipe", shieldD: (v) => "barrière de " + spec(v) + " sur l'allié soigné", sunder: (v) => "brise " + v + " point(s) d'armure",
   summon: (v) => "invoque un spectre (" + spec(v) + " % de ta puissance)", smite: (v) => "frappe : " + spec(v), smiteAll: (v) => "frappe tous les ennemis : " + spec(v),
   taunt: (v) => "provoque pendant " + v + " tours",
+  stack: (v) => "+" + v.pct + " % de dégâts pour le reste du combat (" + v.max + " fois max)",
   boost: (v) => "ton allié le plus fort : +" + spec(v) + " % de dégâts", boostCh: (v) => "ton allié le plus fort : +" + spec(v) + " charge(s)",
   boostShield: (v) => "ton allié le plus fort : barrière de " + spec(v), boostCd: (v) => "ton allié le plus fort : recharges −" + v, cleave: (v) => "touche aussi les voisins à " + spec(v) + " %", pierce: (v) => "ignore " + spec(v) + " % de la Défense", n: (v) => "×" + v,
 };
@@ -90,7 +91,7 @@ function sources() {
   const out = {}; const add = (id, txt) => { if (!PS.BY_ID[id]) return; (out[id] = out[id] || []).includes(txt) || out[id].push(txt); };
   const SEC = Object.fromEntries((TREE.SECTORS || []).map((s) => [s.id, s.name]));
   (TREE.NODES || []).forEach((n) => { if (n.fx && n.fx.passive) add(n.fx.passive, (n.kind === "keystone" ? "Arbre : nœud clé" : "Arbre : notable") + (SEC[n.sector] ? " (" + SEC[n.sector] + ")" : "")); });
-  UNIQ.forEach && UNIQ.forEach((w) => { const pid = w.passive || (w.bonus && w.bonus.passive); if (pid) add(pid, "Arme unique : " + w.name); });
+  UNIQ.forEach && UNIQ.forEach((w) => { [].concat(w.passive || (w.bonus && w.bonus.passive) || []).forEach((pid) => add(pid, (w.signature ? "Arme signature : " : "Arme unique : ") + w.name)); });
   (ARM.SETS || []).forEach((s) => { Object.values(s.pieces).forEach((id) => add(id, "Panoplie unique : " + s.name)); Object.entries(s.bonus).forEach(([n, id]) => add(id, s.name + " : bonus " + n + " pièces")); });
   (REN.LIST || REN).forEach && (REN.LIST || REN).forEach((x) => (x.passives || []).forEach((id) => add(id, "Renommé : " + x.name)));
   ASC.LIST.forEach((a) => a.nodes.forEach((n) => add(n.passive, "Ascendance : " + a.name)));
@@ -137,7 +138,7 @@ function info() {
   const src = sources();
   const list = {};
   PS.LIST.forEach((p) => {
-    const kind = p.src === "k" ? "Nœud clé" : p.id.startsWith("kit-") ? "Kit" : p.src === "u" ? "Unique" : p.src === "a" ? "Ascendance" : "Build";
+    const kind = p.src === "k" ? "Nœud clé" : p.id.startsWith("kit-") ? "Kit" : p.src === "l" ? "Lien d'équipe" : p.src === "u" ? "Unique" : p.src === "a" ? "Ascendance" : "Build";
     list[p.id] = Object.assign({ when: p.when, kind, formula: formula(p), sources: src[p.id] || [] }, links(p));
   });
   cache = {
