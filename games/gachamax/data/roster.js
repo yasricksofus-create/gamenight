@@ -13,7 +13,7 @@
 // Every tier except "secret" must have at least one character.
 module.exports = [
   // ----- Secret (events only) -----
-  { id: "g801", name: "Ophélia", cls: "seraphin", rarity: "secret", art: "chibi-g801.png" },
+  { id: "g801", name: "Ophélia", cls: "seraphin", rarity: "secret", art: "chibi-g801.png", portrait: "portrait-ophelia.png" },
   // ----- Céleste -----
   { id: "g701", name: "Aurion", cls: "heros", rarity: "celeste", art: "chibi-g701.png" },
   // ----- Mythique -----

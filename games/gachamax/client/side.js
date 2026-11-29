@@ -264,6 +264,9 @@
 .gm-news{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(74px + env(safe-area-inset-bottom));z-index:60;max-width:92vw;font:inherit;color:#2a1d00;background:#ffc94a;border:0;border-radius:999px;padding:9px 14px;box-shadow:0 4px 14px rgba(0,0,0,.5);cursor:pointer;animation:gmUp .2s ease-out}
 .gm-news.big{background:linear-gradient(90deg,#ff8ad8,#ffc94a);animation:gmUp .2s ease-out,gmPulse 1s 3}
 .gm-offl{margin:8px 0;padding:8px;border-radius:8px;background:#14121f;line-height:1.6}.gm-offl .big{color:#ffa94d}
+.gm-portbtn{display:block;width:100%;margin:8px 0;padding:0;border:2px solid #fff;border-radius:10px;overflow:hidden;background:#0d0b17;cursor:zoom-in;box-shadow:0 0 14px rgba(190,140,255,.5)}
+.gm-portbtn img{display:block;width:100%;max-height:220px;object-fit:cover;object-position:center 20%;image-rendering:pixelated}
+.gm-portov{display:flex;align-items:center;justify-content:center;cursor:zoom-out}.gm-portov img{width:min(92vw,92vh,768px);image-rendering:pixelated;border:3px solid #fff;border-radius:6px;box-shadow:0 0 30px rgba(190,140,255,.7)}
 .gm-toast.ok{background:#14301f;border-color:#6fe0a0}
 .gm-snd .gm-sndbtn{min-width:34px;min-height:32px;font-family:system-ui,"Apple Color Emoji","Segoe UI Emoji",sans-serif!important;font-size:16px!important;line-height:1}
 .gm-up{position:absolute;right:4px;top:10px;color:#6fe0a0;font-size:.5rem!important}
@@ -1092,6 +1095,7 @@ body.mini .gm-snd input{display:none}
     const rt = u.kind === "gacha" ? R.rarityOf(u.rarity) : null;
     const rline = rt ? `<div class="gm-mut">Rareté ${esc(rt.name)} : stats de base ×${String(rt.mult).replace(".", ",")} +${rt.bonus}, puis tout (arbre et équipement compris) ×${String(rt.post || 1).replace(".", ",")}. Niveau jamais sous ${Math.round((rt.catch || 0) * 100)} % de ton meilleur héros.</div>` : "";
     const head = `<div class="gm-row gm-hhead">${unitArt(u, 64)}<div style="min-width:0"><b class="gm-hname">${esc(u.name)}</b> ${elIco(unitEl(u))}<br><span class="gm-mut">${esc(u.className)}${unitEl(u) ? " · " + EL_NAME[unitEl(u)] : ""}</span><br>${lvlText(u)}${u.kind === "gacha" ? " · " + stars(u.rarity) + (u.awaken ? " · Éveil " + u.awaken : "") : ""}<div class="gm-pills">${famPills(u)}</div></div></div>
+      ${u.portrait ? `<button class="gm-portbtn" data-portrait="${esc(u.portrait)}" title="Voir le portrait"><img src="${sprUrl(u.portrait)}" alt="Portrait de ${esc(u.name)}"></button>` : ""}
       ${xpBar(u)}${rline}
       <div class="gm-row">
         <button class="gm-btn ${u.inTeam ? "" : "alt"}" data-team="${u.id}">${u.inTeam ? "✓ Équipe" : "Équipe"}</button>
@@ -2093,6 +2097,8 @@ body.mini .gm-snd input{display:none}
     const wf = $("#gm-wfree"); if (wf) wf.onchange = () => { wFree = wf.checked; saveWList(); render(); };
     const sa = $("#gm-scrapall"); if (sa) sa.onclick = () => { if (!scrapCount(1)) return toast("Aucune arme à recycler."); if (sa.dataset.armed) send("scrapAll", { quality: 1 }); else { sa.dataset.armed = "1"; sa.textContent = `Sûr ? ${scrapCount(1)} arme(s) recyclée(s)`; } };
     all("[data-lock]", (b) => { b.onclick = () => send("lock", { id: b.dataset.lock }); });
+    // a big portrait (data/roster.js "portrait"), full screen on tap
+    all("[data-portrait]", (b) => { b.onclick = () => { const ov = document.createElement("div"); ov.className = "gm-ov gm-portov"; ov.innerHTML = `<img src="${sprUrl(b.dataset.portrait)}" alt="">`; ov.onclick = () => ov.remove(); document.body.appendChild(ov); }; });
     // ----- QOL: codex, settings, report, presets, bulk recycle, bag search -----
     const refocus = (id) => { const i = $("#" + id); if (i) { i.focus(); const n = i.value.length; try { i.setSelectionRange(n, n); } catch (e) {} } };
     const cxo = $("#gm-cxopen"); if (cxo) cxo.onclick = () => { if (tab !== "codex") codexBack = tab; tab = "codex"; sheet = null; render(); window.scrollTo(0, 0); };

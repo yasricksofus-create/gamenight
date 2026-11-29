@@ -256,7 +256,7 @@ function unitSources(s) {
     const post = R.rarityOf(e.rarity).post || 1;
     if (post !== 1) R.STATS.forEach((k) => { if (typeof g.stats[k] === "number") g.stats[k] = Math.round(g.stats[k] * post); });
     out.push({ id: ga.id, name: e.name, cls: e.cls, stats: g.stats, perks: g.perks, tree: ga.tree || [], level: ga.level || 1,
-      kind: "gacha", rarity: e.rarity, awaken: ga.awaken, rosterId: e.id, weapon: g.w, weaponId: ga.weaponId, armor: ga.armor || {}, attrs: ga.attrs || {}, jewels: ga.jewels || {}, asc: ga.asc || null, weaponSkill: g.weaponSkill, art: e.art || null });
+      kind: "gacha", rarity: e.rarity, awaken: ga.awaken, rosterId: e.id, weapon: g.w, weaponId: ga.weaponId, armor: ga.armor || {}, attrs: ga.attrs || {}, jewels: ga.jewels || {}, asc: ga.asc || null, weaponSkill: g.weaponSkill, art: e.art || null, portrait: e.portrait || null });
   });
   return out;
 }
