@@ -548,6 +548,21 @@ const unit = (cls, lvl, extra) => R.makeUnit(Object.assign({ id: cls + lvl, name
     assert.ok(SV.unitSources(s)[0].perks.pass.some((x) => x.src === "arbre"));
   });
 
+  await test("renowned items: named weapons and armour with a fixed pair of passives, can drop again", async () => {
+    const t0 = Date.parse("2027-08-01T00:00:00Z");
+    const s = SV.normalize(SV.emptySave(t0), t0);
+    const RN = require("./games/gachamax/data/renown");
+    for (let i = 0; i < 60; i++) SV.dropRenown(s, t0, 100, "test", 30);
+    const items = s.weapons.concat(s.armors).filter((x) => x.renown);
+    assert.strictEqual(items.length, 60, "always drops at 100 %");
+    items.forEach((it) => { const d = RN.byId[it.renown]; assert.deepStrictEqual(it.passives, d.passives); assert.ok(it.quality >= 3); });
+    const ids = items.map((x) => x.renown); assert.ok(new Set(ids).size < ids.length, "the same one can drop twice");
+    const v = SV.view(s, t0);
+    const w = v.weapons.find((x) => x.renown);
+    assert.ok(w && w.name.startsWith(RN.byId[w.renown].name) && w.ptext.length === 2);
+    assert.ok(s.log.some((l) => /^RENOMMÉ/.test(l.text)));
+  });
+
   await test("forge: craft, wait, the weapon appears; equip only on the right class", async () => {
     const t0 = Date.now();
     const s = SV.emptySave(t0);

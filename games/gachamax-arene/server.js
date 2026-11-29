@@ -263,7 +263,9 @@ function finishBattle(api, room) {
           const sec = SV.secretRoll(save, api.now(), R.GACHA.secretBoss, "boss de raid");
           if (sec) perPlayer[p.id].rewards.push("SECRET : " + sec.name);
           const uw = SV.dropUnique(save, api.now(), R.UNIQUE_DROP.raid, "boss de raid " + B.name);
-          if (uw) perPlayer[p.id].rewards.push("Arme unique : " + uw.uname);
+          if (uw) perPlayer[p.id].rewards.push((uw.slot ? "Armure unique : " + SV.ARMOR.name(uw) : "Arme unique : " + uw.uname));
+          const rn = SV.dropRenown(save, api.now(), 30, "boss de raid " + B.name, 40); // a renowned item (data/renown.js)
+          if (rn) perPlayer[p.id].rewards.push("Renommé : " + (rn.slot ? SV.ARMOR.name(rn) : SV.FORGE.name(rn)));
           // real loot: boss components (2 + its level), better with the boss level (lib/loot.js)
           const LOOT = require("../gachamax/lib/loot"), FORGE = SV.FORGE;
           const rr = R.rng((Date.now() ^ (pid.length * 7919)) >>> 0);

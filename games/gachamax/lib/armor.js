@@ -51,6 +51,7 @@ function uniquePiece(id, setId, slot) {
 }
 const allUniques = () => D.SETS.flatMap((set) => SLOT_IDS.map((slot) => ({ set: set.id, slot, passive: set.pieces[slot] })));
 function name(a) {
+  if (a.renown) { const RN = require("../data/renown").byId[a.renown]; if (RN) return `${RN.name} · ${R.TIERS[a.tier] ? R.TIERS[a.tier].name : "?"}${a.plus ? " +" + a.plus : ""}`; }
   if (a.set) { const set = D.SETS.find((x) => x.id === a.set); return `${D.SLOTS[a.slot].name} · ${set ? set.name : "?"}${a.plus ? " +" + a.plus : ""}`; }
   return `${D.SLOTS[a.slot] ? D.SLOTS[a.slot].name : "?"} en ${D.KINDS[a.kind] ? D.KINDS[a.kind].name.toLowerCase() : "?"} · ${R.TIERS[a.tier] ? R.TIERS[a.tier].name : "?"}${a.plus ? " +" + a.plus : ""}`;
 }

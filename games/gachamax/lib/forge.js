@@ -100,6 +100,7 @@ function look(w) {
 }
 function name(w) {
   if (w.unique) return R.weaponStats(w, w.type).name;
+  if (w.renown) { const RN = require("../data/renown").byId[w.renown]; if (RN) return `${RN.name} · ${R.TIERS[w.tier].name}${w.plus ? " +" + w.plus : ""}`; }
   const m = modelById[w.base] || classicOf(w.type);
   return `${m.name} · ${R.TIERS[w.tier].name}${w.plus ? " +" + w.plus : ""}`;
 }

@@ -239,7 +239,7 @@ function finishEncounter(s, H, E, now, gains) {
     s.gold += gold; s.stats.kills += E.killed.length;
     if (gains) { gains.gold += gold; gains.kills += E.killed.length; }
     H.bumpDaily(s, "kills", E.killed.length, now);
-    if (E.killed.some((k) => k.rare)) { s.stats.rares = (s.stats.rares || 0) + 1; H.dropUnique(s, now, 0.2, "monstre rare"); }
+    if (E.killed.some((k) => k.rare)) { s.stats.rares = (s.stats.rares || 0) + 1; H.dropUnique(s, now, 0.2, "monstre rare"); H.dropRenown(s, now, 3, "monstre rare", E.floor); }
     // LOOT: components, sometimes a weapon (lib/loot.js)
     { const { r, done } = H.rngOf(s);
       const zone = ZONES.indexOf(zoneOf(E.floor));
@@ -272,6 +272,7 @@ function finishEncounter(s, H, E, now, gains) {
         if (cleared % 10 === 0) H.secretRoll(s, now, R.GACHA.secretBoss, "gardien vaincu");
         if (cleared > D.best && cleared % 10 === 0) H.dropUnique(s, now, R.UNIQUE_DROP.guardian, `gardien de l'étage ${cleared}`);
         if (cleared % 10 === 0) giveEnch(s, H, { scrolls: 1, chaos: 0.15 }, now);
+        if (cleared % 10 === 0) H.dropRenown(s, now, 25, `gardien de l'étage ${cleared}`, cleared);
         if (cleared % 10 === 0) { const { r: jr, done: jd } = H.rngOf(s); if (jr() < 0.15) { const jw = ARMOR.randomJewel(H.uid(s, "j"), "fight", jr, 0); s.jewels.push(jw); H.addLog(s, `Joyau trouvé sur le gardien : ${ARMOR.jewelName(jw)} !`, now); } jd(); }
         if (cleared > D.best) {
           D.best = cleared;
@@ -341,6 +342,7 @@ function finishMap(s, H, now, won) {
   H.addLog(s, `Carte palier ${m.tier} terminée ! Coffre : +${box.orbs} Orbes, ${FORGE.name(w)} (${R.QUALITIES[w.quality].name}) et des composants (butin +${loot} %)`, now);
   giveComps(s, H, box.comps, now, null);
   H.dropUnique(s, now, 5 + m.tier + loot / 10, `carte palier ${m.tier}`);
+  H.dropRenown(s, now, 20 + 3 * m.tier, `carte palier ${m.tier}`, m.floor);
   // the harder the map, the better the chance of the Secret unit (during its event)
   H.secretRoll(s, now, box.secretPct, `carte palier ${m.tier}`);
 }

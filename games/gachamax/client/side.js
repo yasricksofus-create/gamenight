@@ -266,6 +266,7 @@
       if (fresh.some((l) => /^Forge : .* terminée/.test(l.text))) sfx("craft", { exact: true });
       if (fresh.some((l) => /réussit l'Épreuve/.test(l.text))) sfx("trial", { exact: true });
       if (fresh.some((l) => /^(ARME|ARMURE) UNIQUE/.test(l.text))) sfx("reveal-legendaire", { exact: true });
+      else if (fresh.some((l) => /^RENOMMÉ/.test(l.text))) sfx("reveal-epique", { exact: true });
     }
     if (d.offline) showOffline(d.offline);
     if (treeOpen) drawTree();
@@ -318,8 +319,12 @@
     if (id === "gacha" && V.orbs >= R.GACHA.cost * 10) return ' <span class="gm-dot">!</span>';
     return "";
   }
+  // TUTORIALS (client/tuto.js): the topic of the current tab, shown once by itself
+  const sprUrl = (f) => "/games/gachamax/sprites/" + f; // the chibis of the tutorials
+  const tutoTopic = () => (tab === "forge" ? (forgeMode === "ench" ? "ench" : "forge") : tab === "equipe" ? "equipe" : tab === "gacha" ? "gacha" : "donjon");
+  function tutoAuto() { if (window.GMTuto && V && !document.querySelector(".gm-ov")) GMTuto.firstTime(tutoTopic(), ui, sprUrl); }
   function draw() {
-    const snd = window.GMSfx ? `<span class="gm-snd"><button class="gm-sndbtn" id="gm-snd" title="${GMSfx.muted() ? "Remettre le son" : "Couper le son"}">${GMSfx.muted() ? "🔇" : "🔊"}</button><button class="gm-sndbtn ${GMSfx.musicOn() ? "" : "off"}" id="gm-mus" title="${GMSfx.musicOn() ? "Couper la musique" : "Remettre la musique"}">♪</button><input type="range" id="gm-vol" min="0" max="100" value="${Math.round(GMSfx.volume() * 100)}" aria-label="Volume"></span>` : "";
+    const snd = (window.GMTuto ? `<button class="gm-sndbtn gm-tutobtn" id="gm-tuto" title="Tutoriel de cet onglet">❔</button>` : "") + (window.GMSfx ? `<span class="gm-snd"><button class="gm-sndbtn" id="gm-snd" title="${GMSfx.muted() ? "Remettre le son" : "Couper le son"}">${GMSfx.muted() ? "🔇" : "🔊"}</button><button class="gm-sndbtn ${GMSfx.musicOn() ? "" : "off"}" id="gm-mus" title="${GMSfx.musicOn() ? "Couper la musique" : "Remettre la musique"}">♪</button><input type="range" id="gm-vol" min="0" max="100" value="${Math.round(GMSfx.volume() * 100)}" aria-label="Volume"></span>` : "");
     const top = `<div class="gm-res"><span>${ic("or")} ${fmt(V.gold)}</span><span style="color:var(--orb)">${ic("orbe")} ${V.orbs} Orbes</span><span>${ic("etage")} Étage ${V.dungeon.floor}</span>${snd}</div>`;
     if (!V.units.length || createOpen) { root.innerHTML = `<div class="gm">${top}${createView()}</div>`; bindCreate(); return; }
     if (mini()) { // small floating window over another game: just the fight
@@ -371,6 +376,7 @@
 .gm-ch{font-size:9px;color:#b8a0ff;font-weight:800}
 .gm-ft.spectre img{opacity:.55;filter:hue-rotate(220deg) brightness(1.3) drop-shadow(0 0 4px #b8a0ff)}
 .gm-itm{image-rendering:pixelated;vertical-align:-4px}
+.gm-renown{border-color:#ffa94d!important;box-shadow:inset 0 0 0 1px rgba(255,169,77,.35)}
 .gm-dummy{margin-top:4px;font-size:.75rem}.gm-dr{display:grid;grid-template-columns:minmax(0,1.3fr) 1fr 34px;gap:4px;align-items:center;margin:2px 0}
 .gm-dr i{display:block;height:7px;border-radius:3px;background:var(--gold)}.gm-dr span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .gm-ench{display:grid;gap:4px;margin:6px 0}.gm-ench-e{padding:6px 8px;border:1px solid var(--line);border-radius:8px;font-size:.78rem}
@@ -908,7 +914,7 @@ body.mini .gm-snd input{display:none}
       ${D ? `<div class="gm-dummy"><b>${fmt(D.perRound)} dégâts / tour</b> <span class="gm-mut">(étage ${D.floor}, ${D.rounds} tours)${D.prev ? ` · avant : ${fmt(D.prev.perRound)} (${D.perRound >= D.prev.perRound ? "+" : ""}${Math.round((D.perRound / Math.max(1, D.prev.perRound) - 1) * 100)} %)` : ""}</span>
         ${!D.total ? `<div class="gm-mut">Aucun dégât : un soigneur pur ne frappe pas quand personne n'est blessé. Le nœud « Châtiment » de l'arbre, la Valkyrie ou l'Ascendance Inquisiteur le font frapper.</div>` : ""}
         ${D.parts.slice(0, 8).map(([k, v]) => `<div class="gm-dr"><span>${esc(k)}</span><i style="width:${Math.max(2, Math.round((v / dTotal) * 100))}%"></i><span class="num">${Math.round((v / dTotal) * 100)} %</span></div>`).join("")}</div>` : ""}`;
-    return `<div class="gm-build"><b>Build</b> <span class="gm-mut">· ${Object.keys(power).length} passif(s) · ${Object.entries(bySrc).map(([k, n]) => (SRC[k] || k) + " " + n).join(" · ")}</span>
+    return `<div class="gm-build"><b>Build</b> ${window.GMTuto ? `<button class="gm-sndbtn" data-tutob="build" title="Comment marchent les builds ?">❔</button>` : ""} <span class="gm-mut">· ${Object.keys(power).length} passif(s) · ${Object.entries(bySrc).map(([k, n]) => (SRC[k] || k) + " " + n).join(" · ")}</span>
       <div class="fams">${fams.map(([f, n]) => { const F = P.families[f]; return F ? `<span class="fam"><img class="gm-elico" src="${ui(F.icon)}" alt="" onerror="this.remove()"><b style="color:${F.color}">${esc(F.name)}</b>${pip(n, F.color)}</span>` : ""; }).join("")}</div>
       <details><summary class="gm-mut">Voir les passifs</summary>${Object.entries(power).map(([id, k]) => { const p = P.list[id]; const F = P.families[p.fam[0]] || {}; return `<div><b style="color:${F.color || "#fff"}">${esc(p.name)}</b>${k > 1.05 ? ` <span class="gm-mut">×${String(Math.round(k * 10) / 10).replace(".", ",")}</span>` : ""} : <span class="gm-mut">${esc(p.text)}</span></div>`; }).join("")}</details>
       ${dummyHtml}</div>`;
@@ -1282,7 +1288,7 @@ body.mini .gm-snd input{display:none}
         const q = R.QUALITIES[w.quality] || R.QUALITIES[0];
         const uc = w.plus < R.MAX_PLUS ? R.upgradeCost(w) : null;
         const owner = w.owner ? V.units.find((u) => u.id === w.owner) : null;
-        return `<div class="gm-unit ${w.unique ? "gm-uniq" : ""}" style="margin-bottom:6px"><div class="gm-row" style="justify-content:space-between;align-items:center">${wIcon(w)}<b style="flex:1;color:${w.unique ? "#ff8ad8" : q.color}">${esc(w.name)}</b><span class="gm-mut">${w.unique ? "Unique" : esc(q.name)}</span></div>
+        return `<div class="gm-unit ${w.unique ? "gm-uniq" : w.renown ? "gm-renown" : ""}" style="margin-bottom:6px"><div class="gm-row" style="justify-content:space-between;align-items:center">${wIcon(w)}<b style="flex:1;color:${w.unique ? "#ff8ad8" : w.renown ? "#ffa94d" : q.color}">${esc(w.name)}</b><span class="gm-mut">${w.unique ? "Unique" : w.renown ? "Renommé · " + esc(q.name) : esc(q.name)}</span></div>
           <span class="gm-mut">Puissance ${w.stats.might} · Précision ${w.stats.hit} · Critique ${w.stats.crit}${w.eltext ? ` · <b style="color:${EL_COLOR[w.el]}">${esc(w.eltext)}</b>` : ""}${w.unique && w.utext ? " · " + esc(w.utext) : ""}${owner ? " · tenue par " + esc(owner.name) : ""}</span>
           ${w.skill ? `<br><span class="gm-mut">Compétence : <b>${esc(w.skill.name)}</b></span>` : ""}
           ${(w.ptext || []).length ? `<br><span style="color:${q.color}">Passifs : ${w.ptext.map(esc).join(" · ")}</span>` : ""}
@@ -1372,7 +1378,7 @@ body.mini .gm-snd input{display:none}
       <div class="gm-card"><h3>Tes armures (${V.armors.length}/${V.weaponMax || 120})</h3>
         <div class="gm-row"><button class="gm-btn alt" id="gm-ascrapall">Recycler les Communes et Peu communes libres (${cheap})</button></div>
         ${list.map((a) => { const q = R.QUALITIES[a.quality] || R.QUALITIES[0], o = worn(a);
-          return `<div class="gm-unit ${a.unique ? "gm-uniq" : ""}" style="margin-bottom:6px"><div class="gm-row" style="justify-content:space-between;align-items:center">${itemImg(a.img || "arm-" + a.slot + ".png", a.icon, 26)}<b style="flex:1;color:${a.unique ? "#ff8ad8" : q.color}">${esc(a.name)}</b><span class="gm-mut">${a.unique ? "Unique" : esc(q.name)}</span></div>
+          return `<div class="gm-unit ${a.unique ? "gm-uniq" : a.renown ? "gm-renown" : ""}" style="margin-bottom:6px"><div class="gm-row" style="justify-content:space-between;align-items:center">${itemImg(a.img || "arm-" + a.slot + ".png", a.icon, 26)}<b style="flex:1;color:${a.unique ? "#ff8ad8" : a.renown ? "#ffa94d" : q.color}">${esc(a.name)}</b><span class="gm-mut">${a.unique ? "Unique" : a.renown ? "Renommé · " + esc(q.name) : esc(q.name)}</span></div>
             <span class="gm-mut">${esc(a.stext)}${o ? " · portée par " + esc(o.name) : ""}</span>
             ${(a.ptext || []).length ? `<br><span style="color:${a.unique ? "#ff8ad8" : q.color}">Passifs : ${a.ptext.map(esc).join(" · ")}</span>` : ""}
             ${(a.etext || []).length ? `<br><span class="gm-mut">✨ ${a.etext.map((e) => esc(e.name + " " + e.roman)).join(" · ")}</span>` : ""}
@@ -1499,6 +1505,9 @@ body.mini .gm-snd input{display:none}
     const [tk2, tid] = (encTo || ":").split(":");
     const et1 = $("#gm-etr1"); if (et1) et1.onclick = () => send("enchTransfer", { fk: ek, from: eid, tk: tk2, to: tid, idx: encIdx });
     const eta = $("#gm-etrall"); if (eta) eta.onclick = () => { if (eta.dataset.armed) send("enchTransfer", { fk: ek, from: eid, tk: tk2, to: tid, all: true }); else { eta.dataset.armed = "1"; eta.textContent = "Sûr ? 33 % de réussite"; } };
+    const tb = $("#gm-tuto"); if (tb) tb.onclick = () => GMTuto.show(tutoTopic(), ui, sprUrl);
+    all("[data-tutob]", (b) => { b.onclick = () => GMTuto.show(b.dataset.tutob, ui, sprUrl); });
+    setTimeout(tutoAuto, 600);
     all("[data-dummy]", (b) => { b.onclick = () => send("dummy", { unitId: b.dataset.dummy }); });
     all("[data-trial]", (b) => { b.onclick = () => send("trial", { unitId: b.dataset.trial }); });
     all("[data-ascend]", (b) => { b.onclick = () => send("ascend", { unitId: b.dataset.ascend, asc: b.dataset.asc }); });
@@ -1570,6 +1579,11 @@ body.mini .gm-snd input{display:none}
   const fxs = document.createElement("script");
   fxs.src = "/games/gachamax/lib/fx.js";
   document.body.appendChild(fxs);
+  // animated tutorials (client/tuto.js)
+  const tus = document.createElement("script");
+  tus.src = "/games/gachamax/client/tuto.js";
+  tus.onload = () => { if (V) render(); };
+  document.body.appendChild(tus);
   // animated sprites (shared with the arena)
   const sp = document.createElement("script");
   sp.src = "/games/gachamax/lib/sprite.js";

@@ -35,6 +35,23 @@ function dropUnique(s, now, pct, why) {
   addLog(s, `ARME UNIQUE ! ${def.name} (${why}) : ${def.text}`, now);
   return w;
 }
+// RENOWNED items (data/renown.js): `pct` % chance of a named weapon or armour piece
+// with its fixed pair of passives. Not unique: the same one can drop again.
+function dropRenown(s, now, pct, why, floor) {
+  if (Math.random() * 100 >= pct) return null;
+  const RN = require("../data/renown").LIST;
+  const def = RN[Math.floor(Math.random() * RN.length)];
+  const { r, done } = rngOf(s);
+  const tier = Math.min(R.TIERS.length - 1, Math.floor((floor || 1) / 12) + 1);
+  const quality = r() < 0.25 ? 4 : 3; // Épique, sometimes Légendaire
+  let it;
+  if (def.kind === "weapon") { it = FORGE.makeWeapon(uid(s, "w"), def.base, tier, quality, [], r); it.passives = def.passives.slice(); it.renown = def.id; s.weapons.push(it); }
+  else { it = ARMOR.make(uid(s, "a"), def.slot, def.armor, tier, quality, [], r); it.passives = def.passives.slice(); it.renown = def.id; s.armors.push(it); }
+  done();
+  const PS = require("../data/passives");
+  addLog(s, `RENOMMÉ ! ${def.name} (${why}) : ${def.passives.map((id) => PS.BY_ID[id].name).join(" + ")}`, now);
+  return it;
+}
 const rosterById = (id) => ROSTER.find((e) => e.id === id) || null;
 
 // ---------- gacha events (data/events.js) ----------
@@ -239,7 +256,7 @@ function bumpDaily(s, id, n, now) {
 
 // ---------- dungeon: real battles, one encounter after the other (lib/dungeon.js) ----------
 const H = { teamUnits: (s) => teamUnits(s), addLog: (...a) => addLog(...a), bumpDaily: (...a) => bumpDaily(...a),
-  secretRoll: (...a) => secretRoll(...a), freePoints: (s) => freePoints(s), dropUnique: (...a) => dropUnique(...a), rosterById: (id) => rosterById(id), rngOf: (s) => rngOf(s), uid: (s, p) => uid(s, p) };
+  secretRoll: (...a) => secretRoll(...a), freePoints: (s) => freePoints(s), dropUnique: (...a) => dropUnique(...a), dropRenown: (...a) => dropRenown(...a), rosterById: (id) => rosterById(id), rngOf: (s) => rngOf(s), uid: (s, p) => uid(s, p) };
 function fight(s, secs, now, gains) { DG.fight(s, secs, now, gains, H); }
 
 // ---------- the whole world moves forward to `now` ----------
@@ -353,4 +370,4 @@ function view(s, now) {
   };
 }
 
-module.exports = { ASC, ARMOR, freePoints, capWeapons, WEAPON_MAX, FORGE, TREE, UNIQUES, dropUnique, activeEvents, grantUnit, secretRoll, emptySave, normalize, advance, fight, view, unitSources, teamUnits, rosterById, ROSTER, uid, rngOf, addLog, bumpDaily, refreshDaily, weaponOf, SAVE_VERSION };
+module.exports = { dropRenown, ASC, ARMOR, freePoints, capWeapons, WEAPON_MAX, FORGE, TREE, UNIQUES, dropUnique, activeEvents, grantUnit, secretRoll, emptySave, normalize, advance, fight, view, unitSources, teamUnits, rosterById, ROSTER, uid, rngOf, addLog, bumpDaily, refreshDaily, weaponOf, SAVE_VERSION };
