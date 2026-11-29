@@ -8,18 +8,19 @@
 //   type  : sword, lance, axe, bow, tome or staff (who can hold it)
 //   bonus : crit (+ % critical), hit (+ accuracy), stats ({ spd: 3 } = +3 Vitesse…)
 //   text  : the bonus shown to the player
+//   passive: its UNIQUE build passive (data/passives.js, src "u")
 // Picture: games/gachamax/ui/weapon-<id>.png (icon), optional.
 module.exports = [
-  { id: "lame-givre",       name: "Lame du Givre",      type: "sword", bonus: { crit: 10 },          text: "+10 % de critique" },
-  { id: "croc-braise",      name: "Croc de Braise",     type: "sword", bonus: { stats: { str: 3 } }, text: "+3 Force" },
-  { id: "lance-aube",       name: "Lance de l'Aube",    type: "lance", bonus: { hit: 15 },           text: "+15 Précision" },
-  { id: "pique-gardien",    name: "Pique du Gardien",   type: "lance", bonus: { stats: { def: 4 } }, text: "+4 Défense" },
-  { id: "hache-titan",      name: "Hache du Titan",     type: "axe",   bonus: { stats: { hp: 8 } },  text: "+8 PV" },
-  { id: "fendeuse-orage",   name: "Fendeuse d'Orage",   type: "axe",   bonus: { stats: { spd: 3 } }, text: "+3 Vitesse" },
-  { id: "arc-lune",         name: "Arc de Lune",        type: "bow",   bonus: { crit: 12 },          text: "+12 % de critique" },
-  { id: "arc-vent-noir",    name: "Arc du Vent Noir",   type: "bow",   bonus: { stats: { spd: 3 } }, text: "+3 Vitesse" },
-  { id: "grimoire-isolde",  name: "Grimoire d'Isolde",  type: "tome",  bonus: { stats: { res: 4 } }, text: "+4 Résistance" },
-  { id: "codex-liriel",     name: "Codex de Liriel",    type: "tome",  bonus: { stats: { mag: 3 } }, text: "+3 Magie" },
-  { id: "baton-aurore",     name: "Bâton de l'Aurore",  type: "staff", bonus: { stats: { mag: 3 } }, text: "+3 Magie (soins plus forts)" },
-  { id: "sceptre-glacier",  name: "Sceptre du Glacier", type: "staff", bonus: { stats: { hp: 8 } },  text: "+8 PV" },
+  { id: "lame-givre",       name: "Lame du Givre",      type: "sword", bonus: { crit: 10, passive: "u-lame-givre" },          text: "+10 % de critique" },
+  { id: "croc-braise",      name: "Croc de Braise",     type: "sword", bonus: { stats: { str: 3 }, passive: "u-croc-braise" }, text: "+3 Force" },
+  { id: "lance-aube",       name: "Lance de l'Aube",    type: "lance", bonus: { hit: 15, passive: "u-lance-aube" },           text: "+15 Précision" },
+  { id: "pique-gardien",    name: "Pique du Gardien",   type: "lance", bonus: { stats: { def: 4 }, passive: "u-pique-gardien" }, text: "+4 Défense" },
+  { id: "hache-titan",      name: "Hache du Titan",     type: "axe",   bonus: { stats: { hp: 8 }, passive: "u-hache-titan" },  text: "+8 PV" },
+  { id: "fendeuse-orage",   name: "Fendeuse d'Orage",   type: "axe",   bonus: { stats: { spd: 3 }, passive: "u-fendeuse-orage" }, text: "+3 Vitesse" },
+  { id: "arc-lune",         name: "Arc de Lune",        type: "bow",   bonus: { crit: 12, passive: "u-arc-lune" },          text: "+12 % de critique" },
+  { id: "arc-vent-noir",    name: "Arc du Vent Noir",   type: "bow",   bonus: { stats: { spd: 3 }, passive: "u-arc-vent-noir" }, text: "+3 Vitesse" },
+  { id: "grimoire-isolde",  name: "Grimoire d'Isolde",  type: "tome",  bonus: { stats: { res: 4 }, passive: "u-grimoire-isolde" }, text: "+4 Résistance" },
+  { id: "codex-liriel",     name: "Codex de Liriel",    type: "tome",  bonus: { stats: { mag: 3 }, passive: "u-codex-liriel" }, text: "+3 Magie" },
+  { id: "baton-aurore",     name: "Bâton de l'Aurore",  type: "staff", bonus: { stats: { mag: 3 }, passive: "u-baton-aurore" }, text: "+3 Magie (soins plus forts)" },
+  { id: "sceptre-glacier",  name: "Sceptre du Glacier", type: "staff", bonus: { stats: { hp: 8 }, passive: "u-sceptre-glacier" },  text: "+8 PV" },
 ];

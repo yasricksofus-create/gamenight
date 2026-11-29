@@ -6,17 +6,28 @@ const R = require("./rules");
 const ROSTER = require("../data/roster");
 const EVENTS = require("../data/events");
 const UNIQUES = require("../data/uniques");
+const ARMOR = require("./armor");
 const TREE = require("./tree");
 const DG = require("./dungeon");
 const FORGE = require("./forge");
 const uniqueById = (id) => UNIQUES.find((u) => u.id === id) || null;
 // A unique weapon keeps a copy of its name and bonus (refreshed from data/uniques.js on load).
-function stampUnique(w, def) { w.uname = def.name; w.ubonus = def.bonus || {}; w.utext = def.text || ""; return w; }
+function stampUnique(w, def) { w.uname = def.name; w.ubonus = def.bonus || {}; w.utext = def.text || ""; w.upassive = def.passive || null; return w; }
 // Rare loot: `pct` % chance to get a unique weapon the player doesn't have yet.
 function dropUnique(s, now, pct, why) {
   if (Math.random() * 100 >= pct) return null;
   const missing = UNIQUES.filter((u) => !s.weapons.some((w) => w.unique === u.id));
-  if (!missing.length) return null;
+  const missingA = ARMOR.allUniques().filter((x) => !(s.armors || []).some((a) => a.unique === x.passive));
+  if (!missing.length && !missingA.length) return null;
+  // half of the time a unique ARMOUR piece (sets), when some are missing
+  if (missingA.length && (!missing.length || Math.random() < 0.5)) {
+    const x = missingA[Math.floor(Math.random() * missingA.length)];
+    const a = ARMOR.uniquePiece(uid(s, "a"), x.set, x.slot);
+    s.armors.push(a);
+    const P = require("../data/passives").BY_ID[x.passive];
+    addLog(s, `ARMURE UNIQUE ! ${ARMOR.name(a)} (${why})${P ? " : " + P.text.replace(/^UNIQUE : /, "") : ""}`, now);
+    return a;
+  }
   const def = missing[Math.floor(Math.random() * missing.length)];
   const w = stampUnique({ id: uid(s, "w"), type: def.type, tier: R.TIERS.length - 1, quality: R.QUALITIES.findIndex((q) => q.id === "legendaire"), plus: 0, unique: def.id }, def);
   s.weapons.push(w);
@@ -57,7 +68,7 @@ function emptySave(now) {
     v: SAVE_VERSION, seed: (Math.random() * 4294967296) >>> 0, t: now, createdAt: now, uidSeq: 0,
     gold: 50, orbs: 10, mats: { cuivre: 0, fer: 0, argent: 0, mithril: 0, cristal: 0 },
     chars: [], gacha: [], fragments: {}, pity: 0,
-    team: [], weapons: [], comps: {}, forge: { job: null },
+    team: [], weapons: [], armors: [], comps: {}, forge: { job: null },
     dungeon: { floor: 1, kills: 0, best: 0, farming: false, blocked: null, recheck: true, retreats: 0, hp: {}, enc: null, ult: 0, farmSecs: 0 },
     maps: { active: null, done: 0, best: 0 },
     mine: { depth: 1, pick: 1, carts: 1, slots: 0, miners: [], secretClock: 0 },
@@ -81,6 +92,14 @@ function normalize(s, now) {
   delete s.dungeon.thp; delete s.dungeon.mhp;
   // unique weapons: name and bonus follow data/uniques.js
   s.weapons.forEach((w) => { if (w.unique) { const def = uniqueById(w.unique); if (def) stampUnique(w, def); } });
+  // armour (lib/armor.js): pieces, and what each hero wears (one piece per slot, one owner per piece)
+  if (!Array.isArray(s.armors)) s.armors = [];
+  s.armors.forEach((a) => ARMOR.normalize(a));
+  { const byId = new Map(s.armors.map((a) => [a.id, a])), worn = new Set();
+    s.chars.concat(s.gacha).forEach((u) => {
+      const m = u.armor && typeof u.armor === "object" ? u.armor : {}; u.armor = {};
+      ARMOR.SLOT_IDS.forEach((slot) => { const a = byId.get(m[slot]); if (a && a.slot === slot && !worn.has(a.id)) { u.armor[slot] = a.id; worn.add(a.id); } });
+    }); }
   // gacha units used to have a fixed level: they keep it and now level up from there
   s.gacha.forEach((g) => {
     if (g.level == null) { const e = rosterById(g.rosterId); g.level = e ? R.rarityOf(e.rarity).level : 1; }
@@ -100,7 +119,7 @@ function normalize(s, now) {
 const uid = (s, p) => p + (++s.uidSeq).toString(36);
 const rngOf = (s) => { const r = R.rng(s.seed); return { r, done: () => { s.seed = r.state(); } }; };
 // two journals: the important things, and the loot (it would push everything else out)
-const LOOT_RE = /^(Butin :|Arme trouvée|Forge :|Recyclage auto)/;
+const LOOT_RE = /^(Butin :|Arme trouvée|Armure trouvée|Forge :|Recyclage auto)/;
 function addLog(s, text, now) {
   const list = LOOT_RE.test(text) ? (s.lootLog = s.lootLog || []) : s.log;
   list.unshift({ at: now, text }); if (list.length > 30) list.length = 30;
@@ -125,27 +144,45 @@ function capWeapons(s, now, gains) {
     n++;
   }
   if (n) { addLog(s, `Recyclage auto : ${n} arme${n > 1 ? "s" : ""} commune${n > 1 ? "s" : ""} (inventaire plein, ${WEAPON_MAX} max)`, now); if (gains) gains.scrapped = n; }
+  // the same for the armour pieces
+  if ((s.armors || []).length > WEAPON_MAX) {
+    const worn = new Set(s.chars.concat(s.gacha).flatMap((u) => Object.values(u.armor || {})));
+    let m = 0;
+    for (const a of s.armors.slice()) {
+      if (s.armors.length <= WEAPON_MAX) break;
+      if (a.unique || worn.has(a.id) || a.quality > 1 || a.locked) continue;
+      s.armors = s.armors.filter((x) => x !== a); s.comps.ferraille = (s.comps.ferraille || 0) + 1 + a.tier; m++;
+    }
+    if (m) addLog(s, `Recyclage auto : ${m} armure(s) commune(s) (inventaire plein, ${WEAPON_MAX} max)`, now);
+  }
 }
 
 // ---------- every unit the player owns, in "unit source" form ----------
 function weaponOf(s, id) { return id ? s.weapons.find((w) => w.id === id) || null : null; }
 // stats = base + awakening tree + weapon passives; the weapon also gives a skill and maybe an element
-function withGear(s, baseStats, tree, cls, weaponId) {
+function withGear(s, baseStats, tree, cls, weaponId, armorMap) {
   const w = weaponOf(s, weaponId);
-  const t = TREE.apply(baseStats, tree, FORGE.passiveFx(w));
+  // armour: its stats join the base (so the tree's conversions see them), its passives join the weapon's
+  const pieces = Object.values(armorMap || {}).map((id) => (s.armors || []).find((a) => a.id === id)).filter(Boolean);
+  const worn = ARMOR.wornStats(pieces);
+  const base = Object.assign({}, baseStats);
+  Object.entries(worn).forEach(([k, v]) => { base[k] = Math.max(0, (base[k] || 0) + v); });
+  const extra = FORGE.passiveFx(w).concat(ARMOR.passiveFx(pieces));
+  if (w && w.unique && w.upassive) extra.push({ passive: w.upassive, pk: 1 + 0.05 * (w.plus || 0) });
+  const t = TREE.apply(base, tree, extra);
   if (w && w.el && !t.perks.element) t.perks.element = w.el; // the tree's style wins over the weapon's
   return { w, stats: t.stats, perks: t.perks, weaponSkill: FORGE.skillOf(w, R.classInfo(cls).weapon) };
 }
 function unitSources(s) {
   const out = [];
-  s.chars.forEach((c) => { const g = withGear(s, c.stats, c.tree, c.cls, c.weaponId); out.push({ id: c.id, name: c.name, cls: c.cls, stats: g.stats, perks: g.perks, tree: c.tree || [], level: c.level,
-    kind: "created", weapon: g.w, weaponId: c.weaponId, weaponSkill: g.weaponSkill, art: c.art || null }); });
+  s.chars.forEach((c) => { const g = withGear(s, c.stats, c.tree, c.cls, c.weaponId, c.armor); out.push({ id: c.id, name: c.name, cls: c.cls, stats: g.stats, perks: g.perks, tree: c.tree || [], level: c.level,
+    kind: "created", weapon: g.w, weaponId: c.weaponId, armor: c.armor || {}, weaponSkill: g.weaponSkill, art: c.art || null }); });
   s.gacha.forEach((ga) => {
     const e = rosterById(ga.rosterId);
     if (!e) return;
-    const g = withGear(s, R.gachaStats(e, ga.awaken, ga.level || 1), ga.tree, e.cls, ga.weaponId);
+    const g = withGear(s, R.gachaStats(e, ga.awaken, ga.level || 1), ga.tree, e.cls, ga.weaponId, ga.armor);
     out.push({ id: ga.id, name: e.name, cls: e.cls, stats: g.stats, perks: g.perks, tree: ga.tree || [], level: ga.level || 1,
-      kind: "gacha", rarity: e.rarity, awaken: ga.awaken, rosterId: e.id, weapon: g.w, weaponId: ga.weaponId, weaponSkill: g.weaponSkill, art: e.art || null });
+      kind: "gacha", rarity: e.rarity, awaken: ga.awaken, rosterId: e.id, weapon: g.w, weaponId: ga.weaponId, armor: ga.armor || {}, weaponSkill: g.weaponSkill, art: e.art || null });
   });
   return out;
 }
@@ -191,6 +228,13 @@ function advance(s, now) {
   // forge
   if (s.forge.job && now >= s.forge.job.endsAt) {
     const j = s.forge.job;
+    if (j.armor) {
+      const a = Object.assign({}, j.armor, { id: uid(s, "a") });
+      s.armors.push(a); s.forge.job = null; s.stats.forged++;
+      gains.forged = { bname: ARMOR.name(a) };
+      addLog(s, `Forge : ${ARMOR.name(a)} (${R.QUALITIES[a.quality].name}) terminée !`, now);
+      bumpDaily(s, "forge", 1, now);
+    } else {
     // the weapon was decided when the job started (model, components, passives: lib/forge.js)
     const w = j.weapon ? Object.assign({}, j.weapon, { id: uid(s, "w") }) : { id: uid(s, "w"), type: j.type, tier: j.tier, quality: j.quality, plus: 0 };
     if (!j.weapon) { const { r, done } = rngOf(s); FORGE.normalize(w, r); done(); }
@@ -199,6 +243,7 @@ function advance(s, now) {
     addLog(s, `Forge : ${FORGE.name(w)} (${R.QUALITIES[w.quality].name}) terminée !`, now);
     bumpDaily(s, "forge", 1, now);
     secretRoll(s, now, R.GACHA.secretOther, "forge");
+    }
   }
   // mine
   if (secs > 0) {
@@ -255,7 +300,12 @@ function view(s, now) {
     units, team: s.team, comps: s.comps, weapons: s.weapons.map((w) => { const lk = FORGE.look(w), sk = FORGE.skillOf(w, w.type); return Object.assign({}, w, { name: FORGE.name(w),
       icon: lk.icon, tint: lk.tint, stats: R.weaponStats(w, w.type), quality: w.quality, owner: (src.find((u) => u.weaponId === w.id) || {}).id || null,
       skill: sk ? { name: sk.name, text: R.skillText(sk, {}, 0).replace(/ \(\+0\)/g, "") } : null,
-      ptext: FORGE.passiveFx(w).map((fx) => TREE.fxText(fx)), eltext: w.el ? R.ELEMENT_NAMES[w.el] : null }); }),
+      ptext: FORGE.passiveFx(w).concat(w.unique && w.upassive ? [{ passive: w.upassive }] : []).map((fx) => TREE.fxText(fx)), eltext: w.el ? R.ELEMENT_NAMES[w.el] : null }); }),
+    armors: (s.armors || []).map((a) => { const st = ARMOR.stats(a);
+      return Object.assign({}, a, { name: ARMOR.name(a), icon: ARMOR.D.SLOTS[a.slot].icon, stats: st, stext: ARMOR.statText(st),
+        owner: (src.find((u) => u.armor && u.armor[a.slot] === a.id) || {}).id || null,
+        ptext: ARMOR.passiveFx([a]).filter((fx) => !String(fx.passive || "").startsWith("set-")).map((fx) => TREE.fxText(fx)),
+        upcost: a.plus < R.MAX_PLUS ? ARMOR.upgradeCost(a) : null }); }),
     forge: s.forge.job ? Object.assign({}, s.forge.job, { left: Math.max(0, s.forge.job.endsAt - now) }) : null,
     dungeon: { floor: D.floor, fighting: floor, kills: D.kills, perFloor: floor % 10 === 0 && !D.farming ? 1 : DG.PER_FLOOR,
       best: D.best, farming: D.farming, blocked: D.blocked, zone: DG.zoneOf(floor).name, ult: Math.floor(D.ult || 0), ultMax: DG.ULT_MAX,
@@ -273,4 +323,4 @@ function view(s, now) {
   };
 }
 
-module.exports = { freePoints, capWeapons, WEAPON_MAX, FORGE, TREE, UNIQUES, dropUnique, activeEvents, grantUnit, secretRoll, emptySave, normalize, advance, fight, view, unitSources, teamUnits, rosterById, ROSTER, uid, rngOf, addLog, bumpDaily, refreshDaily, weaponOf, SAVE_VERSION };
+module.exports = { ARMOR, freePoints, capWeapons, WEAPON_MAX, FORGE, TREE, UNIQUES, dropUnique, activeEvents, grantUnit, secretRoll, emptySave, normalize, advance, fight, view, unitSources, teamUnits, rosterById, ROSTER, uid, rngOf, addLog, bumpDaily, refreshDaily, weaponOf, SAVE_VERSION };

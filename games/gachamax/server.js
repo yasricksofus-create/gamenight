@@ -138,6 +138,66 @@ const ACTIONS = {
     s.forge.job = { type: m.type, tier, quality: weapon.quality, weapon, endsAt: now + cost.seconds * 1000, total: cost.seconds * 1000 };
     done();
   },
+  // ----- armour (lib/armor.js) -----
+  craftArmor(s, p, now) {
+    const A = SV.ARMOR;
+    if (s.forge.job) return "La forge est occupée.";
+    if (!A.D.SLOTS[p.slot]) return "Pièce inconnue.";
+    if (!A.D.KINDS[p.kind]) return "Type d'armure inconnu.";
+    const tier = Math.floor(Number(p.tier));
+    if (!(tier >= 0 && tier < R.TIERS.length)) return "Métal inconnu.";
+    const comps = (Array.isArray(p.comps) ? p.comps : []).filter((id) => SV.FORGE.compById[id]).slice(0, 3);
+    const need = {}; comps.forEach((id) => { need[id] = (need[id] || 0) + 1; });
+    if (Object.entries(need).some(([id, n]) => (s.comps[id] || 0) < n)) return "Il te manque des composants.";
+    const cost = A.cost(tier, comps);
+    if (!pay(s, cost)) return "Pas assez de ressources.";
+    Object.entries(need).forEach(([id, n]) => { s.comps[id] -= n; if (s.comps[id] <= 0) delete s.comps[id]; });
+    const { r, done } = SV.rngOf(s);
+    const skill = Math.max(0, ...SV.unitSources(s).map((u) => u.stats.skl || 0));
+    const armor = A.make(null, p.slot, p.kind, tier, R.rollQuality(r, skill), comps, r);
+    s.forge.job = { type: "armor", tier, quality: armor.quality, armor, endsAt: now + cost.seconds * 1000, total: cost.seconds * 1000 };
+    done();
+  },
+  equipArmor(s, p) {
+    const A = SV.ARMOR;
+    const rec = s.chars.find((c) => c.id === p.unitId) || s.gacha.find((g) => g.id === p.unitId);
+    if (!rec) return "Personnage inconnu.";
+    if (!A.D.SLOTS[p.slot]) return "Pièce inconnue.";
+    rec.armor = rec.armor || {};
+    if (!p.id) { delete rec.armor[p.slot]; s.dungeon.recheck = true; return; }
+    const a = s.armors.find((x) => x.id === p.id);
+    if (!a || a.slot !== p.slot) return "Armure inconnue.";
+    s.chars.concat(s.gacha).forEach((u) => { if (u.armor && u.armor[a.slot] === a.id) delete u.armor[a.slot]; }); // one owner
+    rec.armor[a.slot] = a.id;
+    s.dungeon.recheck = true; s.dungeon.farming = false;
+  },
+  upgradeArmor(s, p, now) {
+    const a = s.armors.find((x) => x.id === p.id);
+    if (!a) return "Armure inconnue.";
+    if (a.plus >= R.MAX_PLUS) return "Déjà +10.";
+    if (!pay(s, SV.ARMOR.upgradeCost(a))) return "Pas assez de ressources.";
+    a.plus++; s.dungeon.recheck = true;
+    SV.addLog(s, `${SV.ARMOR.name(a)} amélioré !`, now);
+  },
+  lockArmor(s, p) { const a = s.armors.find((x) => x.id === p.id); if (!a) return "Armure inconnue."; a.locked = !a.locked; },
+  scrapArmor(s, p) {
+    const a = s.armors.find((x) => x.id === p.id);
+    if (!a) return "Armure inconnue.";
+    if (a.unique) return "Une pièce unique ne se recycle pas.";
+    if (a.locked) return "Cette armure est verrouillée.";
+    s.chars.concat(s.gacha).forEach((u) => { if (u.armor && u.armor[a.slot] === a.id) delete u.armor[a.slot]; });
+    s.armors = s.armors.filter((x) => x !== a);
+    const mat = R.TIERS[a.tier].mat;
+    s.mats[mat] = (s.mats[mat] || 0) + 4 + a.plus * 2;
+    s.comps.ferraille = (s.comps.ferraille || 0) + 1 + a.tier;
+    if (a.quality >= 2) { const { r, done } = SV.rngOf(s); const id = require("./lib/loot").pickComponent(a.quality >= 4 ? "epique" : "rare", 2, r, {}); done(); s.comps[id] = (s.comps[id] || 0) + 1; }
+  },
+  scrapAllArmor(s) {
+    const worn = new Set(s.chars.concat(s.gacha).flatMap((u) => Object.values(u.armor || {})));
+    const out = s.armors.filter((a) => !a.unique && !a.locked && !worn.has(a.id) && a.quality <= 1);
+    if (!out.length) return "Aucune armure à recycler.";
+    out.forEach((a) => ACTIONS.scrapArmor(s, { id: a.id }));
+  },
   upgrade(s, p, now) {
     const w = s.weapons.find((x) => x.id === p.id);
     if (!w) return "Arme inconnue.";
@@ -265,7 +325,7 @@ module.exports = {
       const { s, now, gains } = await loadState(api);
       // "Pendant ton absence…" summary if the phone was away more than 2 minutes
       send(api, s, now, { offline: gains.secs > 120 ? gains : null, info: {
-        classes: Object.keys(R.CLASSES), tree: SV.TREE.data(), forge: SV.FORGE.info(), passives: require("./data/passives").info(), roster: SV.ROSTER.map((e) => ({ id: e.id, name: e.name, cls: e.cls, rarity: e.rarity, art: e.art || null })) } });
+        classes: Object.keys(R.CLASSES), tree: SV.TREE.data(), forge: SV.FORGE.info(), armor: SV.ARMOR.info(), passives: require("./data/passives").info(), roster: SV.ROSTER.map((e) => ({ id: e.id, name: e.name, cls: e.cls, rarity: e.rarity, art: e.art || null })) } });
     },
     async handle(api, type, payload) {
       const { s, now } = await loadState(api);

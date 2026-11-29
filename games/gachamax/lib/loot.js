@@ -62,7 +62,8 @@ function fightDrops(killed, zone, floor, r, o) {
     else if (r() < Math.min(0.95, 0.2 * mult)) add(pickComponent(rollRarity("normal", r, tier, floor), zone, r, where));
   });
   const weapon = r() < 0.01 * mult;
-  return { comps, weapon };
+  const armor = r() < 0.012 * mult;
+  return { comps, weapon, armor };
 }
 // the chest at the end of a map
 function chest(tier, loot, zone, r) {
@@ -72,4 +73,4 @@ function chest(tier, loot, zone, r) {
   const secretPct = 2 + tier + loot / 10; // chance of the event's Secret unit
   return { comps, orbs, secretPct };
 }
-module.exports = { TABLE, rollRarity, pickComponent, randomWeapon, fightDrops, chest };
+module.exports = { TABLE, rollRarity, rollQualityFor, pickComponent, randomWeapon, fightDrops, chest };

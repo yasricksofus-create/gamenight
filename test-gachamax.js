@@ -430,6 +430,38 @@ const unit = (cls, lvl, extra) => R.makeUnit(Object.assign({ id: cls + lvl, name
     assert.ok(SV.FORGE.passiveFx(w).length === 3);
   });
 
+  await test("armour: forge, equip (stats + passives), unique sets, unique weapon passive", async () => {
+    const t0 = Date.parse("2027-04-01T00:00:00Z");
+    const s = SV.normalize(SV.emptySave(t0), t0);
+    SV.grantUnit(s, SV.rosterById("g457"), t0); s.team = [s.gacha[0].id];
+    s.gold = 1e6; Object.keys(s.mats).forEach((k) => { s.mats[k] = 1e5; });
+    assert.ok(!GM.ACTIONS.craftArmor(s, { slot: "plastron", kind: "plaques", tier: 2, comps: [] }, t0));
+    assert.ok(s.forge.job && s.forge.job.armor);
+    SV.advance(s, t0 + 3600e3);
+    assert.strictEqual(s.armors.length >= 1, true);
+    const a = s.armors.find((x) => x.slot === "plastron");
+    const before = SV.unitSources(s)[0];
+    assert.ok(!GM.ACTIONS.equipArmor(s, { unitId: s.gacha[0].id, slot: "plastron", id: a.id }));
+    const after = SV.unitSources(s)[0];
+    assert.ok(after.stats.def > before.stats.def, "a plate chest gives Défense");
+    // unique set: 2 pieces of the dragon set -> the set bonus passive
+    const A = SV.ARMOR;
+    ["casque", "gants"].forEach((slot, i) => { const p = A.uniquePiece("ua" + i, "dragon", slot); s.armors.push(p); GM.ACTIONS.equipArmor(s, { unitId: s.gacha[0].id, slot, id: p.id }); });
+    const pass = SV.unitSources(s)[0].perks.pass.map((x) => x.id);
+    assert.ok(pass.includes("u-dragon-casque") && pass.includes("set-dragon-2") && !pass.includes("set-dragon-4"), JSON.stringify(pass));
+    assert.ok(GM.ACTIONS.scrapArmor(s, { id: "ua0" }), "unique pieces are never recycled");
+    // a unique weapon brings its unique passive
+    s.weapons.push({ id: "uw", type: "axe", tier: 4, quality: 4, plus: 0, unique: "hache-titan" });
+    const s2 = SV.normalize(s, t0);
+    const rec = s2.gacha[0]; const cls = SV.rosterById(rec.rosterId).cls;
+    if (R.forgeTypeOf(R.classInfo(cls).weapon) === "axe") { GM.ACTIONS.equip(s2, { unitId: rec.id, weaponId: "uw" }); assert.ok(SV.unitSources(s2)[0].perks.pass.some((x) => x.id === "u-hache-titan")); }
+    // drops: unique pieces come out of dropUnique too
+    let got = 0; for (let i = 0; i < 40; i++) { if (SV.dropUnique(s2, t0, 100, "test") && s2.armors.some((x) => x.set)) got++; }
+    assert.ok(s2.armors.filter((x) => x.set).length >= 6, "unique armour drops");
+    const v = SV.view(s2, t0);
+    assert.ok(v.armors.length && v.armors[0].stext !== undefined);
+  });
+
   await test("forge: craft, wait, the weapon appears; equip only on the right class", async () => {
     const t0 = Date.now();
     const s = SV.emptySave(t0);

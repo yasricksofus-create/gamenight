@@ -36,13 +36,14 @@ function fromComponents(ids) {
 }
 // passives for a quality: the sure ones (components) first, then at random:
 // 1 in 4 a plain bonus (+dégâts, +critique...), else a BUILD passive, mostly of the type's families
+// type: a weapon type, or a list of families (armour kinds)
 function rollPassives(q, sure, r, type) {
   const n = passiveCount(q), out = sure.slice(0, n);
   for (let tries = 0; out.length < n && tries < 50; tries++) {
     const x = r();
     let pool;
     if (x < 0.25) pool = Object.keys(D.PASSIVES);
-    else if (x < 0.75 && TYPE_FAMILIES[type]) pool = BUILD_W.filter((p) => TYPE_FAMILIES[type].includes(p.fam[0])).map((p) => p.id);
+    else if (x < 0.75 && (Array.isArray(type) || TYPE_FAMILIES[type])) { const fams = Array.isArray(type) ? type : TYPE_FAMILIES[type]; pool = BUILD_W.filter((p) => fams.includes(p.fam[0])).map((p) => p.id); }
     else pool = BUILD_W.map((p) => p.id);
     pool = pool.filter((p) => !out.includes(p));
     if (pool.length) out.push(pool[Math.floor(r() * pool.length)]);
@@ -114,4 +115,4 @@ function info() {
     passives: Object.fromEntries(Object.entries(D.PASSIVES).map(([id, fx]) => [id, TREE.fxText(fx)])),
   };
 }
-module.exports = { D, modelById, compById, classicOf, fromComponents, makeWeapon, normalize, passiveFx, skillOf, look, name, cost, info, passiveCount };
+module.exports = { D, modelById, compById, classicOf, fromComponents, rollPassives, makeWeapon, normalize, passiveFx, skillOf, look, name, cost, info, passiveCount };

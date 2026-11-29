@@ -20,6 +20,7 @@
 const R = require("./rules");
 const LOOT = require("./loot");
 const FORGE = require("./forge");
+const ARMOR = require("./armor");
 
 // ---------- zones (10 floors each, they come back stronger every 50 floors) ----------
 // role: melee (front, axe), caster (back row, magic), archer (back row, bow), tank, fast
@@ -244,10 +245,12 @@ function finishEncounter(s, H, E, now, gains) {
       const zone = ZONES.indexOf(zoneOf(E.floor));
       const drop = LOOT.fightDrops(E.killed, zone, E.floor, r, map ? { map: { tier: map.tier, loot: mapLoot(map.mods) } } : null);
       const w = drop.weapon ? LOOT.randomWeapon(H.uid(s, "w"), "fight", r, map ? map.tier : 0, E.floor) : null;
+      const arm = drop.armor ? ARMOR.random(H.uid(s, "a"), "fight", r, map ? map.tier : 0, E.floor) : null;
       if (map && r() < 0.3) s.orbs += 1; // every pack of a map: 3 chances in 10 of an Orbe
       done();
       giveComps(s, H, drop.comps, now, gains);
       if (w) { s.weapons.push(w); H.addLog(s, `Arme trouvée : ${FORGE.name(w)} (${R.QUALITIES[w.quality].name}) !`, now); }
+      if (arm) { s.armors.push(arm); H.addLog(s, `Armure trouvée : ${ARMOR.name(arm)} (${R.QUALITIES[arm.quality].name}) !`, now); }
     }
     const leveled = giveXp(s, H, xp, now, gains);
     // HP: the living get a breath (+15 %), the fallen get up with 30 %
@@ -323,7 +326,9 @@ function finishMap(s, H, now, won) {
   const { r, done } = H.rngOf(s);
   const box = LOOT.chest(m.tier, loot, ZONES.indexOf(zoneOf(m.floor)), r);
   const w = LOOT.randomWeapon(H.uid(s, "w"), "chest", r, m.tier, m.floor);
+  const arm = r() < 0.5 ? ARMOR.random(H.uid(s, "a"), "chest", r, m.tier, m.floor) : null; // 1 chest in 2: an armour piece
   done();
+  if (arm) { s.armors.push(arm); H.addLog(s, `Armure trouvée : ${ARMOR.name(arm)} (${R.QUALITIES[arm.quality].name}) dans le coffre !`, now); }
   s.orbs += box.orbs;
   s.weapons.push(w);
   s.maps.done = (s.maps.done || 0) + 1;

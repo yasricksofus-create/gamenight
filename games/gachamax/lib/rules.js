@@ -697,7 +697,7 @@
       if (fx.hit) m.hit += pval(fx.hit, a, p.k, { d });
     });
     (d.pas || []).forEach((p) => {
-      if (p.d.when !== "guard" || !pcond(p.d.cond, d, { d: a }, null)) return;
+      if (p.d.when !== "guard" || !pcond(p.d.cond, d, { d: a, el: a._el }, null)) return;
       const fx = p.d.fx;
       if (fx.reduce) m.mult *= Math.max(0.1, 1 - pval(fx.reduce, d, p.k, { d: a }) / 100);
       if (fx.dodge) m.hit -= pval(fx.dodge, d, p.k, { d: a });

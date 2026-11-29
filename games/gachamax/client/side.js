@@ -291,7 +291,7 @@
   const typing = () => { const a = document.activeElement; return !!(a && root.contains(a) && ((a.tagName === "INPUT" && a.type !== "checkbox" && a.type !== "range") || a.tagName === "SELECT")); };
   // What the player has opened must survive a redraw: folded panels (<details>), "Sûr ?"
   // buttons waiting for the 2nd tap, the scroll of the page and of the lists.
-  const keyOf = (el) => el.id ? "#" + el.id : ["data-scrap", "data-lock", "data-treset"].map((k) => el.hasAttribute(k) ? `[${k}="${el.getAttribute(k)}"]` : "").join("") || null;
+  const keyOf = (el) => el.id ? "#" + el.id : ["data-scrap", "data-lock", "data-treset", "data-ascrap"].map((k) => el.hasAttribute(k) ? `[${k}="${el.getAttribute(k)}"]` : "").join("") || null;
   function render() {
     if (!V || !R) return;
     const typed = {};
@@ -367,6 +367,8 @@
 .gm-ft.barrier .gm-hb{box-shadow:0 0 0 2px #6fe0a0,0 0 6px #6fe0a0}
 .gm-ch{font-size:9px;color:#b8a0ff;font-weight:800}
 .gm-ft.spectre img{opacity:.55;filter:hue-rotate(220deg) brightness(1.3) drop-shadow(0 0 4px #b8a0ff)}
+.gm-armor{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:4px;margin:6px 0}
+.gm-aslot{display:flex;align-items:center;gap:4px;min-width:0}.gm-aslot .gm-sel{flex:1;min-width:0;font-size:.72rem}
 .gm-build{margin:6px 0;padding:6px 8px;border:1px solid var(--line);border-radius:10px;background:rgba(0,0,0,.15)}
 .gm-build .fams{display:flex;flex-wrap:wrap;gap:4px 8px;margin:4px 0}
 .gm-build .fam{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:.72rem;max-width:100%}
@@ -845,6 +847,16 @@ body.mini .gm-snd input{display:none}
     const open = R.skillsFor(u.cls, u.level).map((x) => x.i);
     return `<div class="gm-skills">${list.map((sk, i) => `<div class="${open.includes(i) ? "" : "locked"}">${sk.icon ? `<img class="gm-skico" src="${ui(sk.icon)}" alt="">` : ""}<b>${esc(sk.name)}</b>${open.includes(i) ? "" : ` <span class="gm-mut">(niveau ${sk.lvl})</span>`}<br><span class="gm-mut">${esc(R.skillText(sk, u.stats, u.might))}</span></div>`).join("")}</div>`;
   }
+  // ARMOUR: one select per slot (lib/armor.js); any class can wear any armour
+  function armorSlotsHtml(u) {
+    const AI = info && info.armor;
+    if (!AI || !V.armors) return "";
+    return `<div class="gm-armor">${Object.entries(AI.slots).map(([slot, d]) => {
+      const list = V.armors.filter((a) => a.slot === slot).sort((a, b) => (b.unique ? 9 : b.quality) - (a.unique ? 9 : a.quality) || b.tier - a.tier);
+      const cur = u.armor && u.armor[slot];
+      return `<label class="gm-aslot"><span title="${esc(d.name)}">${d.icon}</span><select class="gm-sel" data-aequip="${u.id}" data-aslot="${slot}"><option value="">${esc(d.name)} : rien</option>${list.map((a) => `<option value="${a.id}" ${cur === a.id ? "selected" : ""}>${esc(a.name)} (${esc(a.unique ? "Unique" : QNAME(a.quality))})${a.owner && a.owner !== u.id ? " — prise" : ""}</option>`).join("")}</select></label>`;
+    }).join("")}</div>`;
+  }
   // BUILD: the families of the unit's passives (tree + weapon), with their effects
   function buildHtml(u) {
     const P = info && info.passives;
@@ -884,6 +896,7 @@ body.mini .gm-snd input{display:none}
       <details class="gm-help"><summary>À quoi servent les stats ?</summary>${R.STATS.map((k) => `<div>${esc(STAT_HELP[k])}</div>`).join("")}</details>
       <span class="gm-mut">${u.weaponIcon ? wIcon({ icon: u.weaponIcon, tint: u.weaponTint }, 22) : ic("forge")} ${esc(u.weaponName)} (puiss. ${u.might})</span>
       ${u.wskill ? `<div class="gm-skills"><div class="wsk">${u.wskill.icon ? `<img class="gm-skico" src="${ui(u.wskill.icon)}" alt="">` : ""}<b>${esc(u.wskill.name)}</b> <span class="gm-mut">(arme)</span><br><span class="gm-mut">${esc(u.wskill.text)}</span></div></div>` : ""}
+      ${armorSlotsHtml(u)}
       <select class="gm-sel" data-equip="${u.id}"><option value="">Arme de base</option>${weapons.map((w) => `<option value="${w.id}" ${u.weaponId === w.id ? "selected" : ""}>${esc(w.name)} (${w.stats.might})${w.owner && w.owner !== u.id ? " — prise" : ""}</option>`).join("")}</select>
       <div class="gm-row">
         <button class="gm-btn ${u.inTeam ? "" : "alt"}" data-team="${u.id}">${u.inTeam ? "✓ Équipe" : "Équipe"}</button>
@@ -1138,6 +1151,7 @@ body.mini .gm-snd input{display:none}
   // ----- forge -----
   // ----- forge: a MODEL (data/forge.js) + a metal + up to 3 components (loot) -----
   let forgeType = "sword", forgeTier = 0, forgeModel = null, forgeComps = ["", "", ""];
+  let forgeMode = "arme", armSlot = "plastron", armKind = "plaques"; // forge: weapons or armour
   const FI = () => (info && info.forge) || null;
   const QNAME = (q) => R.QUALITIES[q] ? R.QUALITIES[q].name : "?";
   function modelIcon(m, tier) {
@@ -1149,6 +1163,8 @@ body.mini .gm-snd input{display:none}
   function forgeView() {
     const FD = FI();
     if (!FD) return `<div class="gm-card"><h3>Forge</h3><p class="gm-mut">Chargement…</p></div>`;
+    const modeBar = `<div class="gm-row"><span class="gm-seg"><button class="${forgeMode === "arme" ? "on" : ""}" data-fmode="arme">⚔️ Armes</button><button class="${forgeMode === "armure" ? "on" : ""}" data-fmode="armure">🛡️ Armures</button></span></div>`;
+    if (forgeMode === "armure") return armorForgeView(FD, modeBar);
     const job = V.forge;
     const models = FD.models.filter((m) => m.type === forgeType);
     if (!forgeModel || !models.some((m) => m.id === forgeModel)) forgeModel = models[0].id;
@@ -1190,8 +1206,8 @@ body.mini .gm-snd input{display:none}
       <button class="gm-btn gold" id="gm-craft" ${canPay(cost) && enough ? "" : "disabled"}>Forger</button>`;
     const loot = Object.entries(V.comps || {}).filter(([, n]) => n > 0).map(([id, n]) => ({ c: FD.components.find((x) => x.id === id), n })).filter((x) => x.c)
       .sort((a, b) => FD.rarities.indexOf(b.c.rarity) - FD.rarities.indexOf(a.c.rarity));
-    return `<div class="gm-card"><h3>Forge</h3>${scene}
-      ${job ? `<p>En cours : ${esc(jw ? jw.bname + " · " + R.TIERS[job.tier].name : R.TIERS[job.tier].name)} <b style="color:${R.QUALITIES[job.quality].color}">(${esc(QNAME(job.quality))})</b></p><div class="gm-bar xp"><i id="gm-fbar" style="width:${Math.round((1 - job.left / job.total) * 100)}%"></i></div><p class="gm-mut" id="gm-fleft">${Math.ceil(job.left / 1000)} s</p>` : recipe}</div>
+    return `<div class="gm-card"><h3>Forge</h3>${modeBar}${scene}
+      ${job ? `<p>En cours : ${esc(job.armor ? "armure (" + job.armor.slot + ")" : jw ? jw.bname + " · " + R.TIERS[job.tier].name : R.TIERS[job.tier].name)} <b style="color:${R.QUALITIES[job.quality].color}">(${esc(QNAME(job.quality))})</b></p><div class="gm-bar xp"><i id="gm-fbar" style="width:${Math.round((1 - job.left / job.total) * 100)}%"></i></div><p class="gm-mut" id="gm-fleft">${Math.ceil(job.left / 1000)} s</p>` : recipe}</div>
       <div class="gm-card"><h3>Butin (${loot.reduce((a, x) => a + x.n, 0)})</h3>
         <p class="gm-mut">Lâché par les monstres (rares et gardiens : mieux), les coffres des cartes, et le recyclage des armes.</p>
         <div class="gm-loot">${loot.map(({ c, n }) => `<span class="gm-lootit" title="${esc(c.name + " (" + FD.rarityNames[c.rarity] + ") : " + c.text)}">${compIcon(c, 30)}<b>${n}</b><span style="color:${FD.rarityColors[c.rarity]}">${esc(c.name)}</span></span>`).join("") || '<span class="gm-mut">Rien pour l\'instant.</span>'}</div></div>
@@ -1215,6 +1231,51 @@ body.mini .gm-snd input{display:none}
       }).join("") || '<span class="gm-mut">Aucune arme forgée. Tes héros utilisent une arme de base.</span>'}</div>`;
   }
 
+  // FORGE, armour mode: recipe (slot, kind, metal, components) and the pieces owned
+  function armorForgeView(FD, modeBar) {
+    const AI = info && info.armor;
+    if (!AI) return `<div class="gm-card"><h3>Forge</h3>${modeBar}<p class="gm-mut">Chargement…</p></div>`;
+    const job = V.forge;
+    const comps = forgeComps.filter(Boolean).map((id) => FD.components.find((c) => c.id === id)).filter(Boolean);
+    const base = R.craftCost(forgeTier);
+    const cost = {}; Object.entries(base).forEach(([k, v]) => { cost[k] = typeof v === "number" && k !== "seconds" ? Math.ceil(v * 0.8) : v; });
+    cost.seconds = Math.round(base.seconds * (1 + 0.25 * comps.length));
+    const minQ = comps.reduce((m, c) => Math.max(m, FD.minQuality[c.rarity]), 0);
+    const need = {}; comps.forEach((c) => { need[c.id] = (need[c.id] || 0) + 1; });
+    const enough = Object.entries(need).every(([id, n]) => (V.comps[id] || 0) >= n);
+    const kind = AI.kinds[armKind];
+    const P = info.passives;
+    const compOpts = (slot) => {
+      const used = {}; forgeComps.forEach((id, i) => { if (id && i !== slot) used[id] = (used[id] || 0) + 1; });
+      return `<option value="">— vide —</option>` + FD.components.filter((c) => (V.comps[c.id] || 0) - (used[c.id] || 0) > 0 || forgeComps[slot] === c.id)
+        .map((c) => `<option value="${c.id}" ${forgeComps[slot] === c.id ? "selected" : ""}>${esc(c.name)} (${esc(FD.rarityNames[c.rarity])}) x${(V.comps[c.id] || 0) - (used[c.id] || 0)}</option>`).join("");
+    };
+    const recipe = `
+      <div class="gm-row"><select class="gm-sel" id="gm-aslot">${Object.entries(AI.slots).map(([id, d]) => `<option value="${id}" ${id === armSlot ? "selected" : ""}>${d.icon} ${esc(d.name)}</option>`).join("")}</select>
+      <select class="gm-sel" id="gm-akind">${Object.entries(AI.kinds).map(([id, k]) => `<option value="${id}" ${id === armKind ? "selected" : ""}>${esc(k.name)}</option>`).join("")}</select>
+      <select class="gm-sel" id="gm-ftier">${R.TIERS.map((t, i) => `<option value="${i}" ${i === forgeTier ? "selected" : ""}>${esc(t.name)}</option>`).join("")}</select></div>
+      <p class="gm-mut"><b>${esc(kind.name)}</b> : ${esc(kind.text)}. Passifs surtout de ces familles : ${kind.families.map((f) => P && P.families[f] ? `<b style="color:${P.families[f].color}">${esc(P.families[f].name)}</b>` : f).join(", ")}.</p>
+      <div class="gm-comps">${[0, 1, 2].map((i) => `<select class="gm-sel" data-cslot="${i}">${compOpts(i)}</select>`).join("")}</div>
+      <p class="gm-mut">Qualité au hasard, au moins <b style="color:${R.QUALITIES[minQ].color}">${esc(QNAME(minQ))}</b>. Les composants ajoutent des PV, de la Résistance ou de la Chance, et un passif sûr.
+        <br>Épique : 1 passif, Légendaire : 2, Mythique : 3.<br>Coût : ${costText(cost)} · ${cost.seconds} s</p>
+      <button class="gm-btn gold" id="gm-acraft" ${canPay(cost) && enough ? "" : "disabled"}>Forger l'armure</button>`;
+    const worn = (a) => a.owner ? V.units.find((u) => u.id === a.owner) : null;
+    const list = V.armors.slice().sort((a, b) => (b.unique ? 9 : b.quality) - (a.unique ? 9 : a.quality) || b.tier - a.tier);
+    const cheap = V.armors.filter((a) => !a.unique && !a.locked && !a.owner && a.quality <= 1).length;
+    return `<div class="gm-card"><h3>Forge · Armures</h3>${modeBar}
+      ${job ? `<p class="gm-mut">La forge est occupée (${Math.ceil(job.left / 1000)} s).</p>` : recipe}</div>
+      <div class="gm-card"><h3>Panoplies uniques</h3><p class="gm-mut">Jamais forgées : elles tombent sur les gardiens, les raids et les cartes. Chaque pièce a son passif unique, et la panoplie donne plus avec 2 et 4 pièces sur le même héros.</p>
+        ${AI.sets.map((st) => { const have = V.armors.filter((a) => a.set === st.id).length; return `<div><b style="color:#ff8ad8">${esc(st.name)}</b> <span class="gm-mut">(${have}/4)</span><br><span class="gm-mut">2 pièces : ${esc(st.bonus[2])}<br>4 pièces : ${esc(st.bonus[4])}</span></div>`; }).join("")}</div>
+      <div class="gm-card"><h3>Tes armures (${V.armors.length}/${V.weaponMax || 120})</h3>
+        <div class="gm-row"><button class="gm-btn alt" id="gm-ascrapall">Recycler les Communes et Peu communes libres (${cheap})</button></div>
+        ${list.map((a) => { const q = R.QUALITIES[a.quality] || R.QUALITIES[0], o = worn(a);
+          return `<div class="gm-unit ${a.unique ? "gm-uniq" : ""}" style="margin-bottom:6px"><div class="gm-row" style="justify-content:space-between;align-items:center"><span style="font-size:22px">${a.icon}</span><b style="flex:1;color:${a.unique ? "#ff8ad8" : q.color}">${esc(a.name)}</b><span class="gm-mut">${a.unique ? "Unique" : esc(q.name)}</span></div>
+            <span class="gm-mut">${esc(a.stext)}${o ? " · portée par " + esc(o.name) : ""}</span>
+            ${(a.ptext || []).length ? `<br><span style="color:${a.unique ? "#ff8ad8" : q.color}">Passifs : ${a.ptext.map(esc).join(" · ")}</span>` : ""}
+            <div class="gm-row">${a.upcost ? `<button class="gm-btn alt" data-aup="${a.id}" ${canPay(a.upcost) ? "" : "disabled"}>+1 (${costText(a.upcost)})</button>` : "<span class='gm-mut'>+10 max</span>"}
+            ${a.unique ? "" : `<button class="gm-btn alt" data-alock="${a.id}">${a.locked ? "🔒" : "🔓"}</button>`}
+            ${a.unique || a.locked ? "" : `<button class="gm-btn alt" data-ascrap="${a.id}">Recycler</button>`}</div></div>`; }).join("") || '<span class="gm-mut">Aucune armure. Forge-en une ou trouve-en dans le donjon.</span>'}</div>`;
+  }
   // weapon list: sort / filter (kept in this browser)
   let wSort = "q", wType = "", wFree = false;
   try { const o = JSON.parse(localStorage.getItem("gm_wlist") || "{}"); wSort = o.s || "q"; wType = o.t || ""; wFree = !!o.f; } catch (e) {}
@@ -1321,6 +1382,15 @@ body.mini .gm-snd input{display:none}
     }; });
     all("[data-mine]", (b) => { b.onclick = () => send("mineAssign", { id: b.dataset.mine, on: !V.units.find((u) => u.id === b.dataset.mine).mining }); });
     all("[data-equip]", (s) => { s.onchange = () => send("equip", { unitId: s.dataset.equip, weaponId: s.value || null }); });
+    all("[data-aequip]", (s) => { s.onchange = () => send("equipArmor", { unitId: s.dataset.aequip, slot: s.dataset.aslot, id: s.value || null }); });
+    all("[data-fmode]", (b) => { b.onclick = () => { forgeMode = b.dataset.fmode; render(); }; });
+    const asl = $("#gm-aslot"); if (asl) asl.onchange = () => { armSlot = asl.value; render(); };
+    const akd = $("#gm-akind"); if (akd) akd.onchange = () => { armKind = akd.value; render(); };
+    const acr = $("#gm-acraft"); if (acr) acr.onclick = () => { send("craftArmor", { slot: armSlot, kind: armKind, tier: forgeTier, comps: forgeComps.filter(Boolean) }); forgeComps = ["", "", ""]; };
+    all("[data-aup]", (b) => { b.onclick = () => send("upgradeArmor", { id: b.dataset.aup }); });
+    all("[data-alock]", (b) => { b.onclick = () => send("lockArmor", { id: b.dataset.alock }); });
+    all("[data-ascrap]", (b) => { b.onclick = () => { if (b.dataset.armed) send("scrapArmor", { id: b.dataset.ascrap }); else { b.dataset.armed = "1"; b.textContent = "Sûr ?"; } }; });
+    const asa = $("#gm-ascrapall"); if (asa) asa.onclick = () => { if (asa.dataset.armed) send("scrapAllArmor", {}); else { asa.dataset.armed = "1"; asa.textContent = "Sûr ? Tout recycler"; } };
     all("[data-promote]", (b) => { b.onclick = () => send("promote", { id: b.dataset.promote, to: b.dataset.to }); });
     all("[data-tree]", (b) => { b.onclick = () => openTree(b.dataset.tree); });
     all("[data-awaken]", (b) => { b.onclick = () => send("awaken", { id: b.dataset.awaken }); });

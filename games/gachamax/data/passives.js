@@ -200,6 +200,41 @@ const LIST = [
   P("in-hurt", "Âmes vengeresses", ["invoc"], "hurt", { chance: 15 }, { summon: 15 }, "Quand on te frappe : 15 % de chance d'invoquer un spectre (15 %)."),
   P("in-errant", "Âmes errantes", ["invoc"], "skill", null, { summon: 20 }, "Après une compétence : invoque un spectre (20 %). 1 fois tous les 3 tours.", "tw", { cd: 3 }),
   P("in-key", "Seigneur des morts", ["invoc"], "always", null, { rule: { spectrePct: 40, spectreMax: 2, dmgPct: -30 } }, "NŒUD CLÉ : spectres +40 % et +2 max, mais −30 % de tes propres dégâts.", "k"),
+
+  // ---------------- UNIQUES (src "u": only on unique weapons and unique armour sets) ----------------
+  P("u-lame-givre", "Morsure du Givre", ["gel"], "hit", { tSt: "chill", chance: 50 }, { st: "freeze" }, "UNIQUE : 1 coup sur 2 gèle une cible ralentie.", "u"),
+  P("u-croc-braise", "Braise vive", ["feu", "crit"], "crit", null, { st: "burn", spread: 1 }, "UNIQUE : tes critiques brûlent, et la brûlure saute sur un autre ennemi.", "u"),
+  P("u-lance-aube", "Première lumière", ["sacre", "barriere"], "start", null, { shieldTeam: { maxHp: 15 }, buffTeam: 15 }, "UNIQUE : au 1er tour, toute l'équipe gagne un bouclier (15 % de tes PV max) et +15 % de dégâts.", "u"),
+  P("u-pique-gardien", "Gardien éternel", ["epines", "barriere"], "turn", null, { taunt: 2, shield: { def: 1 } }, "UNIQUE : chaque tour, tu provoques et tu gagnes un bouclier égal à ta Défense.", "u"),
+  P("u-hache-titan", "Force du Titan", ["berserk"], "mod", null, { dmg: { hp: 0.5 } }, "UNIQUE : +0,5 % de dégâts par point de PV (stat).", "u"),
+  P("u-fendeuse-orage", "Orage", ["chaine", "vitesse"], "hit", { chance: 35 }, { bonus: { spd: 0.8 }, el: "foudre", st: "shock" }, "UNIQUE : 35 % de chance qu'un éclair suive le coup (0,8 × Vitesse) et choque.", "u"),
+  P("u-arc-lune", "Clair de lune", ["crit"], "mod", null, { pierce: 40, critMult: 100 }, "UNIQUE : tes critiques font ×4 et tes coups ignorent 40 % de la protection.", "u"),
+  P("u-arc-vent-noir", "Vent noir", ["vitesse"], "always", null, { rule: { spdSwing: 8, dodge: 10 } }, "UNIQUE : +1 coup par 8 de Vitesse d'écart, +10 d'esquive.", "u"),
+  P("u-grimoire-isolde", "Malédiction d'Isolde", ["ombre"], "kill", { tSt: "curse" }, { stAll: "curse", turns: 3, ch: 2 }, "UNIQUE : tuer une cible maudite maudit tous les ennemis et donne 2 charges.", "u"),
+  P("u-codex-liriel", "Savoir interdit", ["charges"], "skill", null, { cdr: 2 }, "UNIQUE : après une compétence, les autres se rechargent 2 tours plus vite.", "u"),
+  P("u-baton-aurore", "Aurore", ["sacre", "barriere"], "heal", { over: true }, { shieldTeam: { over: 50 } }, "UNIQUE : la moitié du soin en trop devient un bouclier pour toute l'équipe.", "u"),
+  P("u-sceptre-glacier", "Blizzard éternel", ["gel"], "start", null, { stAll: "chill", turns: 4 }, "UNIQUE : au 1er tour, ralentit tous les ennemis (4 tours).", "u"),
+  // set "Écailles du dragon"
+  P("u-dragon-casque", "Regard du dragon", ["feu"], "guard", { el: "feu" }, { reduce: 60 }, "UNIQUE : −60 % de dégâts de Feu subis.", "u"),
+  P("u-dragon-plastron", "Cœur du dragon", ["feu"], "always", null, { rule: { hpPct: 15, burnMax: 1 } }, "UNIQUE : +15 % de PV, brûlure +1 cumul.", "u"),
+  P("u-dragon-gants", "Griffes ardentes", ["feu"], "hit", { chance: 30 }, { st: "burn" }, "UNIQUE : 30 % de chance de brûler à chaque coup.", "u"),
+  P("u-dragon-bottes", "Pas de cendre", ["feu", "vitesse"], "always", null, { rule: { burnTurns: 1 }, stat: { spd: 2 } }, "UNIQUE : brûlures +1 tour, +2 Vitesse.", "u"),
+  P("set-dragon-2", "Dragon (2 pièces)", ["feu"], "mod", { tSt: "burn" }, { dmg: 30 }, "PANOPLIE : +30 % de dégâts contre les cibles qui brûlent.", "u"),
+  P("set-dragon-4", "Dragon (4 pièces)", ["feu"], "kill", { tSt: "burn" }, { explode: { tMaxHp: 25 }, el: "feu", spread: "all" }, "PANOPLIE : une cible qui brûle explose en mourant (25 % de ses PV max) et enflamme tout son groupe.", "u"),
+  // set "Rempart"
+  P("u-rempart-casque", "Heaume du défi", ["epines"], "start", null, { taunt: 3 }, "UNIQUE : provoque les ennemis pendant 3 tours au début du combat.", "u"),
+  P("u-rempart-plastron", "Cuirasse hérissée", ["epines"], "always", null, { rule: { thornsDef: 40 } }, "UNIQUE : renvoie 40 % de ta Défense à chaque coup reçu.", "u"),
+  P("u-rempart-gants", "Poings de fer", ["epines"], "hurt", { chance: 30 }, { extra: 80 }, "UNIQUE : 30 % de chance de riposter (80 %) quand on te frappe.", "u"),
+  P("u-rempart-bottes", "Ancrage", ["epines"], "always", null, { stat: { def: 4 }, rule: { thorns: 10 } }, "UNIQUE : +4 Défense, renvoie 10 % des dégâts.", "u"),
+  P("set-rempart-2", "Rempart (2 pièces)", ["epines"], "always", null, { rule: { hpPct: 25 } }, "PANOPLIE : +25 % de PV.", "u"),
+  P("set-rempart-4", "Rempart (4 pièces)", ["epines", "barriere"], "hurt", null, { shield: { def: 0.5 } }, "PANOPLIE : chaque coup reçu te donne un bouclier (0,5 × Défense).", "u"),
+  // set "Ombre du vent"
+  P("u-vent-casque", "Capuche du vent", ["ombre", "vitesse"], "dodge", null, { st: "curse" }, "UNIQUE : esquiver maudit l'attaquant.", "u"),
+  P("u-vent-plastron", "Manteau d'ombre", ["vitesse"], "always", null, { rule: { dodge: 10 } }, "UNIQUE : +10 d'esquive.", "u"),
+  P("u-vent-gants", "Mains furtives", ["vitesse"], "always", null, { rule: { spdSwing: 10 } }, "UNIQUE : +1 coup par 10 de Vitesse d'écart.", "u"),
+  P("u-vent-bottes", "Pas du vent", ["vitesse"], "always", null, { stat: { spd: 5 }, rule: { firstTwice: 1 } }, "UNIQUE : +5 Vitesse, tu agis 2 fois au 1er tour.", "u"),
+  P("set-vent-2", "Vent (2 pièces)", ["vitesse"], "mod", null, { dmg: { spdDiff: 1.5 } }, "PANOPLIE : +1,5 % de dégâts par point de Vitesse d'écart.", "u"),
+  P("set-vent-4", "Vent (4 pièces)", ["vitesse"], "dodge", null, { extra: 100 }, "PANOPLIE : chaque esquive déclenche une contre-attaque (100 %).", "u"),
 ];
 
 // a keystone can bring a second passive (its price)
