@@ -500,6 +500,40 @@ const unit = (cls, lvl, extra) => R.makeUnit(Object.assign({ id: cls + lvl, name
     assert.ok(!res && s2.gold === 3000 && /Épreuve/.test(s2.log[0].text));
   });
 
+  await test("Enchanteur: apply, lock, reroll, tier up, transfer one / all, extract", async () => {
+    const t0 = Date.parse("2027-06-01T00:00:00Z");
+    const s = SV.normalize(SV.emptySave(t0), t0);
+    SV.grantUnit(s, SV.rosterById("g457"), t0); s.team = [s.gacha[0].id]; s.gold = 1e6;
+    const r = R.rng(5);
+    s.weapons.push(SV.FORGE.makeWeapon("wa", "epee", 1, 2, [], r), SV.FORGE.makeWeapon("wb", "epee", 1, 2, [], r));
+    s.ench = { scroll: { sang: 3, feu: 1 }, chaos: 2, seal: 1, core: 3, dust: 10 };
+    assert.ok(!GM.ACTIONS.enchApply(s, { k: "w", id: "wa", fam: "sang" }));
+    assert.ok(!GM.ACTIONS.enchApply(s, { k: "w", id: "wa", fam: "sang" }));
+    const wa = s.weapons.find((w) => w.id === "wa");
+    assert.strictEqual(wa.ench.length, 2);
+    assert.ok(wa.ench.every((e) => require("./games/gachamax/data/passives").BY_ID[e.id].fam[0] === "sang"));
+    // the enchantment is in the build of the hero who holds it
+    s.gacha[0].weaponId = "wa";
+    const cls = SV.rosterById(s.gacha[0].rosterId).cls;
+    if (R.forgeTypeOf(R.classInfo(cls).weapon) === "sword") assert.ok(SV.unitSources(s)[0].perks.pass.some((x) => x.id === wa.ench[0].id));
+    const t1 = wa.ench[0].tier; assert.ok(!GM.ACTIONS.enchUp(s, { k: "w", id: "wa", idx: 0 })); assert.strictEqual(wa.ench[0].tier, t1 + 1);
+    assert.ok(!GM.ACTIONS.enchLock(s, { k: "w", id: "wa", idx: 0 })); assert.ok(wa.ench[0].locked);
+    const keep = wa.ench[0].id; assert.ok(!GM.ACTIONS.enchReroll(s, { k: "w", id: "wa" })); assert.strictEqual(wa.ench[0].id, keep);
+    // transfer one: the source disappears
+    assert.ok(!GM.ACTIONS.enchTransfer(s, { fk: "w", from: "wa", tk: "w", to: "wb", idx: 1 }));
+    assert.ok(!s.weapons.some((w) => w.id === "wa") && s.weapons.find((w) => w.id === "wb").ench.length === 1);
+    // extract: the item is destroyed, a scroll comes back
+    const before = s.ench.scroll.sang || 0;
+    assert.ok(!GM.ACTIONS.enchExtract(s, { k: "w", id: "wb", idx: 0 }));
+    assert.ok(!s.weapons.some((w) => w.id === "wb") && (s.ench.scroll.sang || 0) === before + 1);
+    // transfer all: 33 %; tried until it works, core spent each time
+    s.weapons.push(SV.FORGE.makeWeapon("wc", "epee", 1, 2, [], r), SV.FORGE.makeWeapon("wd", "epee", 1, 2, [], r));
+    s.ench.scroll.feu = 2; GM.ACTIONS.enchApply(s, { k: "w", id: "wc", fam: "feu" }); s.ench.core = 30;
+    let res = "x"; for (let i = 0; i < 30 && res; i++) res = GM.ACTIONS.enchTransfer(s, { fk: "w", from: "wc", tk: "w", to: "wd", all: true });
+    assert.ok(!res && s.weapons.find((w) => w.id === "wd").ench.length === 1);
+    assert.ok(SV.view(s, t0).weapons.find((w) => w.id === "wd").etext.length === 1);
+  });
+
   await test("forge: craft, wait, the weapon appears; equip only on the right class", async () => {
     const t0 = Date.now();
     const s = SV.emptySave(t0);

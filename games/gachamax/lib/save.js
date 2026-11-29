@@ -70,6 +70,7 @@ function emptySave(now) {
     gold: 50, orbs: 10, mats: { cuivre: 0, fer: 0, argent: 0, mithril: 0, cristal: 0 },
     chars: [], gacha: [], fragments: {}, pity: 0,
     team: [], weapons: [], armors: [], jewels: [], comps: {}, forge: { job: null },
+    ench: { scroll: {}, chaos: 0, seal: 0, core: 0, dust: 0 }, // Enchanteur materials
     dungeon: { floor: 1, kills: 0, best: 0, farming: false, blocked: null, recheck: true, retreats: 0, hp: {}, enc: null, ult: 0, farmSecs: 0 },
     maps: { active: null, done: 0, best: 0 },
     mine: { depth: 1, pick: 1, carts: 1, slots: 0, miners: [], secretClock: 0 },
@@ -95,6 +96,9 @@ function normalize(s, now) {
   s.weapons.forEach((w) => { if (w.unique) { const def = uniqueById(w.unique); if (def) stampUnique(w, def); } });
   // jewels (tree sockets), attribute choices, ascendances
   if (!Array.isArray(s.jewels)) s.jewels = [];
+  s.ench = Object.assign({ scroll: {}, chaos: 0, seal: 0, core: 0, dust: 0 }, s.ench || {});
+  if (!s.ench.scroll || typeof s.ench.scroll !== "object") s.ench.scroll = {};
+  s.weapons.concat(s.armors || []).forEach((it) => { if (!Array.isArray(it.ench)) it.ench = []; });
   { const ids = new Set(s.jewels.map((j) => j.id)), used = new Set();
     s.chars.concat(s.gacha).forEach((u) => {
       if (!u.attrs || typeof u.attrs !== "object") u.attrs = {};
@@ -137,6 +141,12 @@ function addLog(s, text, now) {
 // unspent awakening-tree points of the team (to tell the player)
 function freePoints(s) {
   return teamUnits(s).reduce((a, u) => { const src = unitSources(s).find((x) => x.id === u.id); return a + (src ? Math.max(0, TREE.points(src) - (src.tree || []).length) : 0); }, 0);
+}
+// enchantments of an item, for the phone
+const ROMAN = ["", "I", "II", "III", "IV", "V"];
+function enchView(it) {
+  const PSD = require("../data/passives");
+  return (it.ench || []).map((e) => { const p = PSD.BY_ID[e.id]; return { id: e.id, tier: e.tier, roman: ROMAN[e.tier] || "", locked: !!e.locked, name: p ? p.name : e.id, fam: p ? p.fam[0] : null, text: p ? p.text : "" }; });
 }
 // too many weapons: the oldest Commune / Peu commune ones nobody holds are recycled
 const WEAPON_MAX = 120;
@@ -316,13 +326,14 @@ function view(s, now) {
     units, team: s.team, comps: s.comps, weapons: s.weapons.map((w) => { const lk = FORGE.look(w), sk = FORGE.skillOf(w, w.type); return Object.assign({}, w, { name: FORGE.name(w),
       icon: lk.icon, tint: lk.tint, stats: R.weaponStats(w, w.type), quality: w.quality, owner: (src.find((u) => u.weaponId === w.id) || {}).id || null,
       skill: sk ? { name: sk.name, text: R.skillText(sk, {}, 0).replace(/ \(\+0\)/g, "") } : null,
-      ptext: FORGE.passiveFx(w).concat(w.unique && w.upassive ? [{ passive: w.upassive }] : []).map((fx) => TREE.fxText(fx)), eltext: w.el ? R.ELEMENT_NAMES[w.el] : null }); }),
+      ptext: FORGE.passiveFx(Object.assign({}, w, { ench: [] })).concat(w.unique && w.upassive ? [{ passive: w.upassive }] : []).map((fx) => TREE.fxText(fx)), eltext: w.el ? R.ELEMENT_NAMES[w.el] : null, etext: enchView(w) }); }),
+    ench: s.ench,
     jewels: (s.jewels || []).map((j) => Object.assign({}, j, { name: ARMOR.jewelName(j), owner: (src.find((u) => Object.values(u.jewels || {}).includes(j.id)) || {}).id || null,
       ptext: ARMOR.jewelFx(j).map((fx) => TREE.fxText(fx)) })),
     armors: (s.armors || []).map((a) => { const st = ARMOR.stats(a);
       return Object.assign({}, a, { name: ARMOR.name(a), icon: ARMOR.D.SLOTS[a.slot].icon, stats: st, stext: ARMOR.statText(st),
         owner: (src.find((u) => u.armor && u.armor[a.slot] === a.id) || {}).id || null,
-        ptext: ARMOR.passiveFx([a]).filter((fx) => !String(fx.passive || "").startsWith("set-")).map((fx) => TREE.fxText(fx)),
+        ptext: ARMOR.passiveFx([Object.assign({}, a, { ench: [] })]).filter((fx) => !String(fx.passive || "").startsWith("set-")).map((fx) => TREE.fxText(fx)), etext: enchView(a),
         upcost: a.plus < R.MAX_PLUS ? ARMOR.upgradeCost(a) : null }); }),
     forge: s.forge.job ? Object.assign({}, s.forge.job, { left: Math.max(0, s.forge.job.endsAt - now) }) : null,
     dungeon: { floor: D.floor, fighting: floor, kills: D.kills, perFloor: floor % 10 === 0 && !D.farming ? 1 : DG.PER_FLOOR,

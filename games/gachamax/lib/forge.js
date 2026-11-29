@@ -69,16 +69,21 @@ function normalize(w, r) {
   return w;
 }
 // the effects of the passives (tree format)
+// ENCHANTMENTS (server.js "ench*" actions): up to 3 per weapon or armour piece, tier I to V
+const ENCH_MAX = 3;
+const enchK = (tier) => [0, 0.8, 1, 1.25, 1.5, 1.8][tier] || 1;
+const enchFx = (w) => ((w && w.ench) || []).filter((e) => PS.BY_ID[e.id]).map((e) => ({ passive: e.id, pk: enchK(e.tier) }));
 function passiveFx(w) {
-  if (!w || w.unique || !w.passives) return [];
+  if (!w) return [];
+  if (w.unique || !w.passives) return enchFx(w);
   const k = passiveScale(w.quality);
-  return w.passives.map((id) => {
+  return enchFx(w).concat(w.passives.map((id) => {
     if (!D.PASSIVES[id] && PS.BY_ID[id]) return { passive: id, pk: k }; // a build passive (data/passives.js)
     const fx = D.PASSIVES[id]; if (!fx) return null;
     const o = {};
     Object.entries(fx).forEach(([key, v]) => { o[key] = key === "stats" ? Object.fromEntries(Object.entries(v).map(([s, n]) => [s, Math.round(n * k)])) : Math.round(v * k); });
     return o;
-  }).filter(Boolean);
+  }).filter(Boolean));
 }
 // the skill a weapon gives (a unit without a forged weapon gets the classic one of its type)
 function skillOf(w, weaponType) {
@@ -115,4 +120,4 @@ function info() {
     passives: Object.fromEntries(Object.entries(D.PASSIVES).map(([id, fx]) => [id, TREE.fxText(fx)])),
   };
 }
-module.exports = { D, modelById, compById, classicOf, fromComponents, rollPassives, makeWeapon, normalize, passiveFx, skillOf, look, name, cost, info, passiveCount };
+module.exports = { ENCH_MAX, enchK, enchFx, D, modelById, compById, classicOf, fromComponents, rollPassives, makeWeapon, normalize, passiveFx, skillOf, look, name, cost, info, passiveCount };

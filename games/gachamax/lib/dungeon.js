@@ -271,6 +271,7 @@ function finishEncounter(s, H, E, now, gains) {
         const cleared = D.floor;
         if (cleared % 10 === 0) H.secretRoll(s, now, R.GACHA.secretBoss, "gardien vaincu");
         if (cleared > D.best && cleared % 10 === 0) H.dropUnique(s, now, R.UNIQUE_DROP.guardian, `gardien de l'étage ${cleared}`);
+        if (cleared % 10 === 0) giveEnch(s, H, { scrolls: 1, chaos: 0.15 }, now);
         if (cleared % 10 === 0) { const { r: jr, done: jd } = H.rngOf(s); if (jr() < 0.15) { const jw = ARMOR.randomJewel(H.uid(s, "j"), "fight", jr, 0); s.jewels.push(jw); H.addLog(s, `Joyau trouvé sur le gardien : ${ARMOR.jewelName(jw)} !`, now); } jd(); }
         if (cleared > D.best) {
           D.best = cleared;
@@ -331,6 +332,7 @@ function finishMap(s, H, now, won) {
   const jw = r() < 0.35 + 0.03 * m.tier ? ARMOR.randomJewel(H.uid(s, "j"), "chest", r, m.tier) : null; // a jewel for the tree sockets
   done();
   if (jw) { s.jewels.push(jw); H.addLog(s, `Joyau trouvé dans le coffre : ${ARMOR.jewelName(jw)} (${R.QUALITIES[jw.quality].name}) !`, now); }
+  giveEnch(s, H, { scrolls: 1 + Math.floor(m.tier / 2), chaos: 0.35 + 0.05 * m.tier, seal: 0.2, core: 0.08 + 0.02 * m.tier }, now);
   if (arm) { s.armors.push(arm); H.addLog(s, `Armure trouvée : ${ARMOR.name(arm)} (${R.QUALITIES[arm.quality].name}) dans le coffre !`, now); }
   s.orbs += box.orbs;
   s.weapons.push(w);
@@ -344,6 +346,19 @@ function finishMap(s, H, now, won) {
 }
 
 const compCount = (s) => Object.values(s.comps || {}).reduce((a, b) => a + b, 0);
+// Enchanteur materials (server.js ench* actions): o = { scrolls: n, chaos/seal/core: chance }
+function giveEnch(s, H, o, now) {
+  const PSD = require("../data/passives");
+  const fams = Object.keys(PSD.FAMILIES), got = [];
+  const { r, done } = H.rngOf(s);
+  s.ench = s.ench || { scroll: {}, chaos: 0, seal: 0, core: 0, dust: 0 };
+  for (let i = 0; i < (o.scrolls || 0); i++) { const f = fams[Math.floor(r() * fams.length)]; s.ench.scroll[f] = (s.ench.scroll[f] || 0) + 1; got.push("parchemin " + PSD.FAMILIES[f].name); }
+  if (r() < (o.chaos || 0)) { s.ench.chaos++; got.push("Orbe de chaos"); }
+  if (r() < (o.seal || 0)) { s.ench.seal++; got.push("Rune de scellé"); }
+  if (r() < (o.core || 0)) { s.ench.core++; got.push("Noyau raffiné"); }
+  done();
+  if (got.length) H.addLog(s, "Butin : " + got.join(", "), now);
+}
 // the guardian of a floor (its zone's boss): name and weak elements, shown before the fight
 function guardianOf(floor) {
   const g = Math.ceil(floor / 10) * 10, z = zoneOf(g), zi = ZONES.indexOf(z);

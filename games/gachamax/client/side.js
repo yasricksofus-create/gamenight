@@ -291,7 +291,7 @@
   const typing = () => { const a = document.activeElement; return !!(a && root.contains(a) && ((a.tagName === "INPUT" && a.type !== "checkbox" && a.type !== "range") || a.tagName === "SELECT")); };
   // What the player has opened must survive a redraw: folded panels (<details>), "Sûr ?"
   // buttons waiting for the 2nd tap, the scroll of the page and of the lists.
-  const keyOf = (el) => el.id ? "#" + el.id : ["data-scrap", "data-lock", "data-treset", "data-ascrap", "data-ascreset", "data-jscrap"].map((k) => el.hasAttribute(k) ? `[${k}="${el.getAttribute(k)}"]` : "").join("") || null;
+  const keyOf = (el) => el.id ? "#" + el.id : ["data-scrap", "data-lock", "data-treset", "data-ascrap", "data-ascreset", "data-jscrap", "data-eext"].map((k) => el.hasAttribute(k) ? `[${k}="${el.getAttribute(k)}"]` : "").join("") || null;
   function render() {
     if (!V || !R) return;
     const typed = {};
@@ -367,6 +367,9 @@
 .gm-ft.barrier .gm-hb{box-shadow:0 0 0 2px #6fe0a0,0 0 6px #6fe0a0}
 .gm-ch{font-size:9px;color:#b8a0ff;font-weight:800}
 .gm-ft.spectre img{opacity:.55;filter:hue-rotate(220deg) brightness(1.3) drop-shadow(0 0 4px #b8a0ff)}
+.gm-ench{display:grid;gap:4px;margin:6px 0}.gm-ench-e{padding:6px 8px;border:1px solid var(--line);border-radius:8px;font-size:.78rem}
+.gm-ench-e.empty{color:var(--mut);text-align:center;border-style:dashed}
+.gm-ench-t{margin-top:8px;padding:6px 8px;border:1px dashed var(--line);border-radius:8px}
 .gm-asc-c,.gm-asc-n{margin:4px 0;padding:5px 7px;border:1px solid var(--line);border-radius:8px;font-size:.78rem}
 .gm-asc-n.on{border-color:var(--gold);background:rgba(255,201,74,.08)}
 .gm-armor{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:4px;margin:6px 0}
@@ -1201,8 +1204,9 @@ body.mini .gm-snd input{display:none}
   function forgeView() {
     const FD = FI();
     if (!FD) return `<div class="gm-card"><h3>Forge</h3><p class="gm-mut">Chargement…</p></div>`;
-    const modeBar = `<div class="gm-row"><span class="gm-seg"><button class="${forgeMode === "arme" ? "on" : ""}" data-fmode="arme">⚔️ Armes</button><button class="${forgeMode === "armure" ? "on" : ""}" data-fmode="armure">🛡️ Armures</button></span></div>`;
+    const modeBar = `<div class="gm-row"><span class="gm-seg"><button class="${forgeMode === "arme" ? "on" : ""}" data-fmode="arme">⚔️ Armes</button><button class="${forgeMode === "armure" ? "on" : ""}" data-fmode="armure">🛡️ Armures</button><button class="${forgeMode === "ench" ? "on" : ""}" data-fmode="ench">✨ Enchanteur</button></span></div>`;
     if (forgeMode === "armure") return armorForgeView(FD, modeBar);
+    if (forgeMode === "ench") return enchView(modeBar);
     const job = V.forge;
     const models = FD.models.filter((m) => m.type === forgeType);
     if (!forgeModel || !models.some((m) => m.id === forgeModel)) forgeModel = models[0].id;
@@ -1263,12 +1267,50 @@ body.mini .gm-snd input{display:none}
           <span class="gm-mut">Puissance ${w.stats.might} · Précision ${w.stats.hit} · Critique ${w.stats.crit}${w.eltext ? ` · <b style="color:${EL_COLOR[w.el]}">${esc(w.eltext)}</b>` : ""}${w.unique && w.utext ? " · " + esc(w.utext) : ""}${owner ? " · tenue par " + esc(owner.name) : ""}</span>
           ${w.skill ? `<br><span class="gm-mut">Compétence : <b>${esc(w.skill.name)}</b></span>` : ""}
           ${(w.ptext || []).length ? `<br><span style="color:${q.color}">Passifs : ${w.ptext.map(esc).join(" · ")}</span>` : ""}
+          ${(w.etext || []).length ? `<br><span class="gm-mut">✨ ${w.etext.map((e) => esc(e.name + " " + e.roman)).join(" · ")}</span>` : ""}
           <div class="gm-row">${uc ? `<button class="gm-btn alt" data-upgrade="${w.id}" ${canPay(uc) ? "" : "disabled"}>+1 (${costText(uc)})</button>` : "<span class='gm-mut'>+10 max</span>"}
           ${w.unique ? "" : `<button class="gm-btn alt" data-lock="${w.id}" title="Verrouiller">${w.locked ? "🔒" : "🔓"}</button>`}
           ${w.unique || w.locked ? "" : `<button class="gm-btn alt" data-scrap="${w.id}">Recycler</button>`}</div></div>`;
       }).join("") || '<span class="gm-mut">Aucune arme forgée. Tes héros utilisent une arme de base.</span>'}</div>`;
   }
 
+  // ENCHANTEUR: 3 enchantments per weapon / armour piece (server.js ench* actions)
+  let encItem = "", encFam = "", encTo = "", encIdx = 0;
+  function enchView(modeBar) {
+    const P = info && info.passives, E = V.ench || { scroll: {} };
+    if (!P) return `<div class="gm-card"><h3>Enchanteur</h3>${modeBar}</div>`;
+    const items = V.weapons.map((w) => ({ key: "w:" + w.id, it: w, name: w.name, q: w.quality, owner: w.owner }))
+      .concat((V.armors || []).map((a) => ({ key: "a:" + a.id, it: a, name: a.name, q: a.quality, owner: a.owner })))
+      .sort((a, b) => (b.it.unique ? 9 : b.q) - (a.it.unique ? 9 : a.q));
+    if (!items.some((x) => x.key === encItem)) encItem = items.length ? items[0].key : "";
+    const cur = items.find((x) => x.key === encItem);
+    const fams = Object.keys(E.scroll || {}).filter((f) => E.scroll[f] > 0);
+    if (!fams.includes(encFam)) encFam = fams[0] || "";
+    const famName = (f) => (P.families[f] ? P.families[f].name : f);
+    const famCol = (f) => (P.families[f] ? P.families[f].color : "#fff");
+    const owner = (o) => { const u = o && V.units.find((x) => x.id === o); return u ? " — " + u.name : ""; };
+    const mats = `<div class="gm-loot">${fams.map((f) => `<span class="gm-lootit"><b>${E.scroll[f]}</b><span style="color:${famCol(f)}">📜 ${esc(famName(f))}</span></span>`).join("")}
+      <span class="gm-lootit"><b>${E.chaos || 0}</b>🌀 Orbe de chaos</span><span class="gm-lootit"><b>${E.seal || 0}</b>🔏 Rune de scellé</span>
+      <span class="gm-lootit"><b>${E.core || 0}</b>💠 Noyau raffiné</span><span class="gm-lootit"><b>${E.dust || 0}</b>✨ Poussière</span></div>`;
+    let body = '<p class="gm-mut">Aucune arme ni armure à enchanter.</p>';
+    if (cur) {
+      const it = cur.it, en = it.etext || [], k = cur.key[0];
+      const others = items.filter((x) => x.key !== encItem && x.key[0] && !(x.it.unique && false));
+      if (!others.some((x) => x.key === encTo)) encTo = others.length ? others[0].key : "";
+      body = `<select class="gm-sel" id="gm-eitem">${items.map((x) => `<option value="${x.key}" ${x.key === encItem ? "selected" : ""}>${x.key[0] === "a" ? "🛡️" : "⚔️"} ${esc(x.name)} (${esc(x.it.unique ? "Unique" : QNAME(x.q))})${esc(owner(x.owner))} · ${(x.it.etext || []).length}/3</option>`).join("")}</select>
+        ${(it.ptext || []).length ? `<p class="gm-mut">Passifs de l'objet : ${it.ptext.map(esc).join(" · ")}</p>` : ""}
+        <div class="gm-ench">${[0, 1, 2].map((i) => { const e = en[i]; if (!e) return `<div class="gm-ench-e empty">— emplacement libre —</div>`;
+          return `<div class="gm-ench-e"><b style="color:${famCol(e.fam)}">${esc(e.name)} ${e.roman}</b>${e.locked ? " 🔒" : ""}<br><span class="gm-mut">${esc(e.text)}</span>
+            <div class="gm-row"><button class="gm-btn alt" data-elock="${i}">${e.locked ? "Déverrouiller" : "Verrouiller (1 🔏)"}</button>${e.tier < 5 ? `<button class="gm-btn alt" data-eup="${i}" ${(E.dust || 0) >= e.tier ? "" : "disabled"}>Palier ${["", "II", "III", "IV", "V"][e.tier]} (${e.tier} ✨)</button>` : ""}${it.unique ? "" : `<button class="gm-btn alt" data-eext="${i}">Extraire (détruit l'objet)</button>`}</div></div>`; }).join("")}</div>
+        <div class="gm-row">${fams.length ? `<select class="gm-sel" id="gm-efam">${fams.map((f) => `<option value="${f}" ${f === encFam ? "selected" : ""}>📜 ${esc(famName(f))} (${E.scroll[f]})</option>`).join("")}</select><button class="gm-btn gold" id="gm-eapply" ${en.length < 3 ? "" : "disabled"}>Appliquer</button>` : '<span class="gm-mut">Aucun parchemin : coffres des cartes et gardiens.</span>'}</div>
+        <div class="gm-row"><button class="gm-btn alt" id="gm-ereroll" ${(E.chaos || 0) > 0 && en.some((e) => !e.locked) ? "" : "disabled"}>🌀 Relancer un enchantement non verrouillé</button></div>
+        ${en.length && !it.unique && others.length ? `<div class="gm-ench-t"><b>Transférer vers</b> <select class="gm-sel" id="gm-eto">${others.map((x) => `<option value="${x.key}" ${x.key === encTo ? "selected" : ""}>${x.key[0] === "a" ? "🛡️" : "⚔️"} ${esc(x.name)} · ${(x.it.etext || []).length}/3</option>`).join("")}</select>
+          <div class="gm-row"><select class="gm-sel" id="gm-eidx">${en.map((e, i) => `<option value="${i}" ${i === encIdx ? "selected" : ""}>${esc(e.name)} ${e.roman}</option>`).join("")}</select><button class="gm-btn alt" id="gm-etr1" ${V.gold >= 2000 ? "" : "disabled"}>Transférer 1 (2000 or)</button></div>
+          <div class="gm-row"><button class="gm-btn alt" id="gm-etrall" ${V.gold >= 5000 && (E.core || 0) > 0 ? "" : "disabled"}>Tout transférer (5000 or + 1 💠, 33 %)</button></div>
+          <span class="gm-mut">L'objet de départ est détruit si le transfert réussit.</span></div>` : ""}`;
+    }
+    return `<div class="gm-card"><h3>Enchanteur</h3>${modeBar}${mats}${body}</div>`;
+  }
   // FORGE, armour mode: recipe (slot, kind, metal, components) and the pieces owned
   function armorForgeView(FD, modeBar) {
     const AI = info && info.armor;
@@ -1314,6 +1356,7 @@ body.mini .gm-snd input{display:none}
           return `<div class="gm-unit ${a.unique ? "gm-uniq" : ""}" style="margin-bottom:6px"><div class="gm-row" style="justify-content:space-between;align-items:center"><span style="font-size:22px">${a.icon}</span><b style="flex:1;color:${a.unique ? "#ff8ad8" : q.color}">${esc(a.name)}</b><span class="gm-mut">${a.unique ? "Unique" : esc(q.name)}</span></div>
             <span class="gm-mut">${esc(a.stext)}${o ? " · portée par " + esc(o.name) : ""}</span>
             ${(a.ptext || []).length ? `<br><span style="color:${a.unique ? "#ff8ad8" : q.color}">Passifs : ${a.ptext.map(esc).join(" · ")}</span>` : ""}
+            ${(a.etext || []).length ? `<br><span class="gm-mut">✨ ${a.etext.map((e) => esc(e.name + " " + e.roman)).join(" · ")}</span>` : ""}
             <div class="gm-row">${a.upcost ? `<button class="gm-btn alt" data-aup="${a.id}" ${canPay(a.upcost) ? "" : "disabled"}>+1 (${costText(a.upcost)})</button>` : "<span class='gm-mut'>+10 max</span>"}
             ${a.unique ? "" : `<button class="gm-btn alt" data-alock="${a.id}">${a.locked ? "🔒" : "🔓"}</button>`}
             ${a.unique || a.locked ? "" : `<button class="gm-btn alt" data-ascrap="${a.id}">Recycler</button>`}</div></div>`; }).join("") || '<span class="gm-mut">Aucune armure. Forge-en une ou trouve-en dans le donjon.</span>'}</div>`;
@@ -1424,6 +1467,19 @@ body.mini .gm-snd input{display:none}
     }; });
     all("[data-mine]", (b) => { b.onclick = () => send("mineAssign", { id: b.dataset.mine, on: !V.units.find((u) => u.id === b.dataset.mine).mining }); });
     all("[data-equip]", (s) => { s.onchange = () => send("equip", { unitId: s.dataset.equip, weaponId: s.value || null }); });
+    const eit = $("#gm-eitem"); if (eit) eit.onchange = () => { encItem = eit.value; encIdx = 0; render(); };
+    const efm = $("#gm-efam"); if (efm) efm.onchange = () => { encFam = efm.value; };
+    const eto = $("#gm-eto"); if (eto) eto.onchange = () => { encTo = eto.value; };
+    const eix = $("#gm-eidx"); if (eix) eix.onchange = () => { encIdx = Number(eix.value); };
+    const [ek, eid] = (encItem || ":").split(":");
+    const eap = $("#gm-eapply"); if (eap) eap.onclick = () => send("enchApply", { k: ek, id: eid, fam: encFam });
+    const err = $("#gm-ereroll"); if (err) err.onclick = () => send("enchReroll", { k: ek, id: eid });
+    all("[data-elock]", (b) => { b.onclick = () => send("enchLock", { k: ek, id: eid, idx: Number(b.dataset.elock) }); });
+    all("[data-eup]", (b) => { b.onclick = () => send("enchUp", { k: ek, id: eid, idx: Number(b.dataset.eup) }); });
+    all("[data-eext]", (b) => { b.onclick = () => { if (b.dataset.armed) send("enchExtract", { k: ek, id: eid, idx: Number(b.dataset.eext) }); else { b.dataset.armed = "1"; b.textContent = "Sûr ? L'objet sera détruit"; } }; });
+    const [tk2, tid] = (encTo || ":").split(":");
+    const et1 = $("#gm-etr1"); if (et1) et1.onclick = () => send("enchTransfer", { fk: ek, from: eid, tk: tk2, to: tid, idx: encIdx });
+    const eta = $("#gm-etrall"); if (eta) eta.onclick = () => { if (eta.dataset.armed) send("enchTransfer", { fk: ek, from: eid, tk: tk2, to: tid, all: true }); else { eta.dataset.armed = "1"; eta.textContent = "Sûr ? 33 % de réussite"; } };
     all("[data-trial]", (b) => { b.onclick = () => send("trial", { unitId: b.dataset.trial }); });
     all("[data-ascend]", (b) => { b.onclick = () => send("ascend", { unitId: b.dataset.ascend, asc: b.dataset.asc }); });
     all("[data-asctake]", (b) => { b.onclick = () => send("ascTake", { unitId: b.dataset.asctake, node: b.dataset.node }); });

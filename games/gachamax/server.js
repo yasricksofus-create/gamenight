@@ -32,6 +32,12 @@ function pay(s, cost) {
 }
 const cleanName = (n) => String(n || "").replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 16);
 
+// an item for the Enchanteur: k "w" (weapon) or "a" (armour piece)
+const itemOf = (s, k, id) => (k === "a" ? s.armors : s.weapons).find((x) => x.id === id) || null;
+function removeItem(s, k, it) {
+  if (k === "a") { s.chars.concat(s.gacha).forEach((u) => { if (u.armor && u.armor[it.slot] === it.id) delete u.armor[it.slot]; }); s.armors = s.armors.filter((x) => x !== it); }
+  else { s.chars.concat(s.gacha).forEach((u) => { if (u.weaponId === it.id) u.weaponId = null; }); s.weapons = s.weapons.filter((x) => x !== it); }
+}
 const ACTIONS = {
   // ----- characters -----
   create(s, p, now) {
@@ -308,6 +314,88 @@ const ACTIONS = {
     if (s.gold < cost) return `Il faut ${cost} or.`;
     s.gold -= cost;
     own.tree = []; own.attrs = {}; own.jewels = {};
+    s.dungeon.recheck = true;
+  },
+  // ----- ENCHANTEUR: up to 3 enchantments per weapon / armour piece (tier I to V) -----
+  // materials in s.ench: scroll {family: n}, chaos (reroll), seal (lock), core (transfer all), dust (tier up)
+  enchApply(s, p) {
+    const it = itemOf(s, p.k, p.id), PSD = require("./data/passives");
+    if (!it) return "Objet inconnu.";
+    it.ench = it.ench || [];
+    if (it.ench.length >= SV.FORGE.ENCH_MAX) return "Déjà 3 enchantements : relance, transfère ou extrais-en un.";
+    if (!((s.ench.scroll || {})[p.fam] > 0)) return "Il te faut un parchemin de cette famille.";
+    const pool = PSD.LIST.filter((x) => x.fam[0] === p.fam && x.src.includes("t") && x.src !== "k" && !it.ench.some((e) => e.id === x.id));
+    if (!pool.length) return "Plus aucun enchantement de cette famille à donner.";
+    const { r, done } = SV.rngOf(s);
+    const x = r(), tier = x < 0.6 ? 1 : x < 0.85 ? 2 : x < 0.95 ? 3 : x < 0.99 ? 4 : 5;
+    it.ench.push({ id: pool[Math.floor(r() * pool.length)].id, tier });
+    done();
+    s.ench.scroll[p.fam]--; if (s.ench.scroll[p.fam] <= 0) delete s.ench.scroll[p.fam];
+    s.dungeon.recheck = true;
+  },
+  enchReroll(s, p) {
+    const it = itemOf(s, p.k, p.id), PSD = require("./data/passives");
+    if (!it || !(it.ench || []).length) return "Rien à relancer.";
+    if (!(s.ench.chaos > 0)) return "Il te faut un Orbe de chaos.";
+    const free = it.ench.filter((e) => !e.locked);
+    if (!free.length) return "Tous les enchantements sont verrouillés.";
+    const { r, done } = SV.rngOf(s);
+    const old = free[Math.floor(r() * free.length)], fam = (PSD.BY_ID[old.id] || { fam: ["sang"] }).fam[0];
+    const pool = PSD.LIST.filter((x) => x.fam[0] === fam && x.src.includes("t") && x.src !== "k" && !it.ench.some((e) => e.id === x.id));
+    if (pool.length) { old.id = pool[Math.floor(r() * pool.length)].id; }
+    old.tier = Math.max(1, Math.min(5, old.tier + (r() < 0.3 ? 1 : r() < 0.3 ? -1 : 0)));
+    done();
+    s.ench.chaos--;
+    s.dungeon.recheck = true;
+  },
+  enchLock(s, p) {
+    const it = itemOf(s, p.k, p.id), e = it && (it.ench || [])[p.idx];
+    if (!e) return "Enchantement inconnu.";
+    if (e.locked) { e.locked = false; return; }
+    if (!(s.ench.seal > 0)) return "Il te faut une Rune de scellé.";
+    s.ench.seal--; e.locked = true;
+  },
+  enchUp(s, p) {
+    const it = itemOf(s, p.k, p.id), e = it && (it.ench || [])[p.idx];
+    if (!e) return "Enchantement inconnu.";
+    if (e.tier >= 5) return "Déjà au palier V.";
+    if ((s.ench.dust || 0) < e.tier) return `Il faut ${e.tier} poussière(s) d'enchantement.`;
+    s.ench.dust -= e.tier; e.tier++;
+    s.dungeon.recheck = true;
+  },
+  // extract: the item is destroyed, its enchantment gives a scroll of its family + dust
+  enchExtract(s, p) {
+    const it = itemOf(s, p.k, p.id), e = it && (it.ench || [])[p.idx], PSD = require("./data/passives");
+    if (!e) return "Enchantement inconnu.";
+    if (it.unique) return "On n'extrait pas d'un objet unique.";
+    const fam = (PSD.BY_ID[e.id] || { fam: ["sang"] }).fam[0];
+    removeItem(s, p.k, it);
+    s.ench.scroll[fam] = (s.ench.scroll[fam] || 0) + 1; s.ench.dust = (s.ench.dust || 0) + e.tier;
+  },
+  // transfer ONE enchantment (always works, the source is destroyed) or ALL (33 %, needs a Noyau raffiné)
+  enchTransfer(s, p) {
+    const from = itemOf(s, p.fk, p.from), to = itemOf(s, p.tk, p.to);
+    if (!from || !to || from === to) return "Choisis deux objets différents.";
+    if (from.unique) return "On ne transfère pas depuis un objet unique.";
+    from.ench = from.ench || []; to.ench = to.ench || [];
+    if (!from.ench.length) return "L'objet de départ n'a pas d'enchantement.";
+    if (p.all) {
+      if (to.ench.length + from.ench.length > SV.FORGE.ENCH_MAX) return "Pas assez de place sur l'objet d'arrivée (3 max).";
+      if (s.gold < 5000 || !(s.ench.core > 0)) return "Il faut 5000 or et un Noyau raffiné.";
+      s.gold -= 5000; s.ench.core--;
+      const { r, done } = SV.rngOf(s); const ok = r() < 0.33; done();
+      if (!ok) return "Raté (33 % de réussite) : le Noyau est perdu, les enchantements restent sur l'objet de départ.";
+      from.ench.forEach((e) => to.ench.push(Object.assign({}, e, { locked: false })));
+    } else {
+      const e = from.ench[p.idx || 0];
+      if (!e) return "Enchantement inconnu.";
+      if (to.ench.length >= SV.FORGE.ENCH_MAX) return "L'objet d'arrivée a déjà 3 enchantements.";
+      if (to.ench.some((x) => x.id === e.id)) return "L'objet d'arrivée a déjà cet enchantement.";
+      if (s.gold < 2000) return "Il faut 2000 or.";
+      s.gold -= 2000;
+      to.ench.push(Object.assign({}, e, { locked: false }));
+    }
+    removeItem(s, p.fk, from);
     s.dungeon.recheck = true;
   },
   // ----- jewels (sockets of the tree) -----
