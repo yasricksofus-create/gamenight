@@ -59,12 +59,23 @@ const dayStart = (d) => Date.parse(d + "T00:00:00Z");
 function activeEvents(now) {
   return EVENTS.filter((ev) => rosterById(ev.unit) && dayStart(ev.start) <= now && now < dayStart(ev.end));
 }
+// CATCH-UP: a gacha unit is never far behind your best hero. Its rarity says how close
+// (R.RARITIES catch: Commun 50 %, Légendaire 80 %, Secret 100 % of the best level).
+function catchUp(s) {
+  const best = Math.max(1, ...s.chars.map((c) => c.level || 1), ...s.gacha.map((g) => g.level || 1));
+  s.gacha.forEach((g) => {
+    const e = rosterById(g.rosterId); if (!e) return;
+    const want = Math.min(R.gachaMaxLevel(g.awaken), Math.floor(best * (R.rarityOf(e.rarity).catch || 0)));
+    if ((g.level || 1) < want) { g.level = want; g.xp = 0; }
+  });
+}
 // Give a gacha unit to the player (a duplicate becomes fragments). Returns what happened.
 function grantUnit(s, e, now) {
   const t = R.rarityOf(e.rarity);
   const owned = s.gacha.find((g) => g.rosterId === e.id);
   if (owned) { s.fragments[e.id] = (s.fragments[e.id] || 0) + t.frag; return { dup: true, frag: t.frag }; }
   s.gacha.push({ id: uid(s, "g"), rosterId: e.id, awaken: 0, weaponId: null, level: 1, xp: 0 });
+  catchUp(s);
   return { dup: false };
 }
 // The Secret unit of a running event: `pct` % chance to get it (boss, pull, forge…).
@@ -136,6 +147,7 @@ function normalize(s, now) {
     if (g.level == null) { const e = rosterById(g.rosterId); g.level = e ? R.rarityOf(e.rarity).level : 1; }
     if (g.xp == null) g.xp = 0;
   });
+  catchUp(s);
   // awakening tree: a list of node ids, always a connected path within the unit's points
   const fixTree = (u, cls, kind) => {
     const free = freeNodes(s, u);
@@ -240,6 +252,9 @@ function unitSources(s) {
     const e = rosterById(ga.rosterId);
     if (!e) return;
     const g = withGear(s, R.gachaStats(e, ga.awaken, ga.level || 1), ga.tree, e.cls, ga.weaponId, ga.armor, ga);
+    // rarity also multiplies the FINAL stats (tree and gear included): rare units stay ahead
+    const post = R.rarityOf(e.rarity).post || 1;
+    if (post !== 1) R.STATS.forEach((k) => { if (typeof g.stats[k] === "number") g.stats[k] = Math.round(g.stats[k] * post); });
     out.push({ id: ga.id, name: e.name, cls: e.cls, stats: g.stats, perks: g.perks, tree: ga.tree || [], level: ga.level || 1,
       kind: "gacha", rarity: e.rarity, awaken: ga.awaken, rosterId: e.id, weapon: g.w, weaponId: ga.weaponId, armor: ga.armor || {}, attrs: ga.attrs || {}, jewels: ga.jewels || {}, asc: ga.asc || null, weaponSkill: g.weaponSkill, art: e.art || null });
   });
@@ -309,10 +324,21 @@ function advance(s, now) {
     const rates = R.mineRates(s.mine, minerUnits(s));
     const cap = R.mineCap(s.mine);
     let ore = 0;
+    // reserve full: what does not fit is SOLD at the ore's price (R.MATERIALS price).
+    // Ore above the cap (recycled metal…) is kept, never cut down.
+    let sold = 0;
     for (const id of Object.keys(rates)) {
-      const before = s.mats[id] || 0;
-      const after = Math.min(cap, before + rates[id] * secs);
+      const before = s.mats[id] || 0, made = rates[id] * secs;
+      const after = Math.max(before, Math.min(cap, before + made));
       s.mats[id] = after; ore += Math.max(0, after - before);
+      const extra = made - Math.max(0, after - before);
+      if (extra > 0) sold += extra * ((R.MATERIALS.find((m) => m.id === id) || {}).price || 1);
+    }
+    if (sold > 0) {
+      s.mine.saleFrac = (s.mine.saleFrac || 0) + sold;
+      const g = Math.floor(s.mine.saleFrac);
+      s.mine.saleFrac -= g; s.gold += g; s.stats.oreGold = (s.stats.oreGold || 0) + g;
+      gains.oreGold = (gains.oreGold || 0) + g;
     }
     gains.ore = ore;
     s.stats.ore += ore;

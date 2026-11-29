@@ -191,13 +191,15 @@
   const RARITIES = [
     // level: only used to convert old saves (gacha units used to have a fixed level)
     // mult: all stats x mult (on top of the class and level) -> higher tiers are stronger at the same level
-    { id: "commun",     name: "Commun",     color: "#b9bdc9", level: 8,  bonus: 0, mult: 1,    frag: 1,  rate: 62 },
-    { id: "rare",       name: "Rare",       color: "#4fa8ff", level: 11, bonus: 1, mult: 1.06, frag: 2,  rate: 28 },
-    { id: "epique",     name: "Épique",     color: "#b067ff", level: 14, bonus: 1, mult: 1.12, frag: 4,  rate: 7.5 },
-    { id: "legendaire", name: "Légendaire", color: "#ffb43a", level: 18, bonus: 2, mult: 1.2,  frag: 8,  rate: 2 },
-    { id: "mythique",   name: "Mythique",   color: "#ff4f6d", level: 20, bonus: 3, mult: 1.3,  frag: 15, rate: 0.4 },
-    { id: "celeste",    name: "Céleste",    color: "#7ff3ff", level: 20, bonus: 5, mult: 1.42, frag: 25, rate: 0.1 },
-    { id: "secret",     name: "Secret",     color: "#ffffff", level: 20, bonus: 6, mult: 1.5,  frag: 40, rate: 0 },
+    // post: x on the FINAL stats (after tree, weapon, armour), so a rare unit stays ahead late too
+    // catch: a new / lagging unit is raised to this share of your best hero's level (lib/save.js)
+    { id: "commun",     name: "Commun",     color: "#b9bdc9", level: 8,  bonus: 0, mult: 1,    post: 1,    catch: 0.5,  frag: 1,  rate: 62 },
+    { id: "rare",       name: "Rare",       color: "#4fa8ff", level: 11, bonus: 1, mult: 1.12, post: 1.04, catch: 0.6,  frag: 2,  rate: 28 },
+    { id: "epique",     name: "Épique",     color: "#b067ff", level: 14, bonus: 2, mult: 1.26, post: 1.08, catch: 0.7,  frag: 4,  rate: 7.5 },
+    { id: "legendaire", name: "Légendaire", color: "#ffb43a", level: 18, bonus: 3, mult: 1.45, post: 1.14, catch: 0.8,  frag: 8,  rate: 2 },
+    { id: "mythique",   name: "Mythique",   color: "#ff4f6d", level: 20, bonus: 4, mult: 1.6,  post: 1.2,  catch: 0.9,  frag: 15, rate: 0.4 },
+    { id: "celeste",    name: "Céleste",    color: "#7ff3ff", level: 20, bonus: 5, mult: 1.8,  post: 1.25, catch: 0.95, frag: 25, rate: 0.1 },
+    { id: "secret",     name: "Secret",     color: "#ffffff", level: 20, bonus: 6, mult: 2,    post: 1.32, catch: 1,    frag: 40, rate: 0 },
   ];
   const RARITY = {};
   RARITIES.forEach((t, i) => { RARITY[t.id] = Object.assign({ rank: i }, t); });
@@ -1161,7 +1163,10 @@
     const avgLck = team.length ? team.reduce((s, u) => s + (u.stats.lck || 0), 0) / team.length : 0;
     const loot = (team.some((u) => u.tags.includes("loot")) ? 1.2 : 1) * (1 + team.reduce((s, u) => s + ((u.perks || {}).gold || 0), 0) / 100) * (1 + avgLck / 100);
     const boss = n % DUNGEON.bossEvery === 0 ? 5 : 1;
-    return { xp: Math.round((4 + n * 1.2) * boss), gold: Math.round((2 + n) * loot * boss) };
+    // deeper = much richer: on top of the linear part, x(1 + (floor/20)^1.4) for gold and
+    // x(1 + (floor/30)^1.25) for XP (floor 50: about x4,6 gold and x2,9 XP; floor 100: x10,5 and x5,5)
+    const gGrow = 1 + Math.pow(n / 20, 1.4), xGrow = 1 + Math.pow(n / 30, 1.25);
+    return { xp: Math.round((4 + n * 1.2) * xGrow * boss), gold: Math.round((3 + n * 1.5) * gGrow * loot * boss) };
   }
   // Damage per second of a team against a monster (expected value).
   function teamDps(team, m) {
@@ -1217,11 +1222,12 @@
   // 7. Mine
   // ======================================================================
   const MATERIALS = [
-    { id: "cuivre", name: "Cuivre", depth: 1, weight: 1, color: "#d7843a" },
-    { id: "fer", name: "Fer", depth: 3, weight: 0.45, color: "#9aa3b4" },
-    { id: "argent", name: "Argent", depth: 6, weight: 0.22, color: "#e6eef5" },
-    { id: "mithril", name: "Mithril", depth: 10, weight: 0.1, color: "#6fd3ff" },
-    { id: "cristal", name: "Cristal", depth: 15, weight: 0.04, color: "#d58bff" },
+    // price: gold per ore SOLD automatically when the reserve is full (lib/save.js)
+    { id: "cuivre", name: "Cuivre", depth: 1, weight: 1, color: "#d7843a", price: 2 },
+    { id: "fer", name: "Fer", depth: 3, weight: 0.45, color: "#9aa3b4", price: 5 },
+    { id: "argent", name: "Argent", depth: 6, weight: 0.22, color: "#e6eef5", price: 12 },
+    { id: "mithril", name: "Mithril", depth: 10, weight: 0.1, color: "#6fd3ff", price: 30 },
+    { id: "cristal", name: "Cristal", depth: 15, weight: 0.04, color: "#d58bff", price: 80 },
   ];
   const MINE_MAX = { depth: 20, pick: 30, carts: 20, slots: 6 };
   function mineRates(mine, miners) {

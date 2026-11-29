@@ -399,7 +399,7 @@ body.gm-read .gm .gm-mut,body.gm-read .gm .gm-mut *,body.gm-read .gm .gm-sheet,b
     const ov = document.createElement("div");
     ov.className = "gm-ov";
     ov.innerHTML = `<div class="gm-card"><h3>Pendant ton absence (${h ? h + " h " : ""}${m} min)</h3>
-      <p>${ic("donjon")} ${fmt(g.kills)} monstres battus · ${g.floors} étage(s)<br>${ic("or")} +${fmt(g.gold)} or · ${ic("mine")} +${fmt(g.ore)} minerais${g.levels ? "<br>" + ic("trophee") + " " + g.levels + " niveau(x) gagné(s)" : ""}${g.retreats ? "<br>" + ic("pv") + " ton équipe a dû reculer " + g.retreats + " fois pour se soigner" : ""}${g.orbs > 0 ? "<br>" + ic("orbe") + " +" + g.orbs + " Orbes" : ""}${g.maps > 0 ? " · " + g.maps + " carte(s) finie(s)" : ""}${g.comps ? "<br>" + ic("forge") + " " + fmt(g.comps) + " composant(s)" : ""}${g.weapons ? " · " + g.weapons + " arme(s) trouvée(s)" : ""}${g.forged ? "<br>" + ic("forge") + " Forge terminée : " + esc(g.forged.bname || "arme") : ""}${g.scrapped ? "<br><span class='gm-mut'>Inventaire plein : " + g.scrapped + " arme(s) commune(s) recyclée(s).</span>" : ""}</p>
+      <p>${g.oreGold ? ic("or") + " +" + fmt(g.oreGold) + " or de minerai vendu (réserve pleine)<br>" : ""}${ic("donjon")} ${fmt(g.kills)} monstres battus · ${g.floors} étage(s)<br>${ic("or")} +${fmt(g.gold)} or · ${ic("mine")} +${fmt(g.ore)} minerais${g.levels ? "<br>" + ic("trophee") + " " + g.levels + " niveau(x) gagné(s)" : ""}${g.retreats ? "<br>" + ic("pv") + " ton équipe a dû reculer " + g.retreats + " fois pour se soigner" : ""}${g.orbs > 0 ? "<br>" + ic("orbe") + " +" + g.orbs + " Orbes" : ""}${g.maps > 0 ? " · " + g.maps + " carte(s) finie(s)" : ""}${g.comps ? "<br>" + ic("forge") + " " + fmt(g.comps) + " composant(s)" : ""}${g.weapons ? " · " + g.weapons + " arme(s) trouvée(s)" : ""}${g.forged ? "<br>" + ic("forge") + " Forge terminée : " + esc(g.forged.bname || "arme") : ""}${g.scrapped ? "<br><span class='gm-mut'>Inventaire plein : " + g.scrapped + " arme(s) commune(s) recyclée(s).</span>" : ""}</p>
       ${(() => { const since = Date.now() - g.secs * 1000 - 5000; const finds = (V.lootLog || []).filter((l) => l.at >= since && /^(Arme trouvée|Armure trouvée|Joyau trouvé|ARME UNIQUE|ARMURE UNIQUE|RENOMMÉ)/.test(l.text));
         return finds.length ? `<div class="gm-offl"><b>Butin (${finds.length})</b>${finds.slice(0, 8).map((l) => `<div class="${/UNIQUE|RENOMMÉ/.test(l.text) ? "big" : ""}">${esc(l.text)}</div>`).join("")}${finds.length > 8 ? `<div class="gm-mut">… et ${finds.length - 8} autre(s)</div>` : ""}</div>` : ""; })()}
       <p class="gm-mut">Les gains continuent 12 h maximum quand le jeu est fermé.</p>
@@ -1089,8 +1089,10 @@ body.mini .gm-snd input{display:none}
   }
   function heroSheet(u) {
     const SUB = [["stats", "Stats"], ["equip", "Équip."], ["arbre", "Arbre" + (u.treeFree > 0 ? " ★" + u.treeFree : "")], ["build", "Build"]];
+    const rt = u.kind === "gacha" ? R.rarityOf(u.rarity) : null;
+    const rline = rt ? `<div class="gm-mut">Rareté ${esc(rt.name)} : stats de base ×${String(rt.mult).replace(".", ",")} +${rt.bonus}, puis tout (arbre et équipement compris) ×${String(rt.post || 1).replace(".", ",")}. Niveau jamais sous ${Math.round((rt.catch || 0) * 100)} % de ton meilleur héros.</div>` : "";
     const head = `<div class="gm-row gm-hhead">${unitArt(u, 64)}<div style="min-width:0"><b class="gm-hname">${esc(u.name)}</b> ${elIco(unitEl(u))}<br><span class="gm-mut">${esc(u.className)}${unitEl(u) ? " · " + EL_NAME[unitEl(u)] : ""}</span><br>${lvlText(u)}${u.kind === "gacha" ? " · " + stars(u.rarity) + (u.awaken ? " · Éveil " + u.awaken : "") : ""}<div class="gm-pills">${famPills(u)}</div></div></div>
-      ${xpBar(u)}
+      ${xpBar(u)}${rline}
       <div class="gm-row">
         <button class="gm-btn ${u.inTeam ? "" : "alt"}" data-team="${u.id}">${u.inTeam ? "✓ Équipe" : "Équipe"}</button>
         ${u.kind === "gacha" ? `<button class="gm-btn ${u.mining ? "" : "alt"}" data-mine="${u.id}">${u.mining ? "✓ Mine" : "Mine"}</button>` : ""}
@@ -1403,8 +1405,10 @@ body.mini .gm-snd input{display:none}
       ${R.MATERIALS.map((mt) => {
         const unlocked = m.depth >= mt.depth;
         return `<div class="gm-row" style="justify-content:space-between"><span style="color:${mt.color};font-weight:700">${mt.name}</span>
-          <span class="gm-mut">${unlocked ? `${fmt(V.mats[mt.id])} / ${fmt(m.cap)} · ${Math.round((m.rates[mt.id] || 0) * 3600)}/h` : `profondeur ${mt.depth}`}</span></div>`;
-      }).join("")}</div>
+          <span class="gm-mut">${unlocked ? `${fmt(V.mats[mt.id])} / ${fmt(m.cap)} · ${Math.round((m.rates[mt.id] || 0) * 3600)}/h${(V.mats[mt.id] || 0) >= m.cap ? ` · <b style="color:#ffc94a">plein → vendu ${mt.price} or/u</b>` : ""}` : `profondeur ${mt.depth}`}</span></div>`;
+      }).join("")}
+      ${(() => { const full = R.MATERIALS.filter((mt) => m.depth >= mt.depth && (V.mats[mt.id] || 0) >= m.cap); const perH = full.reduce((a, mt) => a + (m.rates[mt.id] || 0) * 3600 * (mt.price || 1), 0);
+        return `<p class="gm-mut">Réserve pleine : le minerai en trop est vendu tout seul (Cuivre 2, Fer 5, Argent 12, Mithril 30, Cristal 80 or).${perH ? ` <b style="color:#ffc94a">En ce moment : +${fmt(perH)} or/h.</b>` : ""}${V.stats && V.stats.oreGold ? ` Déjà gagné : ${fmt(V.stats.oreGold)} or.` : ""}</p>`; })()}</div>
       <div class="gm-card"><h3>Améliorations</h3>
       ${up("pick", "Pioches (+25 % de production)", R.MINE_MAX.pick)}
       ${up("carts", "Chariots (plus de stockage)", R.MINE_MAX.carts)}
