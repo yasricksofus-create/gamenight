@@ -164,7 +164,7 @@
 /* the whole game in the pixel font (it is wide: smaller sizes, more line height) */
 .gm,.gm *,.gm-ov,.gm-ov *{font-family:"Press Start 2P",monospace!important;font-weight:400!important;letter-spacing:0}
 .gm{font-size:.58rem;line-height:1.8}
-.gm *:not(h3):not(.gm-tap):not(.gm-pop):not(.gm-rar):not(.gm-tabs button):not(.gm-btn):not(.gm-res span){font-size:inherit!important}
+.gm *:not(h3):not(.gm-tap):not(.gm-pop):not(.gm-rar):not(.gm-tabs button):not(.gm-nb):not(.gm-nl):not(.gm-nemo):not(.gm-new):not(.gm-worn):not(.gm-plus):not(.gm-pill):not(.gm-hname):not(.gm-lk):not(.gm-tmark):not(.gm-thumb):not(.gm-btn):not(.gm-res span){font-size:inherit!important}
 .gm h3{font-size:.72rem!important}
 .gm b,.gm strong{color:#fff}
 .gm input,.gm select{font-size:.6rem}
@@ -182,6 +182,62 @@
 .gm-tabs button .gm-ic{width:28px;height:28px;opacity:.6}
 .gm-tabs button.on{background:#262147;color:#f3d58a;border-color:#6b4a1f;border-bottom-color:#262147}
 .gm-tabs button.on .gm-ic{opacity:1}
+/* bottom tab bar */
+.gm{padding-bottom:0}
+.gm .gm-tabs.gm-nav{position:sticky;bottom:0;z-index:40;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:0;overflow:visible;margin:10px -12px 0;padding:4px 2px calc(4px + env(safe-area-inset-bottom));background:#14121f;border-top:2px solid #6b4a1f;box-shadow:0 -4px 12px rgba(0,0,0,.5)}
+.gm-tabs.gm-nav button{position:relative;min-width:0;padding:4px 0 2px;border:0;border-radius:6px;background:none;gap:1px}
+.gm-tabs.gm-nav button.on{background:#262147}
+.gm-tabs.gm-nav .gm-ic{width:24px;height:24px}.gm-nemo{font-size:18px!important;line-height:24px;font-family:system-ui,"Apple Color Emoji","Segoe UI Emoji",sans-serif!important;opacity:.7}
+.gm-tabs.gm-nav button.on .gm-nemo{opacity:1}
+.gm-nl{font-size:.42rem!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.gm-nb{position:absolute;top:0;right:calc(50% - 22px);min-width:14px;height:14px;padding:0 3px;border-radius:7px;background:#ff4d5e;color:#fff;font-size:.4rem!important;line-height:14px;text-align:center;box-sizing:border-box}
+.gm-nb.new{background:#ffc94a;color:#2a1d00}
+/* donjon */
+.gm-acts{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:8px;align-items:stretch;margin-top:8px}
+.gm-acts .gm-tap{margin:0}
+.gm-mapbtn{font:inherit;color:#ece8ff;background:#221b44;border:2px solid #8a6bff;border-radius:8px;cursor:pointer;padding:6px}
+.gm-mapbtn.on{background:#3a2f70}.gm-mapbtn small{color:#a39fcc}.gm-mapbtn:disabled{opacity:.6}
+.gm-jbar{display:block;width:100%;margin:0 0 10px;text-align:left;font:inherit;color:#a39fcc;background:#14121f;border:2px solid #2c2850;border-radius:8px;padding:8px 10px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gm-jbar span{color:#ece8ff}
+/* heroes */
+.gm-thumbs{display:flex;gap:6px;overflow-x:auto;padding:4px 2px 8px;scrollbar-width:none}
+.gm-thumb{position:relative;flex:0 0 auto;width:52px;height:52px;padding:0;border:2px solid #2c2850;border-radius:10px;background:#14121f;cursor:pointer;display:grid;place-items:center;overflow:visible}
+.gm-thumb.on{border-color:#ffc94a;background:#262147}.gm-thumb.add{color:#ffc94a;font-size:1rem!important;border-style:dashed}
+.gm-thumb .gm-nb{right:-5px;top:-5px}.gm-tmark{position:absolute;left:2px;bottom:0;font-style:normal;font-size:9px!important;color:#6fe0a0}
+.gm-hhead{align-items:center;gap:10px}.gm-hname{font-size:.7rem!important;color:#ffc94a!important}
+.gm-pills{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}.gm-pill{padding:0 6px;border:1px solid;border-radius:999px;font-size:.45rem!important}
+.gm-subtabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;margin:8px 0;padding:3px;border-radius:8px;background:#14121f}
+.gm-subtabs button{font:inherit;padding:6px 2px;border:0;border-radius:6px;background:none;color:#a39fcc;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gm-subtabs button.on{background:#8a6bff;color:#fff}
+.gm-doll{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.gm-doll .wide{grid-column:1/-1;display:grid}
+.gm-dslot{display:flex;align-items:center;gap:6px;min-height:54px;padding:4px 6px;text-align:left;font:inherit;color:#ece8ff;background:#1f1b36;border:2px solid #2c2850;border-radius:10px;cursor:pointer;min-width:0}
+.gm-dslot span{min-width:0;overflow:hidden;text-overflow:ellipsis}.gm-dslot small{color:#a39fcc}
+.gm-dslot.empty{border-style:dashed;color:#a39fcc;background:#12101f}
+/* bottom sheet */
+.gm-veil{position:fixed;inset:0;z-index:50;background:rgba(6,4,14,.55)}
+.gm-sheet.anim{animation:gmUp .18s ease-out}
+.gm-sheet{position:fixed;left:50%;transform:translateX(-50%);bottom:0;z-index:51;width:min(560px,100%);max-height:72vh;overflow-y:auto;box-sizing:border-box;padding:10px 14px calc(12px + env(safe-area-inset-bottom));border-radius:18px 18px 0 0;background:#1f1b36;border:2px solid #ffc94a;border-bottom:0;display:flex;flex-direction:column;gap:8px}
+@keyframes gmUp{from{transform:translate(-50%,40px);opacity:0}}
+.gm-grip{display:block;width:44px;height:5px;border-radius:3px;background:#3a3366;align-self:center}
+.gm-cmps{display:flex;flex-direction:column;gap:6px;overflow-y:auto}
+.gm-cmp{display:flex;gap:8px;align-items:center;text-align:left;font:inherit;color:#ece8ff;background:#171428;border:2px solid #2c2850;border-radius:10px;padding:6px 8px;cursor:pointer}
+.gm-cmp.on{background:#262147}.gm-cmp small{color:#a39fcc}
+.gm-cmp .up,.gm-sheet .up{color:#6fe0a0}.gm-cmp .dn,.gm-sheet .dn{color:#ff8a8a}
+.gm-sheet-a{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;position:sticky;bottom:0;background:#1f1b36;padding-top:4px}
+/* bag */
+.gm-chips{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0}
+.gm-chips button{font:inherit;padding:5px 9px;border-radius:999px;border:1px solid #2c2850;background:#171428;color:#a39fcc;cursor:pointer}
+.gm-chips button.on{background:#8a6bff;color:#fff;border-color:#8a6bff}
+.gm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(54px,1fr));gap:7px}
+.gm-cell{position:relative;aspect-ratio:1;padding:0;border:2px solid;border-radius:10px;background:#171428;display:grid;place-items:center;cursor:pointer}
+.gm-cell.on{box-shadow:0 0 0 3px rgba(255,201,74,.5)}
+.gm-new{position:absolute;top:-6px;right:-6px;padding:0 4px;height:13px;border-radius:7px;background:#ffc94a;color:#2a1d00;font-size:.36rem!important;line-height:13px}
+.gm-worn{position:absolute;left:3px;bottom:1px;color:#6fe0a0;font-size:.42rem!important}
+.gm-lk{position:absolute;right:2px;bottom:0;font-size:9px!important;font-family:system-ui,"Apple Color Emoji",sans-serif!important}
+.gm-plus{position:absolute;left:3px;top:1px;color:#ffc94a;font-size:.4rem!important}
+.gm-legend{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:8px;color:#a39fcc}
+.gm-legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:3px;vertical-align:-1px}
 .gm-btn,.gm-btn.alt,.gm-btn.gold{background:none;border:9px solid transparent;border-radius:0;border-image:url("${ui("btn-gold.png")}") 9 10 fill stretch;padding:0 6px;min-height:22px;color:#2a1606;text-shadow:0 1px 0 #f7e097;image-rendering:pixelated}
 .gm-btn.alt{border-image-source:url("${ui("btn-alt.png")}");color:#fff;text-shadow:0 1px 0 #1a0b24}
 .gm-btn:not(:disabled):active{transform:translateY(1px)}
@@ -288,7 +344,8 @@
   }
 
   // ---------- render ----------
-  const TABS = [["donjon", "Donjon"], ["equipe", "Équipe"], ["mine", "Mine"], ["forge", "Forge"], ["gacha", "Gacha"], ["defis", "Défis"]];
+  const TABS = [["donjon", "Donjon"], ["equipe", "Héros"], ["sac", "Sac"], ["forge", "Forge"], ["gacha", "Gacha"], ["mine", "Mine"], ["defis", "Défis"]];
+  const TAB_EMOJI = { sac: "🎒" }; // tabs without a pixel icon yet
   // Text fields (hero name, rename…) must survive the automatic refresh every 5 s:
   // while the player is typing we don't redraw, and otherwise we put back what was typed.
   // A dropdown list that is open (focused <select>) would close too: same rule.
@@ -304,19 +361,20 @@
     const dkeys = () => { const seen = {}; return [...root.querySelectorAll("details>summary")].map((x) => { const t = x.textContent; seen[t] = (seen[t] || 0) + 1; return [x, t + "#" + seen[t]]; }); };
     const open = new Set(dkeys().filter(([x]) => x.parentNode.open).map(([, k]) => k));
     const armed = [...root.querySelectorAll("[data-armed]")].map((b) => ({ k: keyOf(b), text: b.textContent })).filter((x) => x.k);
-    const sy = window.scrollY, lists = [...root.querySelectorAll(".gm-log,.gm-tabs")].map((x) => [x.scrollTop, x.scrollLeft]);
+    const sy = window.scrollY, lists = [...root.querySelectorAll(".gm-log,.gm-tabs,.gm-thumbs,.gm-cmps")].map((x) => [x.scrollTop, x.scrollLeft]);
     draw();
     Object.keys(typed).forEach((id) => { const i = root.querySelector("#" + id); if (i && !i.value) i.value = typed[id]; });
     dkeys().forEach(([x, k]) => { if (open.has(k)) x.parentNode.open = true; });
     armed.forEach(({ k, text }) => { const b = root.querySelector(k); if (b) { b.dataset.armed = "1"; b.textContent = text; } });
-    root.querySelectorAll(".gm-log,.gm-tabs").forEach((x, i) => { if (lists[i]) { x.scrollTop = lists[i][0]; x.scrollLeft = lists[i][1]; } });
+    root.querySelectorAll(".gm-log,.gm-tabs,.gm-thumbs,.gm-cmps").forEach((x, i) => { if (lists[i]) { x.scrollTop = lists[i][0]; x.scrollLeft = lists[i][1]; } });
     if (Math.abs(window.scrollY - sy) > 2) window.scrollTo(0, sy);
   }
   // a small dot on a tab with something to do
   function badge(id) {
-    const free = V.units.some((u) => u.treeFree > 0 && (u.inTeam || u.kind === "created"));
-    if (id === "equipe" && free) return ' <span class="gm-dot">★</span>';
-    if (id === "gacha" && V.orbs >= R.GACHA.cost * 10) return ' <span class="gm-dot">!</span>';
+    const free = V.units.filter((u) => u.treeFree > 0 && (u.inTeam || u.kind === "created")).length;
+    if (id === "equipe" && free) return `<span class="gm-nb">${free}</span>`;
+    if (id === "sac") { const n = newCount(); return n ? `<span class="gm-nb new">${n > 99 ? "99+" : n}</span>` : ""; }
+    if (id === "gacha" && V.orbs >= R.GACHA.cost * 10) return '<span class="gm-nb">!</span>';
     return "";
   }
   // TUTORIALS (client/tuto.js): the topic of the current tab, shown once by itself
@@ -335,13 +393,14 @@
       bind();
       return;
     }
-    const tabs = `<div class="gm-tabs">${TABS.map(([id, label]) => `<button data-tab="${id}" class="${tab === id ? "on" : ""}">${ic(id)}${label}${badge(id)}</button>`).join("")}</div>`;
-    const body = { donjon: donjonView, equipe: equipeView, mine: mineView, forge: forgeView, gacha: gachaView, defis: defisView }[tab]();
-    root.innerHTML = `<div class="gm">${top}${tabs}<div class="gm-body t-${tab}">${body}</div></div>`;
+    // the tab bar is at the BOTTOM (sticky), like a phone game: the thumb reaches it
+    const tabs = `<nav class="gm-tabs gm-nav">${TABS.map(([id, label]) => `<button data-tab="${id}" class="${tab === id ? "on" : ""}">${TAB_EMOJI[id] ? `<span class="gm-nemo">${TAB_EMOJI[id]}</span>` : ic(id)}<span class="gm-nl">${label}</span>${badge(id)}</button>`).join("")}</nav>`;
+    const body = { donjon: donjonView, equipe: equipeView, sac: sacView, mine: mineView, forge: forgeView, gacha: gachaView, defis: defisView }[tab]();
+    root.innerHTML = `<div class="gm">${top}<div class="gm-body t-${tab}">${body}</div>${tabs}${sheetHtml()}</div>`;
     const slot = root.querySelector("#gm-stage-slot");
     if (slot) { slot.replaceWith(sceneEl()); encInfo(); }
     if (window.GMSprite) GMSprite.upgrade(root);
-    root.querySelectorAll("[data-tab]").forEach((b) => { b.onclick = () => { tab = b.dataset.tab; pullResult = tab === "gacha" ? pullResult : null; render(); sfx("tap", { vol: 0.4 }); }; });
+    root.querySelectorAll("[data-tab]").forEach((b) => { b.onclick = () => { tab = b.dataset.tab; sheet = null; pullResult = tab === "gacha" ? pullResult : null; render(); sfx("tap", { vol: 0.4 }); }; });
     soundState();
     bind();
   }
@@ -479,9 +538,10 @@ body.mini .gm-snd input{display:none}
   body:not(.mini) .gm-unit .gm-row>.gm-art{zoom:1.4}
   body:not(.mini) .gm-pulls{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}
   body:not(.mini) .gm-pull .gm-art{zoom:1.5}
-  body:not(.mini) .gm-tabs{gap:6px;margin:0 0 14px;padding:0}
-  body:not(.mini) .gm-tabs button{min-width:110px;padding:10px 14px 8px;font-size:.62rem!important}
-  body:not(.mini) .gm-tabs .gm-ic{width:40px;height:40px}
+  body:not(.mini) .gm .gm-tabs.gm-nav{padding:6px 8px}
+  body:not(.mini) .gm-tabs.gm-nav button{padding:6px 0 4px}
+  body:not(.mini) .gm-tabs.gm-nav .gm-ic{width:32px;height:32px}
+  body:not(.mini) .gm-nl{font-size:.55rem!important}
   body:not(.mini) .gm-res span{font-size:.8rem!important;padding:6px 14px}
   body:not(.mini) .gm-res .gm-ic{width:26px;height:26px}
   body:not(.mini) .gm-tap{max-width:520px;margin-left:auto;margin-right:auto}
@@ -740,15 +800,26 @@ body.mini .gm-snd input{display:none}
       <div id="gm-stage-slot"></div>
       <div id="gm-encinfo" class="gm-encinfo"></div>
       ${d.blocked && !map ? blockedHtml(d) : guardianHtml(d)}
-      ${team.length ? ultButton(d) : '<p style="color:var(--bad)">Ajoute des personnages à ton équipe (onglet Équipe).</p>'}
-      <p class="gm-mut">Les taps et les victoires remplissent la jauge. Ultime : chaque perso lance sa compétence (x1,5) tout de suite.</p>
+      ${team.length ? `<div class="gm-acts">${ultButton(d)}${mapsBtn(d)}</div>` : '<p style="color:var(--bad)">Ajoute des personnages à ton équipe (onglet Héros).</p>'}
     </div>
-    ${mapsHtml(d)}
-    <div class="gm-card"><h3>Équipe (${team.length}/${R.TEAM_MAX})</h3>${d.treeFree > 0 ? `<p class="gm-warn">★ ${d.treeFree} point(s) d'arbre d'éveil à dépenser (onglet Équipe) !</p>` : ""}<div class="gm-units">${team.map(unitMini).join("")}</div>${guideHtml()}</div>
-    <div class="gm-card"><div class="gm-row" style="justify-content:space-between"><h3 style="margin:0">Journal</h3><span class="gm-seg"><button class="${logTab === "main" ? "on" : ""}" data-logtab="main">Important</button><button class="${logTab === "loot" ? "on" : ""}" data-logtab="loot">Butin</button></span></div>
+    ${mapsOpen || map ? mapsHtml(d) : ""}
+    <div class="gm-card"><h3>Équipe (${team.length}/${R.TEAM_MAX})</h3>${d.treeFree > 0 ? `<p class="gm-warn">★ ${d.treeFree} point(s) d'arbre d'éveil à dépenser (onglet Héros) !</p>` : ""}<div class="gm-units">${team.map(unitMini).join("")}</div>${guideHtml()}</div>
+    ${journalHtml()}`;
+  }
+  // journal folded by default: one line with the last event, tap to open
+  function journalHtml() {
+    const last = (V.log[0] || {}).text || "Rien pour l'instant.";
+    if (!journalOpen) return `<button class="gm-jbar" id="gm-jopen">Journal ▸ <span>${esc(last)}</span></button>`;
+    return `<div class="gm-card"><div class="gm-row" style="justify-content:space-between"><h3 style="margin:0">Journal</h3><span class="gm-seg"><button class="${logTab === "main" ? "on" : ""}" data-logtab="main">Important</button><button class="${logTab === "loot" ? "on" : ""}" data-logtab="loot">Butin</button></span><button class="gm-sndbtn" id="gm-jopen" title="Replier">▾</button></div>
       <ul class="gm-log">${(logTab === "loot" ? V.lootLog || [] : V.log).map((l) => `<li><span class="gm-mut">${ago(l.at)}</span> ${esc(l.text)}</li>`).join("") || "<li>Rien pour l'instant.</li>"}</ul></div>`;
   }
-  let logTab = "main";
+  // the 2nd big button: opens the maps panel (end game)
+  function mapsBtn(d) {
+    const M = d.maps;
+    const sub = !M ? "" : M.active ? "en cours" : !M.unlocked ? "étage " + M.unlockAt : (M.tiers || []).length + " palier(s)";
+    return `<button class="gm-mapbtn ${mapsOpen ? "on" : ""}" id="gm-maps" ${M && M.active ? "disabled" : ""}>🗺️ Cartes<br><small>${esc(sub)}</small></button>`;
+  }
+  let logTab = "main", journalOpen = false, mapsOpen = false;
   const ago = (t) => { const m = Math.floor((Date.now() - (t || Date.now())) / 60000); return m < 1 ? "à l'instant" : m < 60 ? m + " min" : Math.floor(m / 60) + " h"; };
   // the next guardian: its picture and weak points, so the team can be prepared
   function guardianHtml(d) {
@@ -830,8 +901,8 @@ body.mini .gm-snd input{display:none}
     const promo = V.units.filter((u) => u.canPromote);
     const team = V.team.map((id) => V.units.find((u) => u.id === id)).filter(Boolean);
     const tips = [];
-    if (d.treeFree > 0) tips.push(`<b style="color:var(--gold)">${d.treeFree} point(s) d'arbre libres</b> : chaque point rend plus fort (onglet Équipe → Arbre d'éveil).`);
-    if (promo.length) tips.push(`<b style="color:var(--gold)">Promotion disponible</b> pour ${promo.map((u) => esc(u.name)).join(", ")} (onglet Équipe).`);
+    if (d.treeFree > 0) tips.push(`<b style="color:var(--gold)">${d.treeFree} point(s) d'arbre libres</b> : chaque point rend plus fort (onglet Héros → Arbre d'éveil).`);
+    if (promo.length) tips.push(`<b style="color:var(--gold)">Promotion disponible</b> pour ${promo.map((u) => esc(u.name)).join(", ")} (onglet Héros).`);
     if (team.some((u) => u.level < (u.maxLevel || 20))) tips.push("Ton équipe s'entraîne à l'étage d'avant : le gardien est retenté dès un niveau gagné ou après 1 min 30.");
     if (!team.some((u) => R.isHealerClass(u.cls))) tips.push("Un soigneur garde l'équipe en vie.");
     const E = V.dungeon.enc, boss = E && E.foes.find((f) => f.boss);
@@ -922,41 +993,66 @@ body.mini .gm-snd input{display:none}
   // rarity tier badge (Commun … Secret)
   const stars = (rar) => { const t = R.rarityOf(rar); return `<span class="gm-rar r-${t.id}" style="color:${t.color}">${esc(t.name)}</span>`; };
 
-  // ----- team -----
+  // ----- HEROES: thumbnails on top, ONE hero sheet below with 4 sub-tabs -----
+  let heroSel = "", heroSub = "stats";
+  try { const o = JSON.parse(localStorage.getItem("gm_hero") || "{}"); heroSel = o.u || ""; heroSub = o.s || "stats"; } catch (e) {}
+  const saveHero = () => { try { localStorage.setItem("gm_hero", JSON.stringify({ u: heroSel, s: heroSub })); } catch (e) {} };
+  const qColor = (it) => it.unique ? "#ff8ad8" : it.renown ? "#ffa94d" : (R.QUALITIES[it.quality] || R.QUALITIES[0]).color;
+  const qLabel = (it) => it.unique ? "Unique" : it.renown ? "Renommé · " + QNAME(it.quality) : QNAME(it.quality);
   function equipeView() {
     const slots = V.createSlots;
     const nextSlot = slots.find((s) => !s.used);
     const canCreate = nextSlot && nextSlot.unlocked;
-    return `<div class="gm-card"><h3>Tes personnages</h3>
-      <p class="gm-mut">Équipe du donjon : jusqu'à ${R.TEAM_MAX}. Les personnages du gacha peuvent aussi miner.</p>
-      ${nextSlot ? `<div class="gm-row" style="margin-bottom:8px"><button class="gm-btn gold" id="gm-new" ${canCreate ? "" : "disabled"}>+ Créer un héros</button>${canCreate ? "" : `<span class="gm-mut">Débloqué à l'étage ${nextSlot.need}</span>`}</div>` : ""}
-      <div class="gm-units">${V.units.map(unitCard).join("")}</div></div>`;
+    if (!V.units.some((u) => u.id === heroSel)) heroSel = (V.units.find((u) => u.inTeam) || V.units[0]).id;
+    const u = V.units.find((x) => x.id === heroSel);
+    const thumbs = `<div class="gm-thumbs">${V.units.map((x) => `<button class="gm-thumb ${x.id === heroSel ? "on" : ""} ${x.inTeam ? "team" : ""}" data-hsel="${x.id}" title="${esc(x.name)}">${unitArt(x, 40)}${x.treeFree > 0 ? `<span class="gm-nb">${x.treeFree}</span>` : ""}${x.inTeam ? '<i class="gm-tmark">⚔</i>' : ""}</button>`).join("")}
+      ${nextSlot ? `<button class="gm-thumb add" id="gm-new" ${canCreate ? "" : "disabled"} title="${canCreate ? "Créer un héros" : "Débloqué à l'étage " + nextSlot.need}">+</button>` : ""}</div>`;
+    return `<div class="gm-card gm-hsheet">${thumbs}${heroSheet(u)}</div>`;
   }
-  function unitCard(u) {
-    const weapons = V.weapons.filter((w) => w.type === R.forgeTypeOf(u.weaponType));
-    const s = u.stats;
-    const statHtml = R.STATS.map((k) => `<span title="${esc(STAT_HELP[k])}">${R.STAT_NAMES[k].slice(0, 3)} <b>${s[k]}</b></span>`).join("");
-    return `<div class="gm-unit ${u.inTeam ? "team" : ""}">
-      <div class="gm-row">${unitArt(u)}<div><b>${esc(u.name)}</b> ${elIco(unitEl(u))}<br><span class="gm-mut">${esc(u.className)}${unitEl(u) ? " · " + EL_NAME[unitEl(u)] : ""}</span><br>${lvlText(u)}${u.kind === "gacha" ? " · " + stars(u.rarity) + (u.awaken ? " · Éveil " + u.awaken : "") : ""}</div></div>
+  // the 2 main families of a hero's build, as little pills
+  function famPills(u) {
+    const P = info && info.passives; if (!P) return "";
+    const count = {}; ((u.perks && u.perks.pass) || []).forEach((x) => { const p = P.list[x.id]; if (p) p.fam.forEach((f) => { count[f] = (count[f] || 0) + 1; }); });
+    return Object.entries(count).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([f, n]) => { const F = P.families[f]; return F ? `<span class="gm-pill" style="color:${F.color};border-color:${F.color}">${esc(F.name)} ${n}</span>` : ""; }).join("");
+  }
+  function heroSheet(u) {
+    const SUB = [["stats", "Stats"], ["equip", "Équip."], ["arbre", "Arbre" + (u.treeFree > 0 ? " ★" + u.treeFree : "")], ["build", "Build"]];
+    const head = `<div class="gm-row gm-hhead">${unitArt(u, 64)}<div style="min-width:0"><b class="gm-hname">${esc(u.name)}</b> ${elIco(unitEl(u))}<br><span class="gm-mut">${esc(u.className)}${unitEl(u) ? " · " + EL_NAME[unitEl(u)] : ""}</span><br>${lvlText(u)}${u.kind === "gacha" ? " · " + stars(u.rarity) + (u.awaken ? " · Éveil " + u.awaken : "") : ""}<div class="gm-pills">${famPills(u)}</div></div></div>
       ${xpBar(u)}
-      <div class="gm-stats">${statHtml}</div>
-      ${skillsHtml(u)}
-      ${ascHtml(u)}
-      ${buildHtml(u)}
-      <details class="gm-help"><summary>À quoi servent les stats ?</summary>${R.STATS.map((k) => `<div>${esc(STAT_HELP[k])}</div>`).join("")}</details>
-      <span class="gm-mut">${u.weaponIcon ? wIcon({ icon: u.weaponIcon, tint: u.weaponTint }, 22) : ic("forge")} ${esc(u.weaponName)} (puiss. ${u.might})</span>
-      ${u.wskill ? `<div class="gm-skills"><div class="wsk">${u.wskill.icon ? `<img class="gm-skico" src="${ui(u.wskill.icon)}" alt="">` : ""}<b>${esc(u.wskill.name)}</b> <span class="gm-mut">(arme)</span><br><span class="gm-mut">${esc(u.wskill.text)}</span></div></div>` : ""}
-      ${armorSlotsHtml(u)}
-      <select class="gm-sel" data-equip="${u.id}"><option value="">Arme de base</option>${weapons.map((w) => `<option value="${w.id}" ${u.weaponId === w.id ? "selected" : ""}>${esc(w.name)} (${w.stats.might})${w.owner && w.owner !== u.id ? " — prise" : ""}</option>`).join("")}</select>
       <div class="gm-row">
         <button class="gm-btn ${u.inTeam ? "" : "alt"}" data-team="${u.id}">${u.inTeam ? "✓ Équipe" : "Équipe"}</button>
         ${u.kind === "gacha" ? `<button class="gm-btn ${u.mining ? "" : "alt"}" data-mine="${u.id}">${u.mining ? "✓ Mine" : "Mine"}</button>` : ""}
-      </div>
-      <div class="gm-row"><button class="gm-btn ${u.treeFree > 0 ? "gold" : "alt"}" data-tree="${u.id}">Arbre d'éveil${u.treeFree > 0 ? " (" + u.treeFree + " pt)" : ""}</button>${u.treeSum && u.treeSum.element && info && info.tree ? `<span class="gm-style" style="color:${info.tree.elements[u.treeSum.element].color}">Style ${esc(info.tree.elements[u.treeSum.element].name)}</span>` : `<span class="gm-mut">${u.tree.length}/${u.treePoints} pt</span>`}</div>
-      ${u.canPromote ? `<div class="gm-row">${u.promos.map((p) => `<button class="gm-btn gold" data-promote="${u.id}" data-to="${p}">→ ${esc(R.classInfo(p).name)}</button>`).join("")}</div>` : ""}
-      ${u.kind === "gacha" ? `<div class="gm-row"><span class="gm-mut">Fragments : ${u.fragments}</span>${u.awaken < R.AWAKEN_MAX ? `<button class="gm-btn alt" data-awaken="${u.id}" ${u.fragments >= R.AWAKEN_COST[u.awaken] ? "" : "disabled"} title="Niveau max +5 et stats +5 %">★ Niv. max +5 (${R.AWAKEN_COST[u.awaken]} frag.)</button>` : ""}</div>` : ""}
-    </div>`;
+      </div>`;
+    const bar = `<div class="gm-subtabs">${SUB.map(([id, l]) => `<button data-hsub="${id}" class="${heroSub === id ? "on" : ""}">${esc(l)}</button>`).join("")}</div>`;
+    let body = "";
+    if (heroSub === "equip") body = dollHtml(u);
+    else if (heroSub === "arbre") body = `<div class="gm-row"><button class="gm-btn ${u.treeFree > 0 ? "gold" : "alt"}" data-tree="${u.id}">Ouvrir l'arbre d'éveil${u.treeFree > 0 ? " (" + u.treeFree + " pt)" : ""}</button>${u.treeSum && u.treeSum.element && info && info.tree ? `<span class="gm-style" style="color:${info.tree.elements[u.treeSum.element].color}">Style ${esc(info.tree.elements[u.treeSum.element].name)}</span>` : `<span class="gm-mut">${u.tree.length}/${u.treePoints} pt</span>`}</div>${ascHtml(u)}`;
+    else if (heroSub === "build") body = buildHtml(u);
+    else {
+      const st = u.stats;
+      body = `<div class="gm-stats">${R.STATS.map((k) => `<span title="${esc(STAT_HELP[k])}">${R.STAT_NAMES[k].slice(0, 3)} <b>${st[k]}</b></span>`).join("")}</div>
+        ${skillsHtml(u)}
+        ${u.wskill ? `<div class="gm-skills"><div class="wsk">${u.wskill.icon ? `<img class="gm-skico" src="${ui(u.wskill.icon)}" alt="">` : ""}<b>${esc(u.wskill.name)}</b> <span class="gm-mut">(arme)</span><br><span class="gm-mut">${esc(u.wskill.text)}</span></div></div>` : ""}
+        <details class="gm-help"><summary>À quoi servent les stats ?</summary>${R.STATS.map((k) => `<div>${esc(STAT_HELP[k])}</div>`).join("")}</details>
+        ${u.canPromote ? `<div class="gm-row">${u.promos.map((p) => `<button class="gm-btn gold" data-promote="${u.id}" data-to="${p}">→ ${esc(R.classInfo(p).name)}</button>`).join("")}</div>` : ""}
+        ${u.kind === "gacha" ? `<div class="gm-row"><span class="gm-mut">Fragments : ${u.fragments}</span>${u.awaken < R.AWAKEN_MAX ? `<button class="gm-btn alt" data-awaken="${u.id}" ${u.fragments >= R.AWAKEN_COST[u.awaken] ? "" : "disabled"} title="Niveau max +5 et stats +5 %">★ Niv. max +5 (${R.AWAKEN_COST[u.awaken]} frag.)</button>` : ""}</div>` : ""}`;
+    }
+    return head + bar + `<div class="gm-hbody">${body}</div>`;
   }
+  // EQUIPMENT DOLL: weapon + 4 armour slots around the hero. A slot opens the drawer (sheetHtml)
+  function dollHtml(u) {
+    const AI = info && info.armor;
+    const w = u.weaponId ? V.weapons.find((x) => x.id === u.weaponId) : null;
+    const slot = (key, label, it, img) => it
+      ? `<button class="gm-dslot" data-doll="${key}" style="border-color:${qColor(it)}">${img}<span><b style="color:${qColor(it)}">${esc(it.name)}</b><br><small>${esc(qLabel(it))}</small></span></button>`
+      : `<button class="gm-dslot empty" data-doll="${key}">${img}<span>+ ${esc(label)}</span></button>`;
+    const arm = (sl) => { if (!AI) return ""; const id = u.armor && u.armor[sl], it = id && (V.armors || []).find((a) => a.id === id), d = AI.slots[sl];
+      return slot(sl, d.name, it, itemImg("arm-" + sl + ".png", d.icon, 26)); };
+    const wSlot = w ? slot("weapon", "Arme", w, wIcon(w, 26)) : `<button class="gm-dslot" data-doll="weapon">${u.weaponIcon ? wIcon({ icon: u.weaponIcon, tint: u.weaponTint }, 26) : ic("forge")}<span><b>${esc(u.weaponName)}</b><br><small>arme de base</small></span></button>`;
+    return `<div class="gm-doll"><div class="wide">${wSlot}</div>${arm("casque")}${arm("plastron")}${arm("gants")}${arm("bottes")}</div>
+      <p class="gm-mut">Touche un emplacement pour comparer et changer. Puissance ${u.might}.</p>`;
+  }
+
 
   // ----- awakening tree (Path of Exile size, ~1300 nodes). Data: info.tree (lib/tree.js),
   // the server checks every choice. Drag to move, pinch / wheel / buttons to zoom,
@@ -1244,6 +1340,109 @@ body.mini .gm-snd input{display:none}
       : `<img class="gm-wico" src="${ui("weapon-" + m.type + "-" + R.TIERS[tier].id + ".png")}" alt="" style="width:32px;height:32px">`;
   }
   function compIcon(c, size) { return `<img class="gm-cico" src="${ui(c.icon)}" alt="" style="width:${size || 26}px;height:${size || 26}px;border-color:${FI().rarityColors[c.rarity]}">`; }
+  // ----- BOTTOM SHEET: the doll's comparison drawer, or the detail of an item of the bag -----
+  let sheet = null; // {kind:"doll", unit, slot, pick} | {kind:"item", key}
+  const STAT_SHORT = { might: "puiss.", hit: "préc.", crit: "crit." };
+  const statName = (k) => STAT_SHORT[k] || (R.STAT_NAMES[k] ? R.STAT_NAMES[k] : k);
+  // ▲▼ between the worn item and another one (weapon: might/hit/crit, armour: stats)
+  function diffHtml(cur, it) {
+    const a = (cur && cur.stats) || {}, b = (it && it.stats) || {};
+    const keys = [...new Set(Object.keys(a).concat(Object.keys(b)))].filter((k) => typeof (a[k] || b[k]) === "number");
+    const out = keys.map((k) => [k, (b[k] || 0) - (a[k] || 0)]).filter(([, d]) => d)
+      .map(([k, d]) => `<span class="${d > 0 ? "up" : "dn"}">${d > 0 ? "▲ +" : "▼ "}${d} ${esc(statName(k))}</span>`);
+    return out.length ? out.join(" ") : '<span class="gm-mut">= mêmes stats</span>';
+  }
+  const ownerName = (o) => { const x = o && V.units.find((y) => y.id === o); return x ? x.name : ""; };
+  function dollSheet() {
+    const u = V.units.find((x) => x.id === sheet.unit); if (!u) { sheet = null; return ""; }
+    const AI = info && info.armor;
+    const isW = sheet.slot === "weapon";
+    const list = isW ? V.weapons.filter((w) => w.type === R.forgeTypeOf(u.weaponType)) : (V.armors || []).filter((a) => a.slot === sheet.slot);
+    list.sort((a, b) => (b.unique ? 9 : b.quality) - (a.unique ? 9 : a.quality) || (b.tier || 0) - (a.tier || 0));
+    const curId = isW ? u.weaponId : u.armor && u.armor[sheet.slot];
+    const cur = curId && list.find((x) => x.id === curId);
+    if (sheet.pick === undefined) sheet.pick = curId || "";
+    const title = isW ? "Arme" : AI.slots[sheet.slot].name;
+    const row = (it) => { const on = sheet.pick === it.id;
+      return `<button class="gm-cmp ${on ? "on" : ""}" data-dpick="${it.id}" style="border-color:${on ? qColor(it) : ""}">${isW ? wIcon(it, 32) : itemImg(it.img || "arm-" + it.slot + ".png", it.icon, 32)}<span><b style="color:${qColor(it)}">${esc(it.name)}</b> <small>${esc(qLabel(it))}${it.id === curId ? " · porté" : it.owner ? " · sur " + esc(ownerName(it.owner)) : ""}</small><br>${it.id === curId ? '<span class="gm-mut">' + esc(isW ? `Puiss. ${it.stats.might} · préc. ${it.stats.hit} · crit. ${it.stats.crit}` : it.stext) + "</span>" : diffHtml(cur, it)}
+        ${(it.ptext || []).length ? `<br><small style="color:${qColor(it)}">${it.ptext.map(esc).join(" · ")}</small>` : ""}</span></button>`; };
+    const none = `<button class="gm-cmp ${sheet.pick === "" ? "on" : ""}" data-dpick=""><span><b>${isW ? "Arme de base" : "Rien"}</b><br>${diffHtml(cur, null)}</span></button>`;
+    const same = sheet.pick === (curId || "");
+    return `<div class="gm-sheet"><i class="gm-grip"></i><div class="gm-row" style="justify-content:space-between"><b>${esc(title)} de ${esc(u.name)} : comparer</b><span class="gm-mut">${list.length}</span></div>
+      <div class="gm-cmps">${none}${list.map(row).join("")}</div>
+      <div class="gm-sheet-a"><button class="gm-btn alt" data-sclose="1">Retour</button><button class="gm-btn gold" id="gm-dok" ${same ? "disabled" : ""}>Équiper</button></div></div>`;
+  }
+  // ----- BAG: every weapon, armour piece and jewel in one grid -----
+  let sacFilter = "all";
+  let seen = null; // keys of items the player has already looked at (this browser only)
+  function seenSet() {
+    if (seen) return seen;
+    try { const raw = localStorage.getItem("gm_seen"); if (raw) seen = new Set(JSON.parse(raw)); } catch (e) {}
+    if (!seen) { seen = new Set(bagItems().map((x) => x.key)); saveSeen(); } // first time: nothing is "new"
+    return seen;
+  }
+  function saveSeen() { try { const keep = new Set(bagItems().map((x) => x.key)); localStorage.setItem("gm_seen", JSON.stringify([...seen].filter((k) => keep.has(k)))); } catch (e) {} }
+  function bagItems() {
+    return V.weapons.map((it) => ({ key: "w:" + it.id, t: "w", it }))
+      .concat((V.armors || []).map((it) => ({ key: "a:" + it.id, t: "a", it })))
+      .concat((V.jewels || []).map((it) => ({ key: "j:" + it.id, t: "j", it })));
+  }
+  const newCount = () => { const S = seenSet(); return bagItems().filter((x) => !S.has(x.key)).length; };
+  const bagImg = (x, px) => x.t === "w" ? wIcon(x.it, px) : x.t === "a" ? itemImg(x.it.img || "arm-" + x.it.slot + ".png", x.it.icon, px) : itemImg("jewel.png", "💎", px);
+  function sacView() {
+    const S = seenSet();
+    const F = [["all", "Tout"], ["w", "Armes"], ["a", "Armures"], ["j", "Joyaux"], ["new", "Nouveaux"]];
+    let list = bagItems();
+    if (sacFilter === "new") list = list.filter((x) => !S.has(x.key));
+    else if (sacFilter !== "all") list = list.filter((x) => x.t === sacFilter);
+    const rank = (x) => (x.it.unique ? 9 : x.it.renown ? 6 : 0) + (x.it.quality || 0);
+    list.sort((a, b) => (S.has(a.key) ? 1 : 0) - (S.has(b.key) ? 1 : 0) || rank(b) - rank(a) || (b.it.tier || 0) - (a.it.tier || 0));
+    const nNew = newCount();
+    const cells = list.map((x) => `<button class="gm-cell ${sheet && sheet.key === x.key ? "on" : ""}" data-bag="${x.key}" style="border-color:${qColor(x.it)}" title="${esc(x.it.name)}">${bagImg(x, 34)}
+      ${S.has(x.key) ? "" : '<span class="gm-new">NEW</span>'}${x.it.owner ? '<span class="gm-worn">E</span>' : ""}${x.it.locked ? '<span class="gm-lk">🔒</span>' : ""}${x.it.plus ? `<span class="gm-plus">+${x.it.plus}</span>` : ""}</button>`).join("");
+    const legend = R.QUALITIES.map((q) => [q.color, q.name]).concat([["#ffa94d", "Renommé"], ["#ff8ad8", "Unique"]]);
+    return `<div class="gm-card"><div class="gm-row" style="justify-content:space-between"><h3 style="margin:0">Sac</h3><span class="gm-mut">${V.weapons.length + (V.armors || []).length} / ${(V.weaponMax || 120) * 2} · ${(V.jewels || []).length} joyau(x)</span></div>
+      <div class="gm-chips">${F.map(([id, l]) => `<button data-sacf="${id}" class="${sacFilter === id ? "on" : ""}">${l}${id === "new" && nNew ? " " + nNew : ""}</button>`).join("")}${nNew ? '<button id="gm-seenall">Tout vu ✓</button>' : ""}</div>
+      <div class="gm-grid">${cells || '<span class="gm-mut">Rien ici.</span>'}</div>
+      <div class="gm-legend">${legend.map(([c, l]) => `<span><i style="background:${c}"></i>${esc(l)}</span>`).join("")} <span>E = porté · 🔒 = verrouillé</span></div>
+      <p class="gm-mut">Touche un objet pour le voir, l'équiper, le verrouiller ou le recycler. La Forge sert à en créer.</p></div>`;
+  }
+  function itemSheet() {
+    const x = bagItems().find((y) => y.key === sheet.key); if (!x) { sheet = null; return ""; }
+    const it = x.it, q = qColor(it);
+    const who = it.owner ? ownerName(it.owner) : "";
+    let stats = "", acts = "", equip = "";
+    if (x.t === "w") {
+      stats = `Puissance ${it.stats.might} · Précision ${it.stats.hit} · Critique ${it.stats.crit}${it.eltext ? ` · <b style="color:${EL_COLOR[it.el]}">${esc(it.eltext)}</b>` : ""}${it.skill ? `<br>Compétence : <b>${esc(it.skill.name)}</b>` : ""}${it.unique && it.utext ? "<br>" + esc(it.utext) : ""}`;
+      const can = V.units.filter((u) => R.forgeTypeOf(u.weaponType) === it.type);
+      equip = can.length ? `<select class="gm-sel" id="gm-bequip"><option value="">${who ? "Porté par " + esc(who) + " · changer…" : "Équiper sur…"}</option>${can.filter((u) => u.id !== it.owner).map((u) => `<option value="${u.id}">${esc(u.name)}</option>`).join("")}</select>` : '<span class="gm-mut">Aucun héros ne manie ce type.</span>';
+      const uc = it.plus < R.MAX_PLUS ? R.upgradeCost(it) : null;
+      acts = `${uc ? `<button class="gm-btn alt" data-upgrade="${it.id}" ${canPay(uc) ? "" : "disabled"}>+1 (${costText(uc)})</button>` : ""}${it.unique ? "" : `<button class="gm-btn alt" data-lock="${it.id}">${it.locked ? "🔒 Déverrouiller" : "🔓 Verrouiller"}</button>`}${it.unique || it.locked ? "" : `<button class="gm-btn alt" data-scrap="${it.id}">Recycler</button>`}`;
+    } else if (x.t === "a") {
+      stats = esc(it.stext);
+      equip = `<select class="gm-sel" id="gm-bequip"><option value="">${who ? "Portée par " + esc(who) + " · changer…" : "Équiper sur…"}</option>${V.units.filter((u) => u.id !== it.owner).map((u) => `<option value="${u.id}">${esc(u.name)}</option>`).join("")}</select>`;
+      acts = `${it.upcost ? `<button class="gm-btn alt" data-aup="${it.id}" ${canPay(it.upcost) ? "" : "disabled"}>+1 (${costText(it.upcost)})</button>` : ""}${it.unique ? "" : `<button class="gm-btn alt" data-alock="${it.id}">${it.locked ? "🔒 Déverrouiller" : "🔓 Verrouiller"}</button>`}${it.unique || it.locked ? "" : `<button class="gm-btn alt" data-ascrap="${it.id}">Recycler</button>`}`;
+    } else {
+      stats = it.rtext ? "◎ " + esc(it.rtext) : (it.ptext || []).map(esc).join(" · ");
+      equip = '<span class="gm-mut">Se place dans un emplacement Joyau de l\'arbre d\'éveil.</span>';
+      acts = `<button class="gm-btn alt" data-jscrap="${it.id}">Briser (cristal)</button>`;
+    }
+    return `<div class="gm-sheet" style="border-color:${q}"><i class="gm-grip"></i>
+      <div class="gm-row" style="align-items:center">${bagImg(x, 44)}<div style="min-width:0"><b style="color:${q}">${esc(it.name)}${it.plus ? " +" + it.plus : ""}</b><br><small>${esc(x.t === "j" ? (R.QUALITIES[it.quality] || {}).name || "" : qLabel(it))}${who ? " · " + (x.t === "j" ? "sur " : "porté par ") + esc(who) : ""}</small></div></div>
+      <div class="gm-mut">${stats}</div>
+      ${x.t !== "j" && (it.ptext || []).length ? `<div style="color:${q}">${it.ptext.map(esc).join("<br>")}</div>` : ""}
+      ${(it.etext || []).length ? `<div class="gm-mut">✨ ${it.etext.map((e) => esc(e.name + " " + e.roman)).join(" · ")}</div>` : ""}
+      <div class="gm-row">${equip}</div>
+      <div class="gm-sheet-a">${acts}<button class="gm-btn alt" data-sclose="1">Fermer</button></div></div>`;
+  }
+  function sheetHtml() {
+    if (!sheet) return "";
+    const h = sheet.kind === "doll" ? (tab === "equipe" ? dollSheet() : "") : (tab === "sac" ? itemSheet() : "");
+    if (!h) return "";
+    const anim = !sheet.shown; sheet.shown = true; // slide in once, not at every refresh
+    return `<div class="gm-veil" data-sclose="1"></div>${anim ? h.replace('class="gm-sheet"', 'class="gm-sheet anim"') : h}`;
+  }
+
   function forgeView() {
     const FD = FI();
     if (!FD) return `<div class="gm-card"><h3>Forge</h3><p class="gm-mut">Chargement…</p></div>`;
@@ -1556,6 +1755,29 @@ body.mini .gm-snd input{display:none}
     const wf = $("#gm-wfree"); if (wf) wf.onchange = () => { wFree = wf.checked; saveWList(); render(); };
     const sa = $("#gm-scrapall"); if (sa) sa.onclick = () => { if (!scrapCount(1)) return toast("Aucune arme à recycler."); if (sa.dataset.armed) send("scrapAll", { quality: 1 }); else { sa.dataset.armed = "1"; sa.textContent = `Sûr ? ${scrapCount(1)} arme(s) recyclée(s)`; } };
     all("[data-lock]", (b) => { b.onclick = () => send("lock", { id: b.dataset.lock }); });
+    // heroes, bag, bottom sheet
+    all("[data-hsel]", (b) => { b.onclick = () => { heroSel = b.dataset.hsel; sheet = null; saveHero(); render(); sfx("tap", { vol: 0.4 }); }; });
+    all("[data-hsub]", (b) => { b.onclick = () => { heroSub = b.dataset.hsub; saveHero(); render(); }; });
+    all("[data-doll]", (b) => { b.onclick = () => { sheet = { kind: "doll", unit: heroSel, slot: b.dataset.doll }; render(); sfx("tap", { vol: 0.4 }); }; });
+    all("[data-dpick]", (b) => { b.onclick = () => { sheet.pick = b.dataset.dpick; render(); }; });
+    all("[data-sclose]", (b) => { b.onclick = () => { sheet = null; render(); }; });
+    const dok = $("#gm-dok"); if (dok) dok.onclick = () => {
+      const sh = sheet; sheet = null; sfx("equip");
+      if (sh.slot === "weapon") send("equip", { unitId: sh.unit, weaponId: sh.pick || null });
+      else send("equipArmor", { unitId: sh.unit, slot: sh.slot, id: sh.pick || null });
+      render();
+    };
+    all("[data-bag]", (b) => { b.onclick = () => { const k = b.dataset.bag; sheet = { kind: "item", key: k }; seenSet().add(k); saveSeen(); render(); sfx("tap", { vol: 0.4 }); }; });
+    all("[data-sacf]", (b) => { b.onclick = () => { sacFilter = b.dataset.sacf; render(); }; });
+    const sva = $("#gm-seenall"); if (sva) sva.onclick = () => { bagItems().forEach((x) => seenSet().add(x.key)); saveSeen(); render(); };
+    const beq = $("#gm-bequip"); if (beq) beq.onchange = () => {
+      const x = sheet && bagItems().find((y) => y.key === sheet.key); if (!x || !beq.value) return;
+      sfx("equip");
+      if (x.t === "w") send("equip", { unitId: beq.value, weaponId: x.it.id });
+      else send("equipArmor", { unitId: beq.value, slot: x.it.slot, id: x.it.id });
+    };
+    const jo = $("#gm-jopen"); if (jo) jo.onclick = () => { journalOpen = !journalOpen; render(); };
+    const mpb = $("#gm-maps"); if (mpb) mpb.onclick = () => { mapsOpen = !mapsOpen; render(); };
     all("[data-logtab]", (b) => { b.onclick = () => { logTab = b.dataset.logtab; render(); }; });
     const ma = $("#gm-mapagain"); if (ma) ma.onclick = () => { const L = V.dungeon.maps.last; mapTier = L.tier; mapMods.clear(); L.mods.forEach((m) => mapMods.add(m)); send("mapStart", { tier: L.tier, mods: L.mods }); };
     all("[data-scrap]", (b) => { b.onclick = () => { if (b.dataset.armed) send("scrap", { id: b.dataset.scrap }); else { b.dataset.armed = "1"; b.textContent = "Sûr ?"; } }; });

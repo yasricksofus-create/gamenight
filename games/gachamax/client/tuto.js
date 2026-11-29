@@ -36,7 +36,7 @@
         h: im("ench-core.png", "gt-chest", "left:42%;top:30%") + fly("jewel.png", 45, 35, 10, 10, 0.6) + fly("arm-casque.png", 45, 35, 80, 10, 0.9) + fly("ench-scroll.png", 45, 35, 12, 75, 1.2) + fly("comp-cristal.png", 45, 35, 80, 72, 1.5) },
     ] },
     equipe: { title: "Héros et arbre d'éveil", steps: () => [
-      { t: "1 <b>point d'arbre</b> par niveau, +5 par éveil. Une <b>★</b> sur l'onglet Équipe = des points à dépenser !",
+      { t: "1 <b>point d'arbre</b> par niveau, +5 par éveil. Une <b>★</b> sur l'onglet Héros = des points à dépenser !",
         h: card("Diddy · Niv. 24", ["Arbre d'éveil (3 pt) ★"], 30, 25, 0) + pop("+1 point", 42, 15, 1, "#ffc94a") },
       { t: "Touche un nœud : le <b>chemin</b> s'allume. « Prendre » dépense un point par nœud du chemin.",
         h: node("start", 10, 45) + line(14, 48, 34, 38, 0.3) + node("small", 34, 35, 0.3) + line(38, 38, 58, 48, 0.6) + node("small", 58, 45, 0.6) + line(62, 48, 80, 38, 0.9) + node("notable", 80, 33, 0.9) + btn("Prendre (3 points)", 30, 75, 1.4) },
