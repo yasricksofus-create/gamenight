@@ -1000,9 +1000,21 @@ body.mini .gm-snd input{display:none}
   // same shortest path as the server (lib/tree.js pathTo), on indexes
   let treeWeapon = null; // weapon group of the unit whose tree is open
   const nodeAllowed = (n) => !n.weapon || n.weapon === treeWeapon;
+  // nodes inside the circle of a "Fil d'espoir" radius jewel: taken with no link (server: lib/save.js freeNodes)
+  function treeFree() {
+    const u = V.units.find((x) => x.id === treeOpen), out = new Set();
+    if (!u || !TD) return out;
+    Object.entries(u.jewels || {}).forEach(([sock, jid]) => {
+      const j = (V.jewels || []).find((x) => x.id === jid), n = TD.byId[sock];
+      if (!j || !j.radius || j.radius.kind !== "fil" || !n || !u.tree.includes(sock)) return;
+      TD.nodes.forEach((m) => { if (m !== n && m.kind !== "start" && Math.hypot(m.x - n.x, m.y - n.y) <= j.rpx) out.add(m.i); });
+    });
+    return out;
+  }
   function treePath(owned, target) {
     const D = TD, t = D.nodes[target];
     if (!t || t.kind === "start" || owned.has(target) || !nodeAllowed(t)) return null;
+    if (treeFree().has(target)) return [target];
     const next = new Map([[target, -1]]), q = [target];
     while (q.length) {
       const cur = q.shift();
@@ -1140,7 +1152,13 @@ body.mini .gm-snd input{display:none}
           labels += `<text class="${n.kind === "keystone" || n.kind === "start" ? "k" : "n"}" x="${n.x}" y="${n.y + r * 1.1 + 16}" text-anchor="middle" font-size="${n.kind === "keystone" ? 22 : 13}" fill="${o ? "#fff" : locked ? "#6a6590" : "#b5b0e0"}" font-family="'Press Start 2P',monospace">${words.map((w, i) => `<tspan x="${n.x}" dy="${i ? (n.kind === "keystone" ? 26 : 16) : 0}">${esc(w)}</tspan>`).join("")}</text>`;
         }
       });
-      ov.querySelector("svg").innerHTML = `<path d="${dim}" stroke="#4a4580" stroke-width="2" vector-effect="non-scaling-stroke" fill="none"/><path d="${gold}" stroke="#e0b04a" stroke-width="4" vector-effect="non-scaling-stroke" fill="none"/><path d="${wpath}" stroke="#fff" stroke-width="3" stroke-dasharray="6 5" vector-effect="non-scaling-stroke" fill="none"/>${dots}${labels}`;
+      // radius jewels: their circle on the tree (lib/armor.js RADIUS)
+      let circles = "";
+      Object.entries(u.jewels || {}).forEach(([sock, jid]) => {
+        const j = (V.jewels || []).find((x) => x.id === jid), n = D.byId[sock];
+        if (j && j.rpx && n) circles += `<circle cx="${n.x}" cy="${n.y}" r="${j.rpx}" fill="rgba(176,103,255,.10)" stroke="#b067ff" stroke-width="2" stroke-dasharray="8 6" vector-effect="non-scaling-stroke" opacity="${owned.has(n.i) ? 1 : 0.4}"/>`;
+      });
+      ov.querySelector("svg").innerHTML = circles + `<path d="${dim}" stroke="#4a4580" stroke-width="2" vector-effect="non-scaling-stroke" fill="none"/><path d="${gold}" stroke="#e0b04a" stroke-width="4" vector-effect="non-scaling-stroke" fill="none"/><path d="${wpath}" stroke="#fff" stroke-width="3" stroke-dasharray="6 5" vector-effect="non-scaling-stroke" fill="none"/>${dots}${labels}`;
       setView();
     }
     // bottom panel
@@ -1179,7 +1197,7 @@ body.mini .gm-snd input{display:none}
     const list = (V.jewels || []).slice().sort((a, b) => b.quality - a.quality);
     const j = list.find((x) => x.id === cur);
     return `<div class="gm-row"><select class="gm-sel" id="gm-tjewel"><option value="">— aucun joyau —</option>${list.map((x) => `<option value="${x.id}" ${x.id === cur ? "selected" : ""}>${esc(x.name)} (${esc(QNAME(x.quality))})${x.owner && x.id !== cur ? " — pris" : ""}</option>`).join("")}</select></div>
-      ${j ? `<span class="gm-mut">${j.ptext.map(esc).join(" · ")}</span>` : list.length ? "" : `<span class="gm-mut">Aucun joyau : ils tombent dans les coffres des cartes et sur les gardiens.</span>`}`;
+      ${j ? `<span class="gm-mut">${j.rtext ? "◎ " + esc(j.rtext) : j.ptext.map(esc).join(" · ")}</span>` : list.length ? "" : `<span class="gm-mut">Aucun joyau : ils tombent dans les coffres des cartes et sur les gardiens.</span>`}`;
   }
 
   // ----- mine -----
@@ -1373,7 +1391,7 @@ body.mini .gm-snd input{display:none}
         ${AI.sets.map((st) => { const have = V.armors.filter((a) => a.set === st.id).length; return `<div><b style="color:#ff8ad8">${esc(st.name)}</b> <span class="gm-mut">(${have}/4)</span><br><span class="gm-mut">2 pièces : ${esc(st.bonus[2])}<br>4 pièces : ${esc(st.bonus[4])}</span></div>`; }).join("")}</div>
       <div class="gm-card"><h3>Joyaux (${(V.jewels || []).length})</h3><p class="gm-mut">Se placent dans les emplacements « Joyau » de l'arbre d'éveil (touche l'emplacement une fois pris). Coffres des cartes et gardiens.</p>
         ${(V.jewels || []).slice().sort((a, b) => b.quality - a.quality).map((j) => { const q = R.QUALITIES[j.quality] || R.QUALITIES[0], o = j.owner ? V.units.find((x) => x.id === j.owner) : null;
-          return `<div class="gm-unit" style="margin-bottom:6px">${itemImg("jewel.png", "💎", 18)} <b style="color:${q.color}">${esc(j.name)}</b> <span class="gm-mut">${esc(q.name)}${o ? " · sur " + esc(o.name) : ""}</span><br><span class="gm-mut">${j.ptext.map(esc).join(" · ")}</span>
+          return `<div class="gm-unit" style="margin-bottom:6px">${itemImg("jewel.png", "💎", 18)} <b style="color:${q.color}">${esc(j.name)}</b> <span class="gm-mut">${esc(q.name)}${o ? " · sur " + esc(o.name) : ""}</span><br><span class="gm-mut">${j.rtext ? "◎ " + esc(j.rtext) : j.ptext.map(esc).join(" · ")}</span>
             <div class="gm-row"><button class="gm-btn alt" data-jscrap="${j.id}">Briser (cristal)</button></div></div>`; }).join("") || '<span class="gm-mut">Aucun joyau pour l\'instant.</span>'}</div>
       <div class="gm-card"><h3>Tes armures (${V.armors.length}/${V.weaponMax || 120})</h3>
         <div class="gm-row"><button class="gm-btn alt" id="gm-ascrapall">Recycler les Communes et Peu communes libres (${cheap})</button></div>

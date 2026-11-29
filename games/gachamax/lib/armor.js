@@ -114,9 +114,64 @@ function makeJewel(id, quality, r) {
 }
 const randomJewel = (id, why, r, mapTier) => makeJewel(id, require("./loot").rollQualityFor(why, r, mapTier || 0), r);
 const jewelFx = (j) => (j && Array.isArray(j.passives) ? j.passives.filter((id) => PS.BY_ID[id]).map((id) => ({ passive: id, pk: Math.round((1 + 0.1 * (j.quality || 0)) * 10) / 10 })) : []);
+// RADIUS JEWELS (as in PoE): in a taken socket they draw a circle on the tree and change the
+// TAKEN nodes inside it. j.radius = { kind, size, from?, to?, fam? }.
+//   conv: the "from" stat of the nodes in the circle is also given in "to"
+//   amp: +50 % to the passives of the notables in the circle
+//   cont: a passive of family "fam", stronger with each passive node in the circle
+//   echo: +2 % damage per taken node in the circle
+//   fil: the nodes in the circle can be taken without being linked (lib/tree.js clean/pathTo)
+const RADIUS = { petit: 120, moyen: 170, grand: 230 };
+const RADIUS_KINDS = { conv: "Conversion", amp: "Amplification", cont: "Contagion", echo: "Écho", fil: "Fil d'espoir" };
+const CONV_PAIRS = [["str", "mag"], ["mag", "str"], ["def", "str"], ["spd", "lck"], ["res", "mag"], ["skl", "str"], ["hp", "def"]];
+const CONT = { feu: "feu-ignition", poison: "poi-lame", sang: "sang-scie", ombre: "om-pacte", gel: "gel-peau" };
+function makeRadiusJewel(id, quality, r) {
+  const kinds = Object.keys(RADIUS_KINDS), kind = kinds[Math.floor(r() * kinds.length)];
+  const size = quality >= 4 ? "grand" : quality >= 3 ? "moyen" : "petit";
+  const rad = { kind, size };
+  if (kind === "conv") { const p = CONV_PAIRS[Math.floor(r() * CONV_PAIRS.length)]; rad.from = p[0]; rad.to = p[1]; }
+  if (kind === "cont") { const f = Object.keys(CONT); rad.fam = f[Math.floor(r() * f.length)]; }
+  return { id, jewel: true, quality, passives: [], radius: rad };
+}
+const randomRadiusJewel = (id, why, r, mapTier) => makeRadiusJewel(id, Math.max(2, require("./loot").rollQualityFor(why, r, mapTier || 0)), r);
+function radiusText(rad) {
+  const SN = R.STAT_NAMES, k = rad.kind, size = { petit: "petit", moyen: "moyen", grand: "grand" }[rad.size] + " cercle";
+  if (k === "conv") return `${size} : la ${SN[rad.from]} des nœuds pris dedans compte aussi en ${SN[rad.to]}`;
+  if (k === "amp") return `${size} : +50 % aux passifs des nœuds pris dedans`;
+  if (k === "cont") { const p = PS.BY_ID[CONT[rad.fam]]; return `${size} : « ${p ? p.name : rad.fam} » en plus, plus fort par nœud à passif pris dedans`; }
+  if (k === "echo") return `${size} : +2 % de dégâts par nœud pris dedans`;
+  return `${size} : les nœuds dedans se prennent sans être reliés`;
+}
+// the nodes of the tree inside the circle of a socket
+function inRadius(socketId, size) {
+  const T = require("./tree"), s = T.byId[socketId], R2 = RADIUS[size] || RADIUS.petit;
+  if (!s) return [];
+  return T.NODES.filter((n) => n.id !== socketId && n.kind !== "start" && Math.hypot(n.x - s.x, n.y - s.y) <= R2).map((n) => n.id);
+}
+// tree fx of a radius jewel set in a socket, for the taken nodes (attrs: the PoE2 choices)
+function radiusFx(j, socketId, taken, attrs) {
+  if (!j || !j.radius) return [];
+  const T = require("./tree"), rad = j.radius, set = new Set(taken || []);
+  const inside = inRadius(socketId, rad.size).filter((id) => set.has(id)).map((id) => T.byId[id]);
+  const out = [];
+  if (rad.kind === "conv") {
+    let sum = 0;
+    inside.forEach((n) => { sum += ((n.fx && n.fx.stats) || {})[rad.from] || 0; if (n.attr && (attrs || {})[n.id] === rad.from) sum += rad.from === "hp" ? 10 : 5; });
+    if (sum) out.push({ stats: { [rad.to]: sum } });
+  } else if (rad.kind === "amp") {
+    inside.forEach((n) => { if (n.fx && n.fx.passive) out.push({ passive: n.fx.passive, pk: 0.5 * (n.fx.pk || 1), src: "joyau" }); });
+  } else if (rad.kind === "cont") {
+    const n = inside.filter((x) => x.fx && x.fx.passive).length;
+    if (n) out.push({ passive: CONT[rad.fam], pk: Math.min(2, 0.5 + 0.25 * n), src: "joyau" });
+  } else if (rad.kind === "echo") {
+    if (inside.length) out.push({ dmg: 2 * inside.length });
+  }
+  return out;
+}
 function jewelName(j) {
+  if (j.radius) return `Joyau à rayon · ${RADIUS_KINDS[j.radius.kind]}${j.radius.kind === "conv" ? " (" + R.STAT_NAMES[j.radius.from] + " → " + R.STAT_NAMES[j.radius.to] + ")" : ""}`;
   const p = PS.BY_ID[(j.passives || [])[0]], fam = p ? PS.FAMILIES[p.fam[0]] : null;
   return `Joyau ${fam ? "de " + fam.name.toLowerCase() : ""} (${(j.passives || []).length} passif${(j.passives || []).length > 1 ? "s" : ""})`;
 }
 
-module.exports = { makeJewel, randomJewel, jewelFx, jewelName, D, SLOT_IDS, KIND_IDS, stats, statText, make, random, uniquePiece, allUniques, name, passiveFx, wornStats, normalize, cost, upgradeCost, info };
+module.exports = { RADIUS, RADIUS_KINDS, makeRadiusJewel, randomRadiusJewel, radiusText, inRadius, radiusFx, makeJewel, randomJewel, jewelFx, jewelName, D, SLOT_IDS, KIND_IDS, stats, statText, make, random, uniquePiece, allUniques, name, passiveFx, wornStats, normalize, cost, upgradeCost, info };

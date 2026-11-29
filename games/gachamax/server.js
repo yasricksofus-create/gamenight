@@ -296,7 +296,7 @@ const ACTIONS = {
     const free = T.points(u) - own.tree.length;
     if (free <= 0) return "Plus de point : 1 point par niveau (+5 par éveil).";
     // the whole shortest path to the node (from the start or a node already taken)
-    const path = T.pathTo(u.cls, own.tree, p.node);
+    const path = T.pathTo(u.cls, own.tree, p.node, SV.freeNodes(s, own));
     if (!path) return "Ce nœud ne peut pas être pris.";
     if (path.length > free) return `Il faut ${path.length} points pour y aller (tu en as ${free}).`;
     path.forEach((id) => own.tree.push(id));

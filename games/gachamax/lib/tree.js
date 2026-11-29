@@ -454,9 +454,11 @@ function canTake(cls, taken, id) {
   return n.links.some((l) => l === start || taken.includes(l));
 }
 // shortest list of nodes to take to reach `id` (like PoE: click far away, the path is taken)
-function pathTo(cls, taken, id) {
+// free: node ids that need no link (radius jewel "Fil d'espoir", lib/armor.js)
+function pathTo(cls, taken, id, free) {
   const n = byId[id];
   if (!n || n.kind === "start" || taken.includes(id) || !allowed(cls, n)) return null;
+  if (free && free.has(id)) return [id];
   const owned = new Set(taken.concat([startOf(cls)]));
   // search from the target back toward what the unit owns; other classes' starts are walls
   const next = { [id]: null }, q = [id];
@@ -472,9 +474,11 @@ function pathTo(cls, taken, id) {
   return null;
 }
 // keep only nodes that form a path from the start (old save, changed tree...)
-function clean(cls, taken) {
+function clean(cls, taken, free) {
   const want = new Set((taken || []).filter((id) => byId[id] && byId[id].kind !== "start" && allowed(cls, byId[id])));
   const out = [], seen = new Set([startOf(cls)]), queue = [startOf(cls)];
+  // free nodes (Fil d'espoir) count as linked; the tree can grow from them
+  if (free) free.forEach((id) => { if (want.has(id) && !seen.has(id)) { seen.add(id); out.push(id); queue.push(id); } });
   while (queue.length) {
     const id = queue.shift();
     byId[id].links.forEach((l) => { if (!seen.has(l) && want.has(l)) { seen.add(l); out.push(l); queue.push(l); } });

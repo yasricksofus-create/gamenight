@@ -138,9 +138,10 @@ function normalize(s, now) {
   });
   // awakening tree: a list of node ids, always a connected path within the unit's points
   const fixTree = (u, cls, kind) => {
-    u.tree = TREE.clean(cls, Array.isArray(u.tree) ? u.tree : []);
+    const free = freeNodes(s, u);
+    u.tree = TREE.clean(cls, Array.isArray(u.tree) ? u.tree : [], free);
     const pts = TREE.points({ cls, level: u.level, kind, awaken: u.awaken });
-    if (u.tree.length > pts) u.tree = TREE.clean(cls, u.tree.slice(0, pts));
+    if (u.tree.length > pts) u.tree = TREE.clean(cls, u.tree.slice(0, pts), free);
   };
   s.chars.forEach((c) => fixTree(c, c.cls, "created"));
   s.gacha.forEach((g) => { const e = rosterById(g.rosterId); if (e) fixTree(g, e.cls, "gacha"); });
@@ -158,6 +159,17 @@ function addLog(s, text, now) {
 // unspent awakening-tree points of the team (to tell the player)
 function freePoints(s) {
   return teamUnits(s).reduce((a, u) => { const src = unitSources(s).find((x) => x.id === u.id); return a + (src ? Math.max(0, TREE.points(src) - (src.tree || []).length) : 0); }, 0);
+}
+// nodes a hero may take without a link: inside the circle of a "Fil d'espoir" radius jewel
+// set in one of its TAKEN sockets (lib/armor.js)
+function freeNodes(s, rec) {
+  const out = new Set();
+  Object.entries((rec && rec.jewels) || {}).forEach(([sock, jid]) => {
+    if (!(rec.tree || []).includes(sock)) return;
+    const j = (s.jewels || []).find((x) => x.id === jid);
+    if (j && j.radius && j.radius.kind === "fil") ARMOR.inRadius(sock, j.radius.size).forEach((id) => out.add(id));
+  });
+  return out;
 }
 // enchantments of an item, for the phone
 const ROMAN = ["", "I", "II", "III", "IV", "V"];
@@ -208,7 +220,12 @@ function withGear(s, baseStats, tree, cls, weaponId, armorMap, rec) {
   const extra = FORGE.passiveFx(w).map(tag("arme")).concat(ARMOR.passiveFx(pieces).map(tag("armure")));
   if (w && w.unique && w.upassive) extra.push({ passive: w.upassive, pk: 1 + 0.05 * (w.plus || 0), src: "arme" });
   // jewels in the TAKEN sockets of the tree
-  if (rec && rec.jewels) Object.entries(rec.jewels).forEach(([sock, jid]) => { if ((tree || []).includes(sock)) ARMOR.jewelFx((s.jewels || []).find((j) => j.id === jid)).forEach((fx) => extra.push(Object.assign(fx, { src: "joyau" }))); });
+  if (rec && rec.jewels) Object.entries(rec.jewels).forEach(([sock, jid]) => {
+    if (!(tree || []).includes(sock)) return;
+    const j = (s.jewels || []).find((x) => x.id === jid);
+    ARMOR.jewelFx(j).forEach((fx) => extra.push(Object.assign(fx, { src: "joyau" })));
+    ARMOR.radiusFx(j, sock, tree, rec.attrs).forEach((fx) => extra.push(fx)); // radius jewels
+  });
   // ascendance nodes
   if (rec && rec.asc && rec.asc.id && ASC.byId[rec.asc.id]) { const A = ASC.byId[rec.asc.id]; rec.asc.nodes.forEach((nid) => { const n = A.nodes.find((x) => x.id === nid); if (n) extra.push({ passive: n.passive, pk: n.k, src: "ascendance" }); }); }
   const t = TREE.apply(base, tree, extra, rec && rec.attrs);
@@ -346,7 +363,7 @@ function view(s, now) {
       skill: sk ? { name: sk.name, text: R.skillText(sk, {}, 0).replace(/ \(\+0\)/g, "") } : null,
       ptext: FORGE.passiveFx(Object.assign({}, w, { ench: [] })).concat(w.unique && w.upassive ? [{ passive: w.upassive }] : []).map((fx) => TREE.fxText(fx)), eltext: w.el ? R.ELEMENT_NAMES[w.el] : null, etext: enchView(w) }); }),
     ench: s.ench, dummy: s.lastDummy || null,
-    jewels: (s.jewels || []).map((j) => Object.assign({}, j, { name: ARMOR.jewelName(j), owner: (src.find((u) => Object.values(u.jewels || {}).includes(j.id)) || {}).id || null,
+    jewels: (s.jewels || []).map((j) => Object.assign({}, j, { name: ARMOR.jewelName(j), rtext: j.radius ? ARMOR.radiusText(j.radius) : null, rpx: j.radius ? ARMOR.RADIUS[j.radius.size] : 0, owner: (src.find((u) => Object.values(u.jewels || {}).includes(j.id)) || {}).id || null,
       ptext: ARMOR.jewelFx(j).map((fx) => TREE.fxText(fx)) })),
     armors: (s.armors || []).map((a) => { const st = ARMOR.stats(a);
       return Object.assign({}, a, { name: ARMOR.name(a), icon: ARMOR.D.SLOTS[a.slot].icon, img: "arm-" + a.slot + ".png", stats: st, stext: ARMOR.statText(st),
@@ -370,4 +387,4 @@ function view(s, now) {
   };
 }
 
-module.exports = { dropRenown, ASC, ARMOR, freePoints, capWeapons, WEAPON_MAX, FORGE, TREE, UNIQUES, dropUnique, activeEvents, grantUnit, secretRoll, emptySave, normalize, advance, fight, view, unitSources, teamUnits, rosterById, ROSTER, uid, rngOf, addLog, bumpDaily, refreshDaily, weaponOf, SAVE_VERSION };
+module.exports = { freeNodes, dropRenown, ASC, ARMOR, freePoints, capWeapons, WEAPON_MAX, FORGE, TREE, UNIQUES, dropUnique, activeEvents, grantUnit, secretRoll, emptySave, normalize, advance, fight, view, unitSources, teamUnits, rosterById, ROSTER, uid, rngOf, addLog, bumpDaily, refreshDaily, weaponOf, SAVE_VERSION };

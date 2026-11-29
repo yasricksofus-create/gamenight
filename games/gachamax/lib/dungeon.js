@@ -330,7 +330,8 @@ function finishMap(s, H, now, won) {
   const box = LOOT.chest(m.tier, loot, ZONES.indexOf(zoneOf(m.floor)), r);
   const w = LOOT.randomWeapon(H.uid(s, "w"), "chest", r, m.tier, m.floor);
   const arm = r() < 0.5 ? ARMOR.random(H.uid(s, "a"), "chest", r, m.tier, m.floor) : null; // 1 chest in 2: an armour piece
-  const jw = r() < 0.35 + 0.03 * m.tier ? ARMOR.randomJewel(H.uid(s, "j"), "chest", r, m.tier) : null; // a jewel for the tree sockets
+  const jw = m.tier >= 3 && r() < 0.15 ? ARMOR.randomRadiusJewel(H.uid(s, "j"), "chest", r, m.tier) // a radius jewel (palier 3+)
+    : r() < 0.35 + 0.03 * m.tier ? ARMOR.randomJewel(H.uid(s, "j"), "chest", r, m.tier) : null; // a jewel for the tree sockets
   done();
   if (jw) { s.jewels.push(jw); H.addLog(s, `Joyau trouvé dans le coffre : ${ARMOR.jewelName(jw)} (${R.QUALITIES[jw.quality].name}) !`, now); }
   giveEnch(s, H, { scrolls: 1 + Math.floor(m.tier / 2), chaos: 0.35 + 0.05 * m.tier, seal: 0.2, core: 0.08 + 0.02 * m.tier }, now);

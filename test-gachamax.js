@@ -563,6 +563,32 @@ const unit = (cls, lvl, extra) => R.makeUnit(Object.assign({ id: cls + lvl, name
     assert.ok(s.log.some((l) => /^RENOMMÉ/.test(l.text)));
   });
 
+  await test("radius jewels: conversion, amplification, contagion, echo, Fil d'espoir", async () => {
+    const t0 = Date.parse("2027-09-01T00:00:00Z");
+    const s = SV.normalize(SV.emptySave(t0), t0);
+    SV.grantUnit(s, SV.rosterById("g457"), t0); const g = s.gacha[0]; s.team = [g.id]; g.level = 99; g.awaken = 5;
+    const T = SV.TREE, A = SV.ARMOR, cls = SV.rosterById(g.rosterId).cls;
+    const sock = T.NODES.filter((n) => n.socket).map((n) => ({ n, p: T.pathTo(cls, [], n.id) })).filter((x) => x.p).sort((a, b) => a.p.length - b.p.length)[0];
+    g.tree = sock.p.slice();
+    // take everything around the socket that can be reached
+    A.inRadius(sock.n.id, "grand").forEach((id) => { const p = T.pathTo(cls, g.tree, id); if (p && p.length < 6) p.forEach((x) => g.tree.push(x)); });
+    const inside = A.inRadius(sock.n.id, "grand").filter((id) => g.tree.includes(id));
+    assert.ok(inside.length > 0, "some nodes taken inside the circle");
+    const base = SV.unitSources(s)[0];
+    const echo = { id: "je", jewel: true, quality: 4, passives: [], radius: { kind: "echo", size: "grand" } };
+    s.jewels.push(echo); g.jewels = { [sock.n.id]: "je" };
+    assert.strictEqual(SV.unitSources(s)[0].perks.dmg || 0, (base.perks.dmg || 0) + 2 * inside.length);
+    // contagion: a passive of its family
+    s.jewels.push({ id: "jc", jewel: true, quality: 4, passives: [], radius: { kind: "cont", size: "grand", fam: "feu" } }); g.jewels = { [sock.n.id]: "jc" };
+    if (inside.some((id) => T.byId[id].fx.passive)) assert.ok(SV.unitSources(s)[0].perks.pass.some((x) => x.id === "feu-ignition"));
+    // fil d'espoir: a node inside the circle with no link can be taken directly
+    s.jewels.push({ id: "jf", jewel: true, quality: 4, passives: [], radius: { kind: "fil", size: "grand" } }); g.jewels = { [sock.n.id]: "jf" };
+    const lonely = A.inRadius(sock.n.id, "grand").find((id) => !g.tree.includes(id) && T.byId[id].kind !== "start" && T.allowed(cls, T.byId[id]) && !T.canTake(cls, g.tree, id));
+    if (lonely) { assert.ok(!GM.ACTIONS.treeTake(s, { id: g.id, node: lonely }, t0)); assert.ok(g.tree.includes(lonely)); SV.normalize(s, t0); assert.ok(g.tree.includes(lonely), "kept by clean"); }
+    const v = SV.view(s, t0).jewels.find((j) => j.id === "jf"); assert.ok(v.rtext && v.rpx > 0);
+    assert.ok(A.makeRadiusJewel("x", 3, R.rng(1)).radius.size === "moyen");
+  });
+
   await test("forge: craft, wait, the weapon appears; equip only on the right class", async () => {
     const t0 = Date.now();
     const s = SV.emptySave(t0);

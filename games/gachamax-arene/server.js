@@ -269,6 +269,8 @@ function finishBattle(api, room) {
           // real loot: boss components (2 + its level), better with the boss level (lib/loot.js)
           const LOOT = require("../gachamax/lib/loot"), FORGE = SV.FORGE;
           const rr = R.rng((Date.now() ^ (pid.length * 7919)) >>> 0);
+          // a radius jewel for the tree (lib/armor.js), 15 %
+          if (rr() < 0.15) { const rj = SV.ARMOR.randomRadiusJewel("j" + Date.now().toString(36) + pid.length, "chest", rr, 3); save.jewels = save.jewels || []; save.jewels.push(rj); perPlayer[p.id].rewards.push("Joyau à rayon : " + SV.ARMOR.jewelName(rj)); }
           for (let i = 0; i < 2 + (B.level || 1); i++) {
             const id = LOOT.pickComponent(LOOT.rollRarity("boss", rr, B.level || 1, 30), 3, rr, { boss: true, map: true });
             save.comps[id] = (save.comps[id] || 0) + 1;
