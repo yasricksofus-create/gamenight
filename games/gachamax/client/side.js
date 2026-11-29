@@ -238,6 +238,41 @@
 .gm-plus{position:absolute;left:3px;top:1px;color:#ffc94a;font-size:.4rem!important}
 .gm-legend{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:8px;color:#a39fcc}
 .gm-legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:3px;vertical-align:-1px}
+/* QOL: codex, glossary, settings, report, news */
+.gm-kw{text-decoration:underline dotted #ffc94a;text-underline-offset:3px;cursor:help}
+.gm-kwb{position:fixed;z-index:90;padding:8px 10px;border-radius:10px;background:#0d0b17;border:2px solid #ffc94a;color:#ece8ff;font:13px/1.4 system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.6)}
+.gm-cxl{text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.gm-pw{color:#ffc94a}.gm-scaled{color:#ffe08a}
+.gm-cx h4{margin:6px 0 2px;color:#ffc94a;font-size:.55rem!important}
+.gm-cxn{font-size:.7rem!important}
+.gm-tags{display:flex;flex-wrap:wrap;gap:4px}
+.gm-ctag{font:inherit;padding:3px 7px;border-radius:6px;border:1px solid #3a3366;background:#171428;color:#ece8ff;cursor:pointer}
+.gm-ctag.t2{background:#2a2540;color:#7cf5ff;border-color:#2f5a66;cursor:default}.gm-ctag.t3{background:#2a2414;color:#ffd27a;border-color:#6b4a1f;cursor:default}
+.gm-cxbox{padding:8px 10px;border-radius:8px;background:#0d0b17;border:2px solid #3a3366;line-height:1.6}
+.gm-cxf,.gm-cxs{margin:0;padding-left:16px;line-height:1.6}.gm-cxs li{color:#a39fcc}
+.gm-cxh{padding:6px 8px;margin:4px 0;border-radius:8px;background:#171428;line-height:1.6}
+.gm-cxlist{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.gm-cxrow{text-align:left;font:inherit;color:#ece8ff;background:#171428;border:1px solid #2c2850;border-left:4px solid;border-radius:8px;padding:6px 8px;cursor:pointer;line-height:1.5}
+.gm-combo{padding:4px 0;line-height:1.6}.gm-combo.miss{color:#ffb4b4}
+.gm-set{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.gm-set>span:first-child{min-width:120px;color:#a39fcc}
+.gm-set input[type=range]{flex:1;min-width:120px}
+.gm-sndbtn.wait{animation:gmPulse 1s ease-in-out infinite;border-color:#ffc94a}
+@keyframes gmPulse{50%{box-shadow:0 0 0 4px rgba(255,201,74,.45)}}
+.gm-repchip{display:block;width:100%;margin-top:8px;text-align:left;font:inherit;color:#6fe0a0;background:#14121f;border:2px solid #2c4a3a;border-radius:8px;padding:7px 10px;cursor:pointer}
+.gm-repchip.bad{color:#ff9aa5;border-color:#5a2a33}
+.gm-rep{padding:6px 0;border-bottom:1px solid #2c2850;line-height:1.6}.gm-rep .gm-dr{margin:3px 0}.gm-dn{color:#ff8a8a}
+.gm-news{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(74px + env(safe-area-inset-bottom));z-index:60;max-width:92vw;font:inherit;color:#2a1d00;background:#ffc94a;border:0;border-radius:999px;padding:9px 14px;box-shadow:0 4px 14px rgba(0,0,0,.5);cursor:pointer;animation:gmUp .2s ease-out}
+.gm-news.big{background:linear-gradient(90deg,#ff8ad8,#ffc94a);animation:gmUp .2s ease-out,gmPulse 1s 3}
+.gm-offl{margin:8px 0;padding:8px;border-radius:8px;background:#14121f;line-height:1.6}.gm-offl .big{color:#ffa94d}
+.gm-toast.ok{background:#14301f;border-color:#6fe0a0}
+.gm-snd .gm-sndbtn{min-width:34px;min-height:32px;font-family:system-ui,"Apple Color Emoji","Segoe UI Emoji",sans-serif!important;font-size:16px!important;line-height:1}
+.gm-up{position:absolute;right:4px;top:10px;color:#6fe0a0;font-size:.5rem!important}
+.gm-sacbar{gap:6px;margin-bottom:8px}.gm-sacbar .gm-in{flex:1;min-width:140px}
+.gm-cmpbox{padding:6px 8px;border-radius:8px;background:#171428;line-height:1.6}
+.gm-bulkp{padding:8px;border-radius:8px;background:#171428;line-height:1.6;max-height:30vh;overflow:auto}
+.gm-presets{gap:6px}
+/* readable font (setting): long texts in a normal font */
+body.gm-read .gm .gm-mut,body.gm-read .gm .gm-mut *,body.gm-read .gm .gm-sheet,body.gm-read .gm .gm-sheet *:not(.gm-btn):not(b):not(h4),body.gm-read .gm details>div,body.gm-read .gm .gm-log li,body.gm-read .gm .gm-cxrow,body.gm-read .gm .gm-cxrow *,body.gm-read .gm-ov p,body.gm-read .gm .gm-skills,body.gm-read .gm .gm-skills *,body.gm-read .gm-tinfo,body.gm-read .gm-tinfo *:not(.gm-btn){font-family:system-ui,-apple-system,"Segoe UI",sans-serif!important;font-size:14px!important;line-height:1.45!important}
 .gm-btn,.gm-btn.alt,.gm-btn.gold{background:none;border:9px solid transparent;border-radius:0;border-image:url("${ui("btn-gold.png")}") 9 10 fill stretch;padding:0 6px;min-height:22px;color:#2a1606;text-shadow:0 1px 0 #f7e097;image-rendering:pixelated}
 .gm-btn.alt{border-image-source:url("${ui("btn-alt.png")}");color:#fff;text-shadow:0 1px 0 #1a0b24}
 .gm-btn:not(:disabled):active{transform:translateY(1px)}
@@ -295,13 +330,40 @@
   }
   window.__gmArtMiss = (url) => { artCache[url] = false; };
 
-  function toast(msg) {
+  function toast(msg, ok) {
+    if ([...document.querySelectorAll(".gm-toast")].some((x) => x.textContent === msg)) return; // same message already shown
     const t = document.createElement("div");
-    t.className = "gm-toast"; t.textContent = msg;
+    t.className = "gm-toast" + (ok ? " ok" : ""); t.textContent = msg;
     document.body.appendChild(t);
     setTimeout(() => t.remove(), 2600);
   }
 
+  // NEWS: everything new since the last update in ONE bubble ("+3 objets · +2 niveaux"),
+  // a tap opens the bag. Big finds also vibrate the phone (setting).
+  let newsEl = null, newsAcc = { items: 0, levels: 0, big: 0, other: 0 }, newsTimer = 0;
+  function news(fresh) {
+    if (!fresh.length) return;
+    let big = 0;
+    fresh.forEach((l) => {
+      if (/^(Arme trouvée|Armure trouvée|Joyau trouvé|ARME UNIQUE|ARMURE UNIQUE|RENOMMÉ)/.test(l.text)) newsAcc.items++;
+      if (/^(ARME|ARMURE) UNIQUE|^RENOMMÉ/.test(l.text)) { newsAcc.big++; big = 2; }
+      if (/passe niveau/.test(l.text)) { newsAcc.levels++; big = Math.max(big, 1); }
+      if (/[Gg]ardien.*(vaincu|battu)|réussit l'Épreuve/.test(l.text)) big = 2;
+    });
+    if (big === 2) buzz([60, 40, 120]); else if (big === 1) buzz(40);
+    const parts = [];
+    if (newsAcc.big) parts.push("★ " + newsAcc.big + " objet(s) rare(s) !");
+    if (newsAcc.items) parts.push("+" + newsAcc.items + " objet(s)");
+    if (newsAcc.levels) parts.push("+" + newsAcc.levels + " niveau(x)");
+    if (!parts.length || mini()) return;
+    if (!newsEl || !newsEl.isConnected) { newsEl = document.createElement("button"); newsEl.className = "gm-news"; document.body.appendChild(newsEl);
+      newsEl.onclick = () => { newsEl.remove(); newsAcc = { items: 0, levels: 0, big: 0, other: 0 }; if (newsEl.dataset.items) { tab = "sac"; sacFilter = "new"; sheet = null; render(); } }; }
+    newsEl.textContent = parts.join(" · ") + (newsAcc.items ? " ›" : "");
+    newsEl.dataset.items = newsAcc.items ? "1" : "";
+    newsEl.classList.toggle("big", !!newsAcc.big);
+    clearTimeout(newsTimer);
+    newsTimer = setTimeout(() => { if (newsEl) newsEl.remove(); newsAcc = { items: 0, levels: 0, big: 0, other: 0 }; }, 5000);
+  }
   // ---------- data from the server ----------
   socket.on("gm:state", (d) => {
     // to hear what is new (level up, forge done…): both journals, compared by time + text
@@ -324,6 +386,7 @@
       if (fresh.some((l) => /^(ARME|ARMURE) UNIQUE/.test(l.text))) sfx("reveal-legendaire", { exact: true });
       else if (fresh.some((l) => /^RENOMMÉ/.test(l.text))) sfx("reveal-epique", { exact: true });
     }
+    if (prevLog && V) news((V.log || []).concat(V.lootLog || []).filter((l) => !prevLog.some((o) => o.at === l.at && o.text === l.text)));
     if (d.offline) showOffline(d.offline);
     if (treeOpen) drawTree();
     if (typing() && !d.pull) return; // keep the keyboard open; the next refresh will redraw
@@ -337,9 +400,12 @@
     ov.className = "gm-ov";
     ov.innerHTML = `<div class="gm-card"><h3>Pendant ton absence (${h ? h + " h " : ""}${m} min)</h3>
       <p>${ic("donjon")} ${fmt(g.kills)} monstres battus · ${g.floors} étage(s)<br>${ic("or")} +${fmt(g.gold)} or · ${ic("mine")} +${fmt(g.ore)} minerais${g.levels ? "<br>" + ic("trophee") + " " + g.levels + " niveau(x) gagné(s)" : ""}${g.retreats ? "<br>" + ic("pv") + " ton équipe a dû reculer " + g.retreats + " fois pour se soigner" : ""}${g.orbs > 0 ? "<br>" + ic("orbe") + " +" + g.orbs + " Orbes" : ""}${g.maps > 0 ? " · " + g.maps + " carte(s) finie(s)" : ""}${g.comps ? "<br>" + ic("forge") + " " + fmt(g.comps) + " composant(s)" : ""}${g.weapons ? " · " + g.weapons + " arme(s) trouvée(s)" : ""}${g.forged ? "<br>" + ic("forge") + " Forge terminée : " + esc(g.forged.bname || "arme") : ""}${g.scrapped ? "<br><span class='gm-mut'>Inventaire plein : " + g.scrapped + " arme(s) commune(s) recyclée(s).</span>" : ""}</p>
+      ${(() => { const since = Date.now() - g.secs * 1000 - 5000; const finds = (V.lootLog || []).filter((l) => l.at >= since && /^(Arme trouvée|Armure trouvée|Joyau trouvé|ARME UNIQUE|ARMURE UNIQUE|RENOMMÉ)/.test(l.text));
+        return finds.length ? `<div class="gm-offl"><b>Butin (${finds.length})</b>${finds.slice(0, 8).map((l) => `<div class="${/UNIQUE|RENOMMÉ/.test(l.text) ? "big" : ""}">${esc(l.text)}</div>`).join("")}${finds.length > 8 ? `<div class="gm-mut">… et ${finds.length - 8} autre(s)</div>` : ""}</div>` : ""; })()}
       <p class="gm-mut">Les gains continuent 12 h maximum quand le jeu est fermé.</p>
-      <button class="gm-btn">Super !</button></div>`;
-    ov.querySelector("button").onclick = () => ov.remove();
+      <div class="gm-row"><button class="gm-btn" data-ok="1">Super !</button><button class="gm-btn alt" data-bagnew="1">🎒 Voir le butin</button></div></div>`;
+    ov.querySelector("[data-ok]").onclick = () => ov.remove();
+    ov.querySelector("[data-bagnew]").onclick = () => { ov.remove(); tab = "sac"; sacFilter = "new"; sheet = null; render(); };
     document.body.appendChild(ov);
   }
 
@@ -382,7 +448,8 @@
   const tutoTopic = () => (tab === "forge" ? (forgeMode === "ench" ? "ench" : "forge") : tab === "equipe" ? "equipe" : tab === "gacha" ? "gacha" : "donjon");
   function tutoAuto() { if (window.GMTuto && V && !document.querySelector(".gm-ov")) GMTuto.firstTime(tutoTopic(), ui, sprUrl); }
   function draw() {
-    const snd = (window.GMTuto ? `<button class="gm-sndbtn gm-tutobtn" id="gm-tuto" title="Tutoriel de cet onglet">❔</button>` : "") + (window.GMSfx ? `<span class="gm-snd"><button class="gm-sndbtn" id="gm-snd" title="${GMSfx.muted() ? "Remettre le son" : "Couper le son"}">${GMSfx.muted() ? "🔇" : "🔊"}</button><button class="gm-sndbtn ${GMSfx.musicOn() ? "" : "off"}" id="gm-mus" title="${GMSfx.musicOn() ? "Couper la musique" : "Remettre la musique"}">♪</button><input type="range" id="gm-vol" min="0" max="100" value="${Math.round(GMSfx.volume() * 100)}" aria-label="Volume"></span>` : "");
+    const wait = window.GMSfx && GMSfx.needsTap && GMSfx.needsTap();
+    const snd = `<span class="gm-snd">${window.GMTuto ? `<button class="gm-sndbtn gm-tutobtn" id="gm-tuto" title="Tutoriel de cet onglet">❔</button>` : ""}<button class="gm-sndbtn" id="gm-cxopen" title="Codex des passifs">📖</button>${window.GMSfx ? `<button class="gm-sndbtn ${wait ? "wait" : ""}" id="gm-snd" title="${wait ? "Touche pour activer le son" : GMSfx.muted() ? "Remettre le son" : "Couper le son"}">${GMSfx.muted() ? "🔇" : "🔊"}</button>` : ""}<button class="gm-sndbtn" id="gm-set" title="Réglages">⚙️</button></span>`;
     const top = `<div class="gm-res"><span>${ic("or")} ${fmt(V.gold)}</span><span style="color:var(--orb)">${ic("orbe")} ${V.orbs} Orbes</span><span>${ic("etage")} Étage ${V.dungeon.floor}</span>${snd}</div>`;
     if (!V.units.length || createOpen) { root.innerHTML = `<div class="gm">${top}${createView()}</div>`; bindCreate(); return; }
     if (mini()) { // small floating window over another game: just the fight
@@ -395,7 +462,7 @@
     }
     // the tab bar is at the BOTTOM (sticky), like a phone game: the thumb reaches it
     const tabs = `<nav class="gm-tabs gm-nav">${TABS.map(([id, label]) => `<button data-tab="${id}" class="${tab === id ? "on" : ""}">${TAB_EMOJI[id] ? `<span class="gm-nemo">${TAB_EMOJI[id]}</span>` : ic(id)}<span class="gm-nl">${label}</span>${badge(id)}</button>`).join("")}</nav>`;
-    const body = { donjon: donjonView, equipe: equipeView, sac: sacView, mine: mineView, forge: forgeView, gacha: gachaView, defis: defisView }[tab]();
+    const body = { donjon: donjonView, equipe: equipeView, sac: sacView, mine: mineView, forge: forgeView, gacha: gachaView, defis: defisView, codex: codexView }[tab]();
     root.innerHTML = `<div class="gm">${top}<div class="gm-body t-${tab}">${body}</div>${tabs}${sheetHtml()}</div>`;
     const slot = root.querySelector("#gm-stage-slot");
     if (slot) { slot.replaceWith(sceneEl()); encInfo(); }
@@ -585,15 +652,19 @@ body.mini .gm-snd input{display:none}
     }
     if (E && E.id !== scene.encId) newScene(E);
     else if (E) { // same fight: maybe replayed by the ultimate -> new events after now
-      scene.events = E.events; scene.dur = E.dur;
-      const t0 = Date.now() - E.elapsed;
+      scene.events = E.events; scene.dur = E.dur; scene.encData = E;
+      const t0 = Date.now() - E.elapsed / spd();
       if (Math.abs(t0 - scene.t0) > 1200) scene.t0 = t0;
     }
     return scene.el;
   }
+  // fight speed (x1..x3, server side too): the scene clock runs that much faster
+  const spd = () => (V && V.dungeon && V.dungeon.speed) || 1;
   function newScene(E) {
+    if (scene.encId != null) makeReport(); // the previous fight, for the "last fight" report
+    scene.encData = E;
     scene.encId = E.id; scene.idx = 0; scene.round = 0; scene.ended = false; scene.synced = false;
-    scene.events = E.events; scene.dur = E.dur; scene.t0 = Date.now() - E.elapsed;
+    scene.events = E.events; scene.dur = E.dur; scene.t0 = Date.now() - E.elapsed / spd();
     scene.units = {};
     E.team.concat(E.foes).forEach((u, i) => { scene.units[u.uid] = { hp: u.hp, max: u.maxHp, alive: true, st: {}, side: i < E.team.length ? 0 : 1, name: u.name, boss: u.boss, shield: u.shield }; });
     scene.el.innerHTML = `<span class="gm-round"></span><div class="gm-heroes">${E.team.map((u) => fighterHtml(u, 0)).join("")}</div>
@@ -601,7 +672,7 @@ body.mini .gm-snd input{display:none}
     if (window.GMSprite) GMSprite.upgrade(scene.el);
     crowd();
     // jump to "now" without animations (the phone was away)
-    const el = Date.now() - scene.t0;
+    const el = (Date.now() - scene.t0) * spd();
     while (scene.idx < scene.events.length && scene.events[scene.idx].at <= el - 400) applyEvent(scene.events[scene.idx++], true);
     Object.keys(scene.units).forEach(refreshUnit);
     encInfo();
@@ -739,12 +810,12 @@ body.mini .gm-snd input{display:none}
   // the clock of the fight
   setInterval(() => {
     if (!V || !R || !scene.el || scene.encId == null) return;
-    const el = Date.now() - scene.t0;
+    const el = (Date.now() - scene.t0) * spd();
     const visible = scene.el.isConnected && !document.hidden;
     let n = 0;
-    while (scene.idx < scene.events.length && scene.events[scene.idx].at <= el) { applyEvent(scene.events[scene.idx++], !visible || n > 6); n++; }
+    while (scene.idx < scene.events.length && scene.events[scene.idx].at <= el) { const e = scene.events[scene.idx++]; applyEvent(e, !visible || n > 6 || (OPT.lite && e.t !== "end")); n++; }
     // the fight is over on the server side too: ask for the next one
-    if (el > scene.dur + 250 && !scene.synced) { scene.synced = true; send("sync"); }
+    if (el > scene.dur + 250 && !scene.synced) { scene.synced = true; makeReport(); send("sync"); if (lastReport && lastReport.win === false && tab === "donjon") render(); }
   }, 60);
   function encInfo() {
     const box = document.getElementById("gm-encinfo"); const E = V && V.dungeon.enc;
@@ -800,7 +871,7 @@ body.mini .gm-snd input{display:none}
       <div id="gm-stage-slot"></div>
       <div id="gm-encinfo" class="gm-encinfo"></div>
       ${d.blocked && !map ? blockedHtml(d) : guardianHtml(d)}
-      ${team.length ? `<div class="gm-acts">${ultButton(d)}${mapsBtn(d)}</div>` : '<p style="color:var(--bad)">Ajoute des personnages à ton équipe (onglet Héros).</p>'}
+      ${team.length ? `<div class="gm-acts">${ultButton(d)}${mapsBtn(d)}</div>${lastReport ? `<button class="gm-repchip ${lastReport.win ? "" : "bad"}" id="gm-rep">📊 Dernier combat : ${lastReport.win ? "victoire" : "défaite, voir pourquoi"} ›</button>` : ""}` : '<p style="color:var(--bad)">Ajoute des personnages à ton équipe (onglet Héros).</p>'}
     </div>
     ${mapsOpen || map ? mapsHtml(d) : ""}
     <div class="gm-card"><h3>Équipe (${team.length}/${R.TEAM_MAX})</h3>${d.treeFree > 0 ? `<p class="gm-warn">★ ${d.treeFree} point(s) d'arbre d'éveil à dépenser (onglet Héros) !</p>` : ""}<div class="gm-units">${team.map(unitMini).join("")}</div>${guideHtml()}</div>
@@ -987,7 +1058,8 @@ body.mini .gm-snd input{display:none}
         ${D.parts.slice(0, 8).map(([k, v]) => `<div class="gm-dr"><span>${esc(k)}</span><i style="width:${Math.max(2, Math.round((v / dTotal) * 100))}%"></i><span class="num">${Math.round((v / dTotal) * 100)} %</span></div>`).join("")}</div>` : ""}`;
     return `<div class="gm-build"><b>Build</b> ${window.GMTuto ? `<button class="gm-sndbtn" data-tutob="build" title="Comment marchent les builds ?">❔</button>` : ""} <span class="gm-mut">· ${Object.keys(power).length} passif(s) · ${Object.entries(bySrc).map(([k, n]) => (SRC[k] || k) + " " + n).join(" · ")}</span>
       <div class="fams">${fams.map(([f, n]) => { const F = P.families[f]; return F ? `<span class="fam"><img class="gm-elico" src="${ui(F.icon)}" alt="" onerror="this.remove()"><b style="color:${F.color}">${esc(F.name)}</b>${pip(n, F.color)}</span>` : ""; }).join("")}</div>
-      <details><summary class="gm-mut">Voir les passifs</summary>${Object.entries(power).map(([id, k]) => { const p = P.list[id]; const F = P.families[p.fam[0]] || {}; return `<div><b style="color:${F.color || "#fff"}">${esc(p.name)}</b>${k > 1.05 ? ` <span class="gm-mut">×${String(Math.round(k * 10) / 10).replace(".", ",")}</span>` : ""} : <span class="gm-mut">${esc(p.text)}</span></div>`; }).join("")}</details>
+      <details><summary class="gm-mut">Voir les passifs</summary>${Object.entries(power).map(([id, k]) => { const p = P.list[id]; const F = P.families[p.fam[0]] || {}; return `<div>${pLink(id, p.name, F.color)}${k > 1.05 ? ` <span class="gm-pw">×${String(Math.round(k * 10) / 10).replace(".", ",")}</span>` : ""} : <span class="gm-mut">${k > 1.05 ? scaleText(p.text, k) : kw(p.text)}</span></div>`; }).join("")}</details>
+      ${combosHtml(u)}
       ${dummyHtml}</div>`;
   }
   // rarity tier badge (Commun … Secret)
@@ -1050,13 +1122,14 @@ body.mini .gm-snd input{display:none}
       return slot(sl, d.name, it, itemImg("arm-" + sl + ".png", d.icon, 26)); };
     const wSlot = w ? slot("weapon", "Arme", w, wIcon(w, 26)) : `<button class="gm-dslot" data-doll="weapon">${u.weaponIcon ? wIcon({ icon: u.weaponIcon, tint: u.weaponTint }, 26) : ic("forge")}<span><b>${esc(u.weaponName)}</b><br><small>arme de base</small></span></button>`;
     return `<div class="gm-doll"><div class="wide">${wSlot}</div>${arm("casque")}${arm("plastron")}${arm("gants")}${arm("bottes")}</div>
-      <p class="gm-mut">Touche un emplacement pour comparer et changer. Puissance ${u.might}.</p>`;
+      <p class="gm-mut">Touche un emplacement pour comparer et changer. Puissance ${u.might}.</p>${presetsHtml(u)}`;
   }
 
 
   // ----- awakening tree (Path of Exile size, ~1300 nodes). Data: info.tree (lib/tree.js),
   // the server checks every choice. Drag to move, pinch / wheel / buttons to zoom,
   // tap a node to see it; a far node shows the whole path it would take. -----
+  let treeHit = -1;
   let treeOpen = null, treeSel = -1, treeSearch = "", treeSumOpen = false, treeKey = "";
   const tv = { x: 0, y: 0, z: 0.8 }; // view center (tree units) and zoom (px per unit)
   const tst = document.createElement("style");
@@ -1139,7 +1212,7 @@ body.mini .gm-snd input{display:none}
     ov = document.createElement("div"); ov.id = "gm-treeov"; ov.className = "gm gm-treeov";
     ov.innerHTML = `<div class="gm-th"><div class="gm-tname"></div>
         <button class="gm-btn alt" id="gm-tsum">Résumé</button><button class="gm-btn alt" id="gm-tclose">✕</button>
-        <input class="gm-in" id="gm-tsearch" placeholder="Chercher (feu, soins, Fureur…)" value="${esc(treeSearch)}"></div>
+        <input class="gm-in" id="gm-tsearch" placeholder="Chercher (feu, soins, Fureur…)" value="${esc(treeSearch)}"><button class="gm-btn alt" id="gm-tnext" title="Aller au résultat suivant (le plus proche d'abord)">▸</button></div>
       <div class="gm-tmap"><svg xmlns="http://www.w3.org/2000/svg"></svg>
         <div class="gm-tzoom"><button class="gm-btn alt" data-z="1.4">+</button><button class="gm-btn alt" data-z="0.7">−</button><button class="gm-btn alt" data-z="home" title="Recentrer">⌖</button><button class="gm-btn alt" data-z="all" title="Tout l'arbre">▣</button></div></div>
       <div class="gm-tinfo"></div>`;
@@ -1147,7 +1220,21 @@ body.mini .gm-snd input{display:none}
     ov.querySelector("#gm-tclose").onclick = closeTree;
     ov.querySelector("#gm-tsum").onclick = () => { treeSumOpen = !treeSumOpen; treeSel = -1; drawTree(); };
     const se = ov.querySelector("#gm-tsearch");
-    se.oninput = () => { treeSearch = se.value.trim().toLowerCase(); treeKey = ""; drawTree(); };
+    se.oninput = () => { treeSearch = se.value.trim().toLowerCase(); treeKey = ""; treeHit = -1; drawTree(); };
+    // QOL: jump from result to result, the closest to what the hero already has first;
+    // the node is selected, so its path (the cheapest way to it) is drawn
+    ov.querySelector("#gm-tnext").onclick = () => {
+      if (!treeSearch) return se.focus();
+      const u = V.units.find((x) => x.id === treeOpen); if (!u) return;
+      const own = u.tree.map((id) => TD.byId[id]).filter(Boolean).concat([TD.byId[u.treeSector + "-start"]]);
+      const dist = (n) => Math.min(...own.map((o) => Math.hypot(o.x - n.x, o.y - n.y)));
+      const hits = TD.nodes.filter((n) => n.low.includes(treeSearch) && !u.tree.includes(n.id)).sort((a, b) => dist(a) - dist(b));
+      if (!hits.length) return toast("Aucun nœud libre ne correspond.");
+      treeHit = (treeHit + 1) % hits.length;
+      const n = hits[treeHit];
+      tv.x = n.x; tv.y = n.y; tv.z = Math.max(tv.z, 0.6); setView();
+      treeSel = n.i; treeSumOpen = false; treeKey = ""; drawTree();
+    };
     const map = ov.querySelector(".gm-tmap"), svg = map.querySelector("svg");
     const zoomAt = (f, px, py) => { // keep the point under the finger in place
       const r = map.getBoundingClientRect();
@@ -1340,6 +1427,231 @@ body.mini .gm-snd input{display:none}
       : `<img class="gm-wico" src="${ui("weapon-" + m.type + "-" + R.TIERS[tier].id + ".png")}" alt="" style="width:32px;height:32px">`;
   }
   function compIcon(c, size) { return `<img class="gm-cico" src="${ui(c.icon)}" alt="" style="width:${size || 26}px;height:${size || 26}px;border-color:${FI().rarityColors[c.rarity]}">`; }
+  // ===================== QOL: codex, glossary, settings, fight report =====================
+  // per-browser settings (vibrations, readable font, light fight effects)
+  const OPT = { vib: true, read: false, lite: false };
+  try { Object.assign(OPT, JSON.parse(localStorage.getItem("gm_opt") || "{}")); } catch (e) {}
+  const saveOpt = () => { try { localStorage.setItem("gm_opt", JSON.stringify(OPT)); } catch (e) {} document.body.classList.toggle("gm-read", !!OPT.read); };
+  document.body.classList.toggle("gm-read", !!OPT.read);
+  const buzz = (ms) => { if (OPT.vib && navigator.vibrate) try { navigator.vibrate(ms); } catch (e) {} };
+  const CX = () => info && info.codex;
+  // GLOSSARY: key words of a passive text become tappable (a bubble explains them)
+  function kw(text) {
+    const G = CX() && CX().glossary; let h = esc(text);
+    if (!G) return h;
+    const words = Object.keys(G).sort((a, b) => b.length - a.length);
+    const re = new RegExp("(^|[^\\wÀ-ÿ])(" + words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")(s|x)?(?![\\wÀ-ÿ])", "gi");
+    return h.replace(re, (m, pre, w, pl) => { const key = words.find((x) => x.toLowerCase() === w.toLowerCase()); return `${pre}<u class="gm-kw" data-kw="${esc(key)}">${w}${pl || ""}</u>`; });
+  }
+  function kwBubble(el) {
+    document.querySelectorAll(".gm-kwb").forEach((x) => x.remove());
+    const G = CX() && CX().glossary; const t = G && G[el.dataset.kw]; if (!t) return;
+    const b = document.createElement("div"); b.className = "gm-kwb";
+    b.innerHTML = `<b>${esc(el.dataset.kw)}</b> : ${esc(t)}`;
+    document.body.appendChild(b);
+    const r = el.getBoundingClientRect(), w = Math.min(280, window.innerWidth - 24);
+    b.style.width = w + "px"; b.style.left = Math.max(12, Math.min(window.innerWidth - w - 12, r.left + r.width / 2 - w / 2)) + "px";
+    b.style.top = (r.top > 140 ? r.top - b.offsetHeight - 8 : r.bottom + 8) + "px";
+    setTimeout(() => b.remove(), 4000);
+  }
+  document.addEventListener("click", (e) => {
+    const k = e.target.closest && e.target.closest(".gm-kw"); if (k) { e.stopPropagation(); kwBubble(k); return; }
+    document.querySelectorAll(".gm-kwb").forEach((x) => x.remove()); // a tap elsewhere closes the bubble
+    const c = e.target.closest && e.target.closest("[data-cx]"); if (c && root.contains(c)) { e.stopPropagation(); openCodex(c.dataset.cx); }
+  }, true);
+  // a passive name that opens its codex page
+  const pLink = (id, label, color) => `<span class="gm-cxl" data-cx="${esc(id)}" style="${color ? "color:" + color : ""}">${esc(label)}</span>`;
+  // numbers in % of a text, for a power k (the text is written for power 1)
+  const scaleText = (text, k) => esc(text).replace(/(\d+(?:[.,]\d+)?)(\s?%)/g, (m, n, pc) => { const v = parseFloat(n.replace(",", ".")); return `<b class="gm-scaled">${String(Math.round(v * k * 10) / 10).replace(".", ",")}${pc}</b>`; });
+  // every hero that has this passive: total power and the part of each source
+  function holders(id) {
+    const SRC = { arbre: "arbre", arme: "arme", armure: "armure", enchant: "enchant.", joyau: "joyau", ascendance: "ascendance" };
+    return V.units.map((u) => {
+      const own = ((u.perks && u.perks.pass) || []).filter((x) => x.id === id); if (!own.length) return null;
+      const by = {}; own.forEach((x) => { const s = x.src || "arbre"; by[s] = (by[s] || 0) + (x.k || 1); });
+      return { u, k: own.reduce((a, x) => a + (x.k || 1), 0), parts: Object.entries(by).map(([s, k]) => (SRC[s] || s) + " ×" + String(Math.round(k * 10) / 10).replace(".", ",")) };
+    }).filter(Boolean);
+  }
+  const WHEN_TAG = { always: "Permanent", mod: "Frappe", guard: "Défense", hit: "Au coup", crit: "Sur critique", kill: "Achève", hurt: "Touché", dodge: "Esquive", skill: "Compétence", preskill: "Compétence", turn: "Chaque tour", start: "Début", status: "Statut", heal: "Soin", allyDown: "Allié KO", barrier: "Barrière", chain: "Rebond" };
+  const famTag = (f) => { const F = info.passives.families[f]; return F ? `<button class="gm-ctag" data-cxf="${f}" style="background:${F.color}22;border-color:${F.color};color:${F.color}">${esc(F.name)}</button>` : ""; };
+  function openCodex(id) { sheet = { kind: "codex", id, prev: sheet && sheet.kind !== "codex" ? sheet : sheet && sheet.prev }; render(); }
+  function codexSheet() {
+    const P = info && info.passives, C = CX(); const p = P && P.list[sheet.id]; if (!p || !C) { sheet = null; return ""; }
+    const c = C.list[sheet.id] || { formula: [], sources: [] };
+    const F = P.families[p.fam[0]] || {};
+    const H = holders(sheet.id);
+    return `<div class="gm-sheet gm-cx" style="border-color:${F.color || "#ffc94a"}"><i class="gm-grip"></i>
+      <div class="gm-row" style="justify-content:space-between"><b class="gm-cxn" style="color:${F.color || "#fff"}">${esc(p.name)}</b>${sheet.prev ? '<button class="gm-sndbtn" data-cxback="1">← Retour</button>' : ""}</div>
+      <div class="gm-ctags">${p.fam.map(famTag).join("")}<span class="gm-ctag t2">${esc(WHEN_TAG[c.when] || c.when || "")}</span><span class="gm-ctag t3">${esc(c.kind || "")}</span></div>
+      <div class="gm-cxbox">${kw(p.text)}</div>
+      <h4>Formule exacte</h4><ul class="gm-cxf">${c.formula.map((l) => `<li>${kw(l)}</li>`).join("")}</ul>
+      ${H.length ? `<h4>Chez tes héros</h4>${H.map((h) => `<div class="gm-cxh"><b>${esc(h.u.name)}</b> <span class="gm-pw">×${String(Math.round(h.k * 10) / 10).replace(".", ",")}</span> <span class="gm-mut">(${esc(h.parts.join(" + "))})</span><br>${scaleText(p.text, h.k)}</div>`).join("")}` : '<p class="gm-mut">Aucun de tes héros ne l\'a encore.</p>'}
+      <h4>Notes</h4><ul class="gm-cxf gm-mut">${(C.notes || []).map((n) => `<li>${kw(n)}</li>`).join("")}</ul>
+      <h4>Sources (${c.sources.length})</h4><ul class="gm-cxs">${c.sources.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>
+      <div class="gm-sheet-a"><button class="gm-btn alt" data-cxall="1">📖 Tout le Codex</button><button class="gm-btn alt" data-sclose="1">Fermer</button></div></div>`;
+  }
+  // the CODEX page (a hidden tab): search, family tags, "mine only"
+  let cxFam = "", cxMine = false;
+  function codexView() {
+    const P = info && info.passives, C = CX();
+    if (!P || !C) return '<div class="gm-card"><p class="gm-mut">Codex en chargement…</p></div>';
+    const q = (document.getElementById("gm-cxq") || {}).value || "";
+    const mine = new Set(); V.units.forEach((u) => ((u.perks && u.perks.pass) || []).forEach((x) => mine.add(x.id)));
+    const ql = q.trim().toLowerCase();
+    const ids = Object.keys(P.list).filter((id) => { const p = P.list[id];
+      if (cxFam && !p.fam.includes(cxFam)) return false;
+      if (cxMine && !mine.has(id)) return false;
+      return !ql || (p.name + " " + p.text + " " + ((C.list[id] || {}).sources || []).join(" ")).toLowerCase().includes(ql); });
+    return `<div class="gm-card"><div class="gm-row" style="justify-content:space-between"><h3 style="margin:0">📖 Codex des passifs</h3><button class="gm-btn alt" data-tab="${codexBack}">← Retour</button></div>
+      <p class="gm-mut">Chaque passif : ses étiquettes, sa formule exacte, sa valeur chez tes héros et où le trouver. Les mots soulignés s'expliquent d'un tap.</p>
+      <input class="gm-in" id="gm-cxq" placeholder="Chercher : poison, critique, Hache du boucher…" value="${esc(q)}">
+      <div class="gm-chips"><button data-cxf="" class="${cxFam ? "" : "on"}">Toutes</button>${Object.entries(P.families).map(([f, F]) => `<button data-cxf="${f}" class="${cxFam === f ? "on" : ""}" style="${cxFam === f ? "background:" + F.color + ";border-color:" + F.color + ";color:#111" : "color:" + F.color}">${esc(F.name)}</button>`).join("")}<button id="gm-cxmine" class="${cxMine ? "on" : ""}">Mes passifs (${mine.size})</button></div>
+      <div class="gm-cxlist">${ids.slice(0, 250).map((id) => { const p = P.list[id], F = P.families[p.fam[0]] || {}, c = C.list[id] || {};
+        return `<button class="gm-cxrow" data-cx="${id}" style="border-left-color:${F.color || "#555"}"><b style="color:${F.color || "#fff"}">${esc(p.name)}</b>${mine.has(id) ? ' <span class="gm-pw">✓</span>' : ""} <small class="gm-mut">${esc(WHEN_TAG[c.when] || "")} · ${esc(c.kind || "")}</small><br><span class="gm-mut">${esc(p.text)}</span></button>`; }).join("") || '<span class="gm-mut">Aucun passif.</span>'}</div></div>`;
+  }
+  let codexBack = "donjon";
+  // BUILD COMBOS: which passive feeds which one, and what waits for something nobody gives
+  function combosHtml(u) {
+    const P = info && info.passives, C = CX(); if (!P || !C) return "";
+    const ids = [...new Set(((u.perks && u.perks.pass) || []).map((x) => x.id))].filter((id) => C.list[id]);
+    const T = C.tokens || {};
+    const lines = [], miss = [];
+    ids.forEach((b) => (C.list[b].needs || []).forEach((tok) => {
+      const givers = ids.filter((a) => a !== b && (C.list[a].gives || []).includes(tok) || (tok === "anyst" && a !== b && (C.list[a].gives || []).some((g) => R.STATUS_NAMES[g])));
+      if (givers.length) lines.push(`${givers.slice(0, 3).map((a) => pLink(a, P.list[a].name, (P.families[P.list[a].fam[0]] || {}).color)).join(", ")} → ${esc(T[tok] || tok)} → ${pLink(b, P.list[b].name, (P.families[P.list[b].fam[0]] || {}).color)}`);
+      else if (!["crit", "dodge", "anyst"].includes(tok)) miss.push(`${pLink(b, P.list[b].name)} attend ${esc(T[tok] || tok)}, mais aucun de tes passifs n'en donne (peut-être ton élément ou une compétence).`);
+    }));
+    if (!lines.length && !miss.length) return "";
+    return `<details class="gm-help"><summary>Combos du build (${lines.length})</summary>${lines.map((l) => `<div class="gm-combo">${l}</div>`).join("")}${miss.map((l) => `<div class="gm-combo miss">⚠ ${l}</div>`).join("")}</details>`;
+  }
+  // SETTINGS sheet
+  function settingsSheet() {
+    const S = window.GMSfx;
+    const sp = V.dungeon.speed || 1;
+    return `<div class="gm-sheet"><i class="gm-grip"></i><b>⚙️ Réglages</b>
+      ${S ? `<div class="gm-set"><span>Son</span><button class="gm-btn alt" id="gm-snd2">${S.muted() ? "🔇 Coupé" : "🔊 Activé"}</button></div>
+      <div class="gm-set"><span>Effets</span><input type="range" id="gm-vol" min="0" max="100" value="${Math.round(S.volume() * 100)}" aria-label="Volume des effets"></div>
+      <div class="gm-set"><span>Musique</span><button class="gm-btn alt ${S.musicOn() ? "" : "off"}" id="gm-mus">${S.musicOn() ? "♪ Oui" : "♪ Non"}</button><input type="range" id="gm-mvol" min="0" max="100" value="${Math.round((S.musicVolume ? S.musicVolume() : 0.6) * 100)}" aria-label="Volume de la musique"></div>
+      ${S.needsTap && S.needsTap() ? '<p class="gm-mut">Le téléphone attend un tap pour lancer le son. Sur iPhone, vérifie aussi le bouton silencieux et le volume.</p>' : ""}` : ""}
+      <div class="gm-set"><span>Vibrations</span><button class="gm-btn alt" data-opt="vib">${OPT.vib ? "Oui" : "Non"}</button></div>
+      <div class="gm-set"><span>Texte lisible</span><button class="gm-btn alt" data-opt="read">${OPT.read ? "Police normale" : "Police pixel"}</button></div>
+      <div class="gm-set"><span>Vitesse des combats</span><span class="gm-seg">${[1, 2, 3].map((v) => `<button data-speed="${v}" class="${sp === v ? "on" : ""}">×${v}</button>`).join("")}</span></div>
+      <p class="gm-mut">La vitesse compte quand le jeu est ouvert (pas pendant l'absence).</p>
+      <div class="gm-set"><span>Effets de combat</span><button class="gm-btn alt" data-opt="lite">${OPT.lite ? "Réduits" : "Complets"}</button></div>
+      <div class="gm-sheet-a"><button class="gm-btn alt" data-sclose="1">Fermer</button></div></div>`;
+  }
+  // FIGHT REPORT: built from the events of the last finished fight (scene)
+  let lastReport = null;
+  function makeReport() {
+    if (!scene.events || !scene.units || scene.reported === scene.encId) return;
+    scene.reported = scene.encId;
+    const U = scene.units, R0 = {};
+    Object.keys(U).forEach((id) => { R0[id] = { name: U[id].name, side: U[id].side, dealt: 0, taken: 0, procs: {}, killer: null, hits: 0, crits: 0 }; });
+    let lastHit = {};
+    scene.events.forEach((e) => {
+      if (e.t === "attack" && R0[e.a] && R0[e.d]) { if (e.hit) { R0[e.a].dealt += e.dmg || 0; R0[e.d].taken += e.dmg || 0; R0[e.a].hits++; if (e.crit) R0[e.a].crits++; } lastHit[e.d] = e.a; }
+      else if (e.t === "dot" && R0[e.u]) { R0[e.u].taken += e.dmg || 0; if (e.a && R0[e.a]) { R0[e.a].dealt += e.dmg || 0; lastHit[e.u] = e.a; } else lastHit[e.u] = "st:" + e.s; }
+      else if (e.t === "passive" && R0[e.u]) R0[e.u].procs[e.name] = (R0[e.u].procs[e.name] || 0) + 1;
+      else if (e.t === "ko" && R0[e.u]) R0[e.u].killer = lastHit[e.u] || null;
+    });
+    const E = V.dungeon.enc && V.dungeon.enc.id === scene.encId ? V.dungeon.enc : scene.encData;
+    const end = scene.events.find((e) => e.t === "end");
+    lastReport = { win: end ? end.winner === 0 : null, units: R0, foes: E ? E.foes : [], floor: E ? E.floor : 0, at: Date.now() };
+  }
+  function adviceHtml(rep) {
+    const out = [];
+    const team = V.units.filter((u) => u.inTeam);
+    const weak = {}; (rep.foes || []).forEach((f) => (f.weakEl || []).forEach((e) => { weak[e] = (weak[e] || 0) + 1; }));
+    const resist = new Set(); (rep.foes || []).forEach((f) => (f.resistEl || []).forEach((e) => resist.add(e)));
+    const best = Object.entries(weak).sort((a, b) => b[1] - a[1]).map(([e]) => e);
+    if (best.length) {
+      const have = team.filter((u) => best.includes(unitEl(u)));
+      const wpn = V.weapons.filter((w) => best.includes(w.el) && !w.owner);
+      out.push(`Ces monstres craignent <b>${best.map((e) => EL_NAME[e] || e).join(", ")}</b>.${have.length ? " Tes héros qui en profitent : " + have.map((u) => esc(u.name)).join(", ") + "." : ""}${wpn.length ? ` Tu as ${wpn.length} arme(s) de cet élément dans le Sac (ex. ${esc(wpn[0].name)}).` : " Forge une arme avec un composant de cet élément."}`);
+    }
+    const bad = team.filter((u) => resist.has(unitEl(u)));
+    if (bad.length) out.push(`${bad.map((u) => esc(u.name)).join(", ")} tape(nt) dans une résistance : change d'arme ou de style.`);
+    const mine = Object.values(rep.units).filter((x) => x.side === 0);
+    const dead = mine.filter((x) => x.killer);
+    if (dead.length) out.push(`${dead.length} héros tombé(s) : plus de Défense / PV (armures, nœuds d'attribut PV) ou une Barrière aideraient.`);
+    if (team.some((u) => u.treeFree > 0)) out.push("Tu as des points d'arbre non dépensés (onglet Héros → Arbre).");
+    const D = V.dungeon; if (D.floor < D.best) out.push("Astuce : redescendre de quelques étages pour gagner niveaux et butin, puis revenir.");
+    return out.length ? `<h4>Conseils</h4>${out.map((x) => `<div class="gm-combo">💡 ${x}</div>`).join("")}` : "";
+  }
+  function reportSheet() {
+    const rep = lastReport; if (!rep) { sheet = null; return ""; }
+    const rows = (side) => Object.values(rep.units).filter((x) => x.side === side).sort((a, b) => b.dealt - a.dealt);
+    const top = Math.max(1, ...Object.values(rep.units).map((x) => x.dealt));
+    const nm = (id) => !id ? "?" : id.startsWith("st:") ? (R.STATUS_NAMES[id.slice(3)] || id.slice(3)) : (rep.units[id] ? rep.units[id].name : "?");
+    const row = (x) => `<div class="gm-rep"><b>${esc(x.name)}</b>${x.killer ? ` <span class="gm-dn">✝ par ${esc(nm(x.killer))}</span>` : ""}
+      <div class="gm-dr"><span>Infligés</span><i style="width:${Math.max(2, Math.round(x.dealt / top * 100))}%"></i><span class="num">${fmt(x.dealt)}</span></div>
+      <span class="gm-mut">Reçus ${fmt(x.taken)} · ${x.hits} coup(s), ${x.crits} critique(s)${Object.keys(x.procs).length ? " · passifs : " + Object.entries(x.procs).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([n, c]) => esc(n) + " ×" + c).join(", ") : ""}</span></div>`;
+    return `<div class="gm-sheet" style="border-color:${rep.win ? "#6fe0a0" : "#ff6b6b"}"><i class="gm-grip"></i>
+      <b>📊 Dernier combat · étage ${rep.floor} · ${rep.win ? '<span class="up">Victoire</span>' : '<span class="dn">Défaite</span>'}</b>
+      <h4>Ton équipe</h4>${rows(0).map(row).join("")}
+      <details class="gm-help"><summary>Les monstres</summary>${rows(1).map(row).join("")}</details>
+      ${rep.win ? "" : adviceHtml(rep)}
+      <div class="gm-sheet-a"><button class="gm-btn alt" data-sclose="1">Fermer</button></div></div>`;
+  }
+
+  // ===================== QOL: gear score, best gear, presets, bulk recycle =====================
+  // a rough score of an item FOR a hero: its stats + its passives (more if they match the build)
+  function heroFams(u) { const P = info && info.passives, c = {}; ((u.perks && u.perks.pass) || []).forEach((x) => { const p = P && P.list[x.id]; if (p) p.fam.forEach((f) => { c[f] = (c[f] || 0) + 1; }); }); return c; }
+  function gearScore(it, u, fams) {
+    if (!it) return 0;
+    const st = it.stats || {}; let v = 0;
+    if (it.slot) Object.entries(st).forEach(([k, n]) => { if (typeof n === "number") v += k === "hp" ? n * 0.5 : n * 1.5; });
+    else v += (st.might || 0) * 2 + (st.hit || 0) * 0.2 + (st.crit || 0);
+    const P = info && info.passives; fams = fams || heroFams(u);
+    (it.passives || []).forEach((id) => { const p = P && P.list[id]; v += 8 + (p ? p.fam.reduce((a, f) => a + (fams[f] ? 4 : 0), 0) : 0); });
+    if (it.unique || it.renown) v += 10;
+    return v + (it.ench || []).length * 6;
+  }
+  const canWield = (u, w) => R.forgeTypeOf(u.weaponType) === w.type;
+  // the best free (or already his) item for each slot of a hero
+  function bestGear(u) {
+    const fams = heroFams(u), free = (it) => !it.owner || it.owner === u.id;
+    const pick = (list) => list.filter(free).sort((a, b) => gearScore(b, u, fams) - gearScore(a, u, fams))[0];
+    const w = pick(V.weapons.filter((x) => canWield(u, x)));
+    const armor = {}; ["casque", "plastron", "gants", "bottes"].forEach((sl) => { const a = pick((V.armors || []).filter((x) => x.slot === sl)); if (a) armor[sl] = a.id; });
+    return { weaponId: w ? w.id : undefined, armor };
+  }
+  // is this item better than what some hero of the team wears in that slot? (green arrow)
+  function betterFor(it) {
+    if (it.owner || it.jewel) return null;
+    return V.units.filter((u) => u.inTeam).find((u) => {
+      if (it.slot) { const cur = (V.armors || []).find((a) => a.id === (u.armor || {})[it.slot]); return gearScore(it, u) > gearScore(cur, u) + 2; }
+      if (!canWield(u, it)) return false; const cur = V.weapons.find((w) => w.id === u.weaponId); return gearScore(it, u) > gearScore(cur, u) + 2;
+    }) || null;
+  }
+  // PRESETS: up to 3 outfits per hero, kept in this browser
+  let presets = {}; try { presets = JSON.parse(localStorage.getItem("gm_presets") || "{}"); } catch (e) {}
+  const savePresets = () => { try { localStorage.setItem("gm_presets", JSON.stringify(presets)); } catch (e) {} };
+  function presetsHtml(u) {
+    const list = presets[u.id] || [];
+    return `<div class="gm-row gm-presets"><button class="gm-btn gold" data-autogear="${u.id}" title="Équipe le meilleur objet libre de chaque emplacement (stats + passifs de ton build)">⚡ Meilleur équipement</button></div>
+      <div class="gm-row gm-presets">${[0, 1, 2].map((i) => list[i] ? `<button class="gm-btn alt" data-preset="${i}">${esc(list[i].name)}</button><button class="gm-sndbtn" data-presetdel="${i}" title="Effacer">✕</button>` : `<button class="gm-btn alt" data-presetsave="${i}">+ Tenue ${i + 1}</button>`).join("")}</div>
+      <p class="gm-mut">Une tenue retient l'arme et les 4 armures actuelles (ex. une pour les boss, une pour avancer vite).</p>`;
+  }
+  // BULK RECYCLE sheet
+  let bulk = { q: 1, w: true, a: true, renown: false };
+  function bulkList() {
+    return V.weapons.filter((x) => bulk.w).concat((V.armors || []).filter(() => bulk.a))
+      .filter((x) => !x.unique && !x.locked && !x.owner && x.quality <= bulk.q && (bulk.renown || !x.renown));
+  }
+  function bulkSheet() {
+    const L = bulkList();
+    return `<div class="gm-sheet"><i class="gm-grip"></i><b>♻️ Recycler en masse</b>
+      <div class="gm-set"><span>Jusqu'à</span><select class="gm-sel" id="gm-bq">${R.QUALITIES.slice(0, 5).map((q, i) => `<option value="${i}" ${bulk.q === i ? "selected" : ""}>${esc(q.name)}</option>`).join("")}</select></div>
+      <div class="gm-set"><span>Quoi</span><span class="gm-seg"><button data-bk="w" class="${bulk.w ? "on" : ""}">Armes</button><button data-bk="a" class="${bulk.a ? "on" : ""}">Armures</button><button data-bk="renown" class="${bulk.renown ? "on" : ""}">+ Renommés</button></span></div>
+      <p class="gm-mut">Jamais : les objets uniques, verrouillés 🔒 ou portés.</p>
+      <div class="gm-bulkp">${L.length ? `<b>${L.length} objet(s)</b> : ${L.slice(0, 12).map((x) => `<span style="color:${qColor(x)}">${esc(x.name)}</span>`).join(", ")}${L.length > 12 ? "…" : ""}` : '<span class="gm-mut">Rien avec ces filtres.</span>'}</div>
+      <div class="gm-sheet-a"><button class="gm-btn alt" data-sclose="1">Retour</button><button class="gm-btn gold" id="gm-bgo" ${L.length ? "" : "disabled"}>Recycler ${L.length}</button></div></div>`;
+  }
+  // SAC sort + search
+  let sacSort = "rar", sacQ = "";
+  const SORTS = [["rar", "Rareté"], ["tier", "Métal"], ["plus", "Amélioration"], ["new", "Nouveaux d'abord"], ["fam", "Famille du héros"]];
+
   // ----- BOTTOM SHEET: the doll's comparison drawer, or the detail of an item of the bag -----
   let sheet = null; // {kind:"doll", unit, slot, pick} | {kind:"item", key}
   const STAT_SHORT = { might: "puiss.", hit: "préc.", crit: "crit." };
@@ -1395,17 +1707,34 @@ body.mini .gm-snd input{display:none}
     let list = bagItems();
     if (sacFilter === "new") list = list.filter((x) => !S.has(x.key));
     else if (sacFilter !== "all") list = list.filter((x) => x.t === sacFilter);
+    // search: name, passives, enchantments
+    const ql = sacQ.trim().toLowerCase();
+    if (ql) list = list.filter((x) => (x.it.name + " " + (x.it.ptext || []).join(" ") + " " + (x.it.etext || []).map((e) => e.name).join(" ") + " " + (x.it.stext || "") + " " + (x.it.rtext || "")).toLowerCase().includes(ql));
     const rank = (x) => (x.it.unique ? 9 : x.it.renown ? 6 : 0) + (x.it.quality || 0);
-    list.sort((a, b) => (S.has(a.key) ? 1 : 0) - (S.has(b.key) ? 1 : 0) || rank(b) - rank(a) || (b.it.tier || 0) - (a.it.tier || 0));
+    const hu = V.units.find((u) => u.id === heroSel), hf = hu ? heroFams(hu) : {};
+    const key = { rar: (x) => rank(x) * 100 + (x.it.tier || 0), tier: (x) => (x.it.tier || 0) * 100 + rank(x), plus: (x) => (x.it.plus || 0) * 100 + rank(x),
+      new: (x) => (S.has(x.key) ? 0 : 1000) + rank(x), fam: (x) => (hu ? gearScore(x.it, hu, hf) : 0) }[sacSort] || ((x) => rank(x));
+    list.sort((a, b) => key(b) - key(a));
     const nNew = newCount();
     const cells = list.map((x) => `<button class="gm-cell ${sheet && sheet.key === x.key ? "on" : ""}" data-bag="${x.key}" style="border-color:${qColor(x.it)}" title="${esc(x.it.name)}">${bagImg(x, 34)}
-      ${S.has(x.key) ? "" : '<span class="gm-new">NEW</span>'}${x.it.owner ? '<span class="gm-worn">E</span>' : ""}${x.it.locked ? '<span class="gm-lk">🔒</span>' : ""}${x.it.plus ? `<span class="gm-plus">+${x.it.plus}</span>` : ""}</button>`).join("");
+      ${S.has(x.key) ? "" : '<span class="gm-new">NEW</span>'}${x.it.owner ? '<span class="gm-worn">E</span>' : ""}${x.it.locked ? '<span class="gm-lk">🔒</span>' : ""}${x.it.plus ? `<span class="gm-plus">+${x.it.plus}</span>` : ""}${betterFor(x.it) ? '<span class="gm-up" title="Mieux que ce que porte un héros de l\'équipe">▲</span>' : ""}</button>`).join("");
     const legend = R.QUALITIES.map((q) => [q.color, q.name]).concat([["#ffa94d", "Renommé"], ["#ff8ad8", "Unique"]]);
     return `<div class="gm-card"><div class="gm-row" style="justify-content:space-between"><h3 style="margin:0">Sac</h3><span class="gm-mut">${V.weapons.length + (V.armors || []).length} / ${(V.weaponMax || 120) * 2} · ${(V.jewels || []).length} joyau(x)</span></div>
       <div class="gm-chips">${F.map(([id, l]) => `<button data-sacf="${id}" class="${sacFilter === id ? "on" : ""}">${l}${id === "new" && nNew ? " " + nNew : ""}</button>`).join("")}${nNew ? '<button id="gm-seenall">Tout vu ✓</button>' : ""}</div>
+      <div class="gm-row gm-sacbar"><input class="gm-in" id="gm-sacq" placeholder="Chercher : poison, hache, cristal…" value="${esc(sacQ)}"><select class="gm-sel" id="gm-sacsort">${SORTS.map(([id, l]) => `<option value="${id}" ${sacSort === id ? "selected" : ""}>${esc(l)}${id === "fam" && hu ? " (" + esc(hu.name) + ")" : ""}</option>`).join("")}</select><button class="gm-btn alt" id="gm-bulk">♻️ En masse</button></div>
       <div class="gm-grid">${cells || '<span class="gm-mut">Rien ici.</span>'}</div>
-      <div class="gm-legend">${legend.map(([c, l]) => `<span><i style="background:${c}"></i>${esc(l)}</span>`).join("")} <span>E = porté · 🔒 = verrouillé</span></div>
+      <div class="gm-legend">${legend.map(([c, l]) => `<span><i style="background:${c}"></i>${esc(l)}</span>`).join("")} <span>E = porté · 🔒 = verrouillé · <b style="color:#6fe0a0">▲</b> = mieux pour un héros de l'équipe</span></div>
       <p class="gm-mut">Touche un objet pour le voir, l'équiper, le verrouiller ou le recycler. La Forge sert à en créer.</p></div>`;
+  }
+  // in the item sheet: compared to what the hero chosen in the Heroes tab wears
+  function cmpHero(x) {
+    if (x.t === "j") return "";
+    const it = x.it, b = betterFor(it);
+    const u = V.units.find((y) => y.id === heroSel) || V.units[0];
+    if (!u || (x.t === "w" && !canWield(u, it))) return b ? `<div class="gm-combo">▲ Mieux pour <b>${esc(b.name)}</b> que son équipement actuel.</div>` : "";
+    const cur = x.t === "w" ? V.weapons.find((w) => w.id === u.weaponId) : (V.armors || []).find((a) => a.id === (u.armor || {})[it.slot]);
+    if (cur && cur.id === it.id) return `<div class="gm-mut">Porté par ${esc(u.name)}.</div>`;
+    return `<div class="gm-cmpbox"><span class="gm-mut">Comparé à ${esc(u.name)}${cur ? " (" + esc(cur.name) + ")" : " (rien)"} :</span><br>${diffHtml(cur, it)}${b ? `<br><span class="up">▲ Mieux pour ${esc(b.name)}</span>` : ""}</div>`;
   }
   function itemSheet() {
     const x = bagItems().find((y) => y.key === sheet.key); if (!x) { sheet = null; return ""; }
@@ -1432,12 +1761,14 @@ body.mini .gm-snd input{display:none}
       <div class="gm-mut">${stats}</div>
       ${x.t !== "j" && (it.ptext || []).length ? `<div style="color:${q}">${it.ptext.map(esc).join("<br>")}</div>` : ""}
       ${(it.etext || []).length ? `<div class="gm-mut">✨ ${it.etext.map((e) => esc(e.name + " " + e.roman)).join(" · ")}</div>` : ""}
+      ${cmpHero(x)}
       <div class="gm-row">${equip}</div>
       <div class="gm-sheet-a">${acts}<button class="gm-btn alt" data-sclose="1">Fermer</button></div></div>`;
   }
   function sheetHtml() {
     if (!sheet) return "";
-    const h = sheet.kind === "doll" ? (tab === "equipe" ? dollSheet() : "") : (tab === "sac" ? itemSheet() : "");
+    const h = sheet.kind === "doll" ? (tab === "equipe" ? dollSheet() : "") : sheet.kind === "item" ? (tab === "sac" ? itemSheet() : "")
+      : sheet.kind === "codex" ? codexSheet() : sheet.kind === "settings" ? settingsSheet() : sheet.kind === "report" ? reportSheet() : sheet.kind === "bulk" ? bulkSheet() : "";
     if (!h) return "";
     const anim = !sheet.shown; sheet.shown = true; // slide in once, not at every refresh
     return `<div class="gm-veil" data-sclose="1"></div>${anim ? h.replace('class="gm-sheet"', 'class="gm-sheet anim"') : h}`;
@@ -1693,7 +2024,10 @@ body.mini .gm-snd input{display:none}
       if (V.dungeon.ult >= V.dungeon.ultMax) { tapBtn.outerHTML = ultButton(V.dungeon); bind(); return; }
       tapBtn.style.filter = "brightness(1.3)"; setTimeout(() => { tapBtn.style.filter = ""; }, 80);
     });
-    const sb = $("#gm-snd"); if (sb) sb.onclick = () => { GMSfx.setMuted(!GMSfx.muted()); render(); };
+    // the 🔊 button: when the phone still waits for a tap, this tap only switches the sound on
+    const sb = $("#gm-snd"); if (sb) sb.onclick = () => { if (!sb.classList.contains("wait")) GMSfx.setMuted(!GMSfx.muted()); setTimeout(render, 150); sfx("coin"); };
+    const sb2 = $("#gm-snd2"); if (sb2) sb2.onclick = () => { GMSfx.setMuted(!GMSfx.muted()); render(); };
+    const mv = $("#gm-mvol"); if (mv) { mv.oninput = () => { GMSfx.setMusicVolume(mv.value / 100); }; mv.onchange = () => mv.blur(); }
     const mb = $("#gm-mus"); if (mb) mb.onclick = () => { GMSfx.setMusicOn(!GMSfx.musicOn()); render(); };
     const sv = $("#gm-vol"); if (sv) { sv.oninput = () => { GMSfx.setVolume(sv.value / 100); if (GMSfx.muted()) GMSfx.setMuted(false); }; sv.onchange = () => { sfx("coin"); sv.blur(); }; }
     const mt = $("#gm-maptier"); if (mt) mt.onchange = () => { mapTier = Number(mt.value); render(); };
@@ -1755,6 +2089,30 @@ body.mini .gm-snd input{display:none}
     const wf = $("#gm-wfree"); if (wf) wf.onchange = () => { wFree = wf.checked; saveWList(); render(); };
     const sa = $("#gm-scrapall"); if (sa) sa.onclick = () => { if (!scrapCount(1)) return toast("Aucune arme à recycler."); if (sa.dataset.armed) send("scrapAll", { quality: 1 }); else { sa.dataset.armed = "1"; sa.textContent = `Sûr ? ${scrapCount(1)} arme(s) recyclée(s)`; } };
     all("[data-lock]", (b) => { b.onclick = () => send("lock", { id: b.dataset.lock }); });
+    // ----- QOL: codex, settings, report, presets, bulk recycle, bag search -----
+    const refocus = (id) => { const i = $("#" + id); if (i) { i.focus(); const n = i.value.length; try { i.setSelectionRange(n, n); } catch (e) {} } };
+    const cxo = $("#gm-cxopen"); if (cxo) cxo.onclick = () => { if (tab !== "codex") codexBack = tab; tab = "codex"; sheet = null; render(); window.scrollTo(0, 0); };
+    const cxq = $("#gm-cxq"); if (cxq) cxq.oninput = () => { render(); refocus("gm-cxq"); };
+    all("[data-cxf]", (b) => { b.onclick = () => { cxFam = b.dataset.cxf; if (tab !== "codex") { codexBack = tab; tab = "codex"; } sheet = null; render(); }; });
+    const cxm = $("#gm-cxmine"); if (cxm) cxm.onclick = () => { cxMine = !cxMine; render(); };
+    all("[data-cxback]", (b) => { b.onclick = () => { sheet = sheet && sheet.prev ? Object.assign(sheet.prev, { shown: true }) : null; render(); }; });
+    all("[data-cxall]", (b) => { b.onclick = () => { if (tab !== "codex") codexBack = tab; tab = "codex"; sheet = null; render(); window.scrollTo(0, 0); }; });
+    const st = $("#gm-set"); if (st) st.onclick = () => { sheet = { kind: "settings" }; render(); };
+    all("[data-opt]", (b) => { b.onclick = () => { OPT[b.dataset.opt] = !OPT[b.dataset.opt]; saveOpt(); render(); }; });
+    all("[data-speed]", (b) => { b.onclick = () => { send("speed", { v: +b.dataset.speed }); V.dungeon.speed = +b.dataset.speed; render(); }; });
+    const rp = $("#gm-rep"); if (rp) rp.onclick = () => { sheet = { kind: "report" }; render(); };
+    all("[data-autogear]", (b) => { b.onclick = () => { const u = V.units.find((x) => x.id === b.dataset.autogear); if (!u) return; const g = bestGear(u); sfx("equip"); send("equipSet", Object.assign({ unitId: u.id }, g)); }; });
+    all("[data-presetsave]", (b) => { b.onclick = () => { const u = V.units.find((x) => x.id === heroSel); if (!u) return; const i = +b.dataset.presetsave;
+      const armor = {}; ["casque", "plastron", "gants", "bottes"].forEach((sl) => { armor[sl] = (u.armor || {})[sl] || null; });
+      (presets[u.id] = presets[u.id] || [])[i] = { name: "Tenue " + (i + 1) + " · " + String(u.weaponName || "").slice(0, 14), weaponId: u.weaponId || null, armor }; savePresets(); render(); toast("Tenue enregistrée.", true); }; });
+    all("[data-preset]", (b) => { b.onclick = () => { const u = V.units.find((x) => x.id === heroSel), pr = u && (presets[u.id] || [])[+b.dataset.preset]; if (!pr) return; sfx("equip"); send("equipSet", { unitId: u.id, weaponId: pr.weaponId, armor: pr.armor }); }; });
+    all("[data-presetdel]", (b) => { b.onclick = () => { const l = presets[heroSel] || []; l[+b.dataset.presetdel] = null; savePresets(); render(); }; });
+    const bk = $("#gm-bulk"); if (bk) bk.onclick = () => { sheet = { kind: "bulk" }; render(); };
+    const bq = $("#gm-bq"); if (bq) bq.onchange = () => { bulk.q = +bq.value; render(); };
+    all("[data-bk]", (b) => { b.onclick = () => { bulk[b.dataset.bk] = !bulk[b.dataset.bk]; render(); }; });
+    const bgo = $("#gm-bgo"); if (bgo) bgo.onclick = () => { const kinds = (bulk.w ? ["w"] : []).concat(bulk.a ? ["a"] : []); send("scrapBulk", { quality: bulk.q, kinds, renown: bulk.renown }); sfx("coin"); sheet = null; render(); };
+    const sq = $("#gm-sacq"); if (sq) sq.oninput = () => { sacQ = sq.value; render(); refocus("gm-sacq"); };
+    const ss = $("#gm-sacsort"); if (ss) ss.onchange = () => { sacSort = ss.value; render(); };
     // heroes, bag, bottom sheet
     all("[data-hsel]", (b) => { b.onclick = () => { heroSel = b.dataset.hsel; sheet = null; saveHero(); render(); sfx("tap", { vol: 0.4 }); }; });
     all("[data-hsub]", (b) => { b.onclick = () => { heroSub = b.dataset.hsub; saveHero(); render(); }; });

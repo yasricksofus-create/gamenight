@@ -322,8 +322,10 @@ function advance(s, now) {
     s.mine.secretClock = (s.mine.secretClock || 0) + secs;
     while (s.mine.secretClock >= 3600) { s.mine.secretClock -= 3600; if (secretRoll(s, now, R.GACHA.secretOther, "mine")) break; }
   }
-  // dungeon
-  fight(s, secs, now, gains);
+  // dungeon. The fight speed (x2, x3) counts only while the game is open (updates every few
+  // seconds), never for the time away.
+  const sp = secs <= 30 ? Math.max(1, Math.min(3, s.dungeon.speed || 1)) : 1;
+  fight(s, secs * sp, now, gains);
   // for the "Pendant ton absence…" summary
   gains.orbs = s.orbs - orbs0; gains.maps = (s.maps.done || 0) - maps0; gains.weapons = Math.max(0, s.weapons.length - weapons0);
   capWeapons(s, now, gains);
@@ -372,7 +374,7 @@ function view(s, now) {
         upcost: a.plus < R.MAX_PLUS ? ARMOR.upgradeCost(a) : null }); }),
     forge: s.forge.job ? Object.assign({}, s.forge.job, { left: Math.max(0, s.forge.job.endsAt - now) }) : null,
     dungeon: { floor: D.floor, fighting: floor, kills: D.kills, perFloor: floor % 10 === 0 && !D.farming ? 1 : DG.PER_FLOOR,
-      best: D.best, farming: D.farming, blocked: D.blocked, zone: DG.zoneOf(floor).name, ult: Math.floor(D.ult || 0), ultMax: DG.ULT_MAX,
+      best: D.best, speed: D.speed || 1, farming: D.farming, blocked: D.blocked, zone: DG.zoneOf(floor).name, ult: Math.floor(D.ult || 0), ultMax: DG.ULT_MAX,
       enc: DG.encView(s, now), guardian: DG.guardianOf(D.floor), treeFree: freePoints(s),
       maps: { unlocked: D.best >= DG.MAP_UNLOCK, unlockAt: DG.MAP_UNLOCK, active: map ? Object.assign({ packs: DG.MAP_PACKS, loot: DG.mapLoot(map.mods), modNames: map.mods.map((m) => DG.MAP_MODS[m].name) }, map) : null,
         best: s.maps.best || 0, done: s.maps.done || 0, mods: DG.MAP_MODS, last: s.maps.last || null,

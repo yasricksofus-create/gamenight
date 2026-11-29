@@ -198,6 +198,29 @@ const ACTIONS = {
     s.comps.ferraille = (s.comps.ferraille || 0) + 1 + a.tier;
     if (a.quality >= 2) { const { r, done } = SV.rngOf(s); const id = require("./lib/loot").pickComponent(a.quality >= 4 ? "epique" : "rare", 2, r, {}); done(); s.comps[id] = (s.comps[id] || 0) + 1; }
   },
+  // QOL: recycle in bulk with filters (Sac): weapons and/or armour up to a quality, never
+  // unique, locked, worn, nor renowned (unless asked)
+  scrapBulk(s, p) {
+    const maxQ = Math.max(0, Math.min(4, Math.floor(Number(p.quality) || 0)));
+    const kinds = Array.isArray(p.kinds) ? p.kinds : ["w", "a"];
+    const heldW = new Set(s.chars.map((c) => c.weaponId).concat(s.gacha.map((g) => g.weaponId)).filter(Boolean));
+    const heldA = new Set(s.chars.concat(s.gacha).flatMap((u) => Object.values(u.armor || {})));
+    const ok = (x, held) => !x.unique && !x.locked && !held.has(x.id) && x.quality <= maxQ && (p.renown || !x.renown);
+    const ws = kinds.includes("w") ? s.weapons.filter((w) => ok(w, heldW)) : [];
+    const as = kinds.includes("a") ? (s.armors || []).filter((a) => ok(a, heldA)) : [];
+    if (!ws.length && !as.length) return "Rien à recycler avec ces filtres.";
+    ws.forEach((w) => ACTIONS.scrap(s, { id: w.id }));
+    as.forEach((a) => ACTIONS.scrapArmor(s, { id: a.id }));
+  },
+  // QOL: a whole outfit at once (best gear button, presets). Missing items are skipped.
+  equipSet(s, p) {
+    const out = [];
+    if (p.weaponId !== undefined && (p.weaponId === null || s.weapons.some((w) => w.id === p.weaponId))) { const e = ACTIONS.equip(s, { unitId: p.unitId, weaponId: p.weaponId }); if (e) out.push(e); }
+    Object.entries(p.armor || {}).forEach(([slot, id]) => { if (id && !(s.armors || []).some((a) => a.id === id)) return; const e = ACTIONS.equipArmor(s, { unitId: p.unitId, slot, id: id || null }); if (e) out.push(e); });
+    return out.length ? out[0] : null;
+  },
+  // QOL: fight speed x1 / x2 / x3 (only while the game is open, see lib/save.js)
+  speed(s, p) { s.dungeon.speed = Math.max(1, Math.min(3, Math.floor(Number(p.v) || 1))); },
   scrapAllArmor(s) {
     const worn = new Set(s.chars.concat(s.gacha).flatMap((u) => Object.values(u.armor || {})));
     const out = s.armors.filter((a) => !a.unique && !a.locked && !worn.has(a.id) && a.quality <= 1);
@@ -528,7 +551,7 @@ module.exports = {
       send(api, s, now, { offline: gains.secs > 120 ? gains : null, info: {
         classes: Object.keys(R.CLASSES), tree: SV.TREE.data(), forge: SV.FORGE.info(), armor: SV.ARMOR.info(),
       ascend: SV.ASC.LIST.map((a) => ({ id: a.id, name: a.name, family: a.family, text: a.text, nodes: a.nodes.map((n) => ({ id: n.id, cost: n.cost, k: n.k, passive: n.passive })) })),
-      ascLevel: SV.ASC.LEVEL, trialCost: SV.ASC.TRIAL_COST, passives: require("./data/passives").info(), roster: SV.ROSTER.map((e) => ({ id: e.id, name: e.name, cls: e.cls, rarity: e.rarity, art: e.art || null })) } });
+      ascLevel: SV.ASC.LEVEL, trialCost: SV.ASC.TRIAL_COST, passives: require("./data/passives").info(), codex: require("./lib/codex").info(), roster: SV.ROSTER.map((e) => ({ id: e.id, name: e.name, cls: e.cls, rarity: e.rarity, art: e.art || null })) } });
     },
     async handle(api, type, payload) {
       const { s, now } = await loadState(api);
