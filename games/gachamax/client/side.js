@@ -761,6 +761,16 @@ body.mini .gm-snd input{display:none}
   }
   // visual effects (lib/fx.js): particles in the element's colours, lightning, shake, flash
   const FX = (fn, ...a) => { if (window.GMFX && scene.el && scene.el.isConnected) GMFX[fn](scene.el, ...a); };
+  // pixelfx effect `name` at the feet of unit `uid` (lib/pfx.js); heroes stand on the left: an effect
+  // on a hero faces left. "Effets de combat : réduits" (settings) turns them off.
+  const PX = (name, uid, o) => {
+    if (!window.GMPFX || !scene.el || !scene.el.isConnected || (typeof OPT !== "undefined" && OPT.lite) || document.hidden) return null;
+    const u = scene.units[uid];
+    return GMPFX.play(scene.el, name, ftEl(uid), Object.assign({ flip: !!(u && u.side === 0) }, o || {}));
+  };
+  const PX_EL = { sacre: "sacre", ombre: "ombre", feu: "feu", glace: "glace", foudre: "foudre", poison: "poison" };
+  // statuses: a short looping pixelfx effect on the unit
+  const PX_ST = { burn: ["burning", "feu"], poison: ["poisoned", "poison"], bleed: ["bleeding", "sang"], freeze: ["frozen", "glace"], stun: ["stunned"], curse: ["cursed", "ombre"], slow: ["slowed"], rage: ["rage", "feu"] };
   const passSeen = {}; // last time a passive name popped over a unit
   // ---------- SIGNATURE VFX (Ophélia, Séraphine déchue): her moves have their own look ----------
   const SIG = { "c-lance-d-aube": "spear", "c-pluie-de-plumes-noires": "rain", "c-ailes-du-crepuscule": "wings", "c-jugement-crepusculaire": "judge" };
@@ -790,11 +800,13 @@ body.mini .gm-snd input{display:none}
       const first = !scene.judgeHit; scene.judgeHit = (scene.judgeHit || 0) + 1;
       if (first) { FX("dim"); FX("flash", "#ffffff"); setTimeout(() => FX("flash", "#b06bff"), 120); FX("shake", true); FX("punch"); FX("bignum", "-" + fmt(e.dmg)); sfx("oph-judgement", { exact: true }); buzz([80, 40, 160]); }
       FX("pillar", d); if (!first) FX("shake", false);
+      PX("holyPillar", e.d, { palette: "sacre", skip: 0.6, flip: false });
+      if (first) { PX("darkExplosion", e.d, { palette: "ombre", skip: 0.45, flip: false }); if (window.GMPFX && scene.el) GMPFX.at(scene.el, "impactFrame", scene.el.clientWidth / 2, scene.el.clientHeight / 2, { palette: "ombre" }); }
       return true;
     }
-    if (kind === "spear") { FX("beam", a, d, ["#ffd24a", "#fff3b0", "#ffffff"], 5); FX("hit", d, "sacre", true); FX("shake", false); return true; }
-    if (kind === "wings") { scene.wingN = (scene.wingN || 0) + 1; FX("slash", d, ["#b06bff", "#2a1040", "#e9d4ff"], scene.wingN % 2 ? 1 : -1); if (scene.wingN % 2) sfx("oph-slash", { vol: 0.5, gap: 60 }); return true; }
-    if (kind === "rain") { FX("feathers", [d], 6, false); FX("hit", d, "ombre", false); return true; }
+    if (kind === "spear") { FX("beam", a, d, ["#ffd24a", "#fff3b0", "#ffffff"], 5); FX("hit", d, "sacre", true); FX("shake", false); PX("smite", e.d, { palette: "sacre", skip: 0.5, flip: false }); return true; }
+    if (kind === "wings") { scene.wingN = (scene.wingN || 0) + 1; FX("slash", d, ["#b06bff", "#2a1040", "#e9d4ff"], scene.wingN % 2 ? 1 : -1); PX("hitSpark", e.d, { palette: "ombre", flip: scene.wingN % 2 === 0 }); if (scene.wingN % 2) sfx("oph-slash", { vol: 0.5, gap: 60 }); return true; }
+    if (kind === "rain") { FX("feathers", [d], 6, false); FX("hit", d, "ombre", false); PX("featherBurst", e.d, { palette: ["#0c0414", "#1e0a33", "#3a1260", "#5a2a8a", "#b06bff", "#e9d4ff", "#ffffff", "#ffffff"], skip: 0.05 }); return true; }
     if (mine && !e.skill) { // her plain hits: a thin ray of the element (Sacré gold / Ombre violet) and a few feathers
       FX("beam", a, d, e.el === "ombre" ? ["#b06bff", "#e9d4ff", "#5a2a8a"] : ["#ffd24a", "#fff3b0", "#ffffff"], 2);
       FX("hit", d, e.el, e.crit); FX("feathers", [d], 3, e.el === "ombre");
@@ -820,25 +832,27 @@ body.mini .gm-snd input{display:none}
         if (e.chain) sfx("el-foudre", { vol: 0.6 }); else if (!e.thorns) hitSound(e);
         if (e.hit && e.dmg > 0 && sigHit(e)) { /* signature move: its own visuals */ }
         else if (e.hit && e.dmg > 0) {
-          if (e.chain) FX("bolt", ftEl(e.a), ftEl(e.d));
+          if (e.chain) { FX("bolt", ftEl(e.a), ftEl(e.d)); PX("zapHit", e.d); }
           else FX("hit", ftEl(e.d), e.thorns ? "phys" : e.el, e.crit || e.weak > 1);
-          if (e.crit) FX("shake", false);
+          if (e.crit) { FX("shake", false); PX("critHit", e.d, { palette: PX_EL[e.el] }); }
+          else if (e.weak > 1) PX("hitSpark", e.d, { palette: PX_EL[e.el] });
         } else if (e.hit && e.weak === 0) FX("ring", ftEl(e.d), "#ffffff", 18);
         break;
       }
-      case "heal": setHp(e.d, e.hp); refreshUnit(e.d); if (!silent) { if (!e.leech) playOr(e.a, "cast"); popAt(e.d, "+" + fmt(e.amount), "#7dff8a"); FX("heal", ftEl(e.d)); if (!e.leech) sfx("heal", { vol: 0.7 }); } break;
+      case "heal": setHp(e.d, e.hp); refreshUnit(e.d); if (!silent) { if (!e.leech) playOr(e.a, "cast"); popAt(e.d, "+" + fmt(e.amount), "#7dff8a"); FX("heal", ftEl(e.d)); if (!e.leech) { sfx("heal", { vol: 0.7 }); PX("heal", e.d, { palette: "soin" }); } } break;
       case "dot": setHp(e.u, e.hp); refreshUnit(e.u); if (!silent) FX("dot", ftEl(e.u), e.s); if (!silent) popAt(e.u, "-" + fmt(e.dmg), e.s === "burn" ? EL_COLOR.feu : e.s === "poison" ? EL_COLOR.poison : "#ff6b6b"); break;
-      case "status": if (!silent && e.s === "freeze") { FX("burst", ftEl(e.u), ["#7fe0ff", "#ffffff"], 14); sfx("el-glace", { vol: 0.5, rate: 1.2 }); }
+      case "status": if (!silent && PX_ST[e.s]) { const [n, pal] = PX_ST[e.s]; PX(n, e.u, { palette: pal, dur: 1.4 }); }
+        if (!silent && e.s === "freeze") { FX("burst", ftEl(e.u), ["#7fe0ff", "#ffffff"], 14); sfx("el-glace", { vol: 0.5, rate: 1.2 }); }
         if (!silent && e.s === "stun") FX("burst", ftEl(e.u), ["#ffe14a", "#ffffff"], 8);
         if (!silent && e.s === "rage") FX("burst", ftEl(e.u), ["#ff6b4a", "#ffb43a"], 8);
         if (U[e.u] && ST_ICON[e.s]) { U[e.u].st[e.s] = { left: ST_ICON[e.s][1], n: e.n || 1 }; refreshUnit(e.u); } break;
       case "cleanse": if (U[e.u]) { ["burn", "poison", "bleed", "freeze", "chill", "stun", "curse", "shock", "mark", "weak", "slow", "brittle"].forEach((k) => delete U[e.u].st[k]); refreshUnit(e.u); } if (!silent) popAt(e.u, "Purifié", "#fff3b0"); break;
       case "skip": if (U[e.u]) { delete U[e.u].st[e.s]; refreshUnit(e.u); } if (!silent) popAt(e.u, e.s === "freeze" ? "Gelé !" : "Étourdi !", "#7fe0ff"); break;
-      case "ko": if (U[e.u]) { U[e.u].alive = false; U[e.u].st = {}; refreshUnit(e.u); } if (!silent) { sfx(U[e.u] && U[e.u].side === 0 ? "ko-hero" : "ko-monster"); if (window.GMSprite) GMSprite.play(ftEl(e.u), "death"); FX("ko", ftEl(e.u)); if (U[e.u] && U[e.u].boss) FX("shake", true); } break;
+      case "ko": if (U[e.u]) { U[e.u].alive = false; U[e.u].st = {}; refreshUnit(e.u); } if (!silent) { sfx(U[e.u] && U[e.u].side === 0 ? "ko-hero" : "ko-monster"); if (window.GMSprite) GMSprite.play(ftEl(e.u), "death"); FX("ko", ftEl(e.u)); PX(U[e.u] && U[e.u].side === 0 ? "soulRise" : "poof", e.u, U[e.u] && U[e.u].side === 0 ? { palette: "sacre" } : {}); if (U[e.u] && U[e.u].boss) FX("shake", true); } break;
       case "skill": if (!silent && sigSkill(e)) break;
         if (!silent) { anim(e.a, "act", 400); playOr(e.a, "cast"); FX("ring", ftEl(e.a), "#ffe14a", 24); sfx(e.sid ? "sk-" + e.sid : "skill", { vol: 0.85, fallback: "skill" }); banner(e.name + " !", "#fff", false, e.icon); } break;
       case "combo": if (!silent && e.pas) { sfx("explode", { vol: 0.7, gap: 150 }); popAt(e.d, e.name + " !", "#ff6b6b", true); FX("burst", ftEl(e.d), ["#ff4d5e", "#ffb43a", "#ffffff"], 16); break; } // a passive explosion (Curée, Cendres…): smaller than a real combo
-        if (!silent) { sfx("combo"); banner("COMBO : " + e.name + " !", "#ff8ad8", true); FX("ring", ftEl(e.d), "#ff8ad8", 40, 3); FX("burst", ftEl(e.d), ["#ff8ad8", "#ffffff", "#ffe14a"], 20); FX("flash", "#ff8ad8"); FX("shake", false); } break;
+        if (!silent) { sfx("combo"); banner("COMBO : " + e.name + " !", "#ff8ad8", true); PX("plasmaExplosion", e.d, { palette: ["#2a0a20", "#5a1448", "#a02a80", "#ff4fd8", "#ff8ad8", "#ffc8f0", "#ffffff", "#ffffff"], skip: 0.1 }); FX("ring", ftEl(e.d), "#ff8ad8", 40, 3); FX("burst", ftEl(e.d), ["#ff8ad8", "#ffffff", "#ffe14a"], 20); FX("flash", "#ff8ad8"); FX("shake", false); } break;
       case "ult": if (!silent) { const op = Object.keys(U).find((k) => U[k].cls === "dechue" && U[k].alive && U[k].side === e.side); if (op) cutIn(op, "ULTIME", "Aube et Crépuscule"); }
         if (!silent) { sfx("ult", { exact: true }); banner("ULTIME !", "#ffe14a", true); FX("flash", "#ffe14a"); FX("shake", true);
         scene.el.querySelectorAll(".gm-ft.hero").forEach((h) => { FX("burst", h, window.GMFX ? GMFX.COLORS.gold : "#ffe14a", 14); FX("ring", h, "#ffe14a", 30, 3); }); const st = scene.el; st.classList.remove("ultfx"); void st.offsetWidth; st.classList.add("ultfx"); clearTimeout(st._ult); st._ult = setTimeout(() => st.classList.remove("ultfx"), 950); } break;
@@ -860,7 +874,7 @@ body.mini .gm-snd input{display:none}
       // build passives (data/passives.js): a small coloured name over the unit
       case "passive": if (!silent && !(passSeen[e.u + e.name] > Date.now() - 1200) && (passSeen[e.u + e.name] = Date.now())) { sfx("passive", { vol: 0.35, gap: 220 }); const P = info && info.passives; const f = P && P.families[e.fam]; popAt(e.u, e.name, f ? f.color : "#ffc94a"); } break;
       case "charge": if (U[e.u]) { U[e.u].ch = e.n; refreshUnit(e.u); } if (!silent && e.spent) { popAt(e.u, "Décharge ×" + e.spent, "#8a6bff", true); sfx("charge", { vol: 0.7 }); } break;
-      case "barrier": if (U[e.u]) { if (!silent && e.v > (U[e.u].barrier || 0)) sfx("barrier", { vol: 0.4, gap: 400 }); U[e.u].barrier = e.v; refreshUnit(e.u); } break;
+      case "barrier": if (U[e.u]) { if (!silent && e.v > (U[e.u].barrier || 0)) { sfx("barrier", { vol: 0.4, gap: 400 }); if (!(U[e.u].barrier > 0)) PX("divineShield", e.u, { palette: "glace", dur: 1.2 }); } U[e.u].barrier = e.v; refreshUnit(e.u); } break;
       case "end": scene.ended = true; if (!silent) { banner(e.winner === 0 ? "Victoire !" : "Défaite…", e.winner === 0 ? "#7dff8a" : "#ff6b6b", true); if (e.winner === 0) FX("confetti"); else FX("flash", "#400010"); sfx(e.winner === 0 ? "victory" : "defeat", { vol: 0.7, exact: true }); } break;
       default: break;
     }
@@ -2267,6 +2281,11 @@ body.mini .gm-snd input{display:none}
   const fxs = document.createElement("script");
   fxs.src = "/games/gachamax/lib/fx.js";
   document.body.appendChild(fxs);
+  // pixelfx effects (lib/pixelfx.bundle.js, MIT, by Patch) + our layer that plays them (lib/pfx.js)
+  const pxb = document.createElement("script");
+  pxb.src = "/games/gachamax/lib/pixelfx.bundle.js";
+  pxb.onload = () => { const pl = document.createElement("script"); pl.src = "/games/gachamax/lib/pfx.js"; document.body.appendChild(pl); };
+  document.body.appendChild(pxb);
   // animated tutorials (client/tuto.js)
   const tus = document.createElement("script");
   tus.src = "/games/gachamax/client/tuto.js";

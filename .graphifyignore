@@ -1,0 +1,5 @@
+# graphify: fichiers ignorés pour la carte du code
+public/studio/tone.js
+node_modules/
+graphify-out/
+games/gachamax/lib/pixelfx.bundle.js
