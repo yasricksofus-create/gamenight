@@ -165,7 +165,7 @@ const unit = (cls, lvl, extra) => R.makeUnit(Object.assign({ id: cls + lvl, name
     if (s.maps.done) assert.ok(s.orbs > orbs && s.maps.best === 1);
   });
 
-  await test("gacha units gain levels in the team (max level 60 for everybody)", async () => {
+  await test("gacha units gain levels in the team (max level 100, +10 per awakening up to 150)", async () => {
     const s = SV.emptySave(OUT);
     s.gacha.push({ id: "gg", rosterId: "g301", awaken: 0, weaponId: null, level: 1, xp: 0 }); s.team.push("gg");
     const before = SV.unitSources(s)[0].stats;
@@ -173,7 +173,9 @@ const unit = (cls, lvl, extra) => R.makeUnit(Object.assign({ id: cls + lvl, name
     assert.ok(s.gacha[0].level > 1, "niveau " + s.gacha[0].level);
     const after = SV.unitSources(s)[0].stats;
     assert.ok(after.hp >= before.hp && after.str > before.str, "les stats montent");
-    assert.strictEqual(R.gachaMaxLevel(2), 60);
+    assert.strictEqual(R.gachaMaxLevel(0), 100);
+    assert.strictEqual(R.gachaMaxLevel(2), 120);
+    assert.strictEqual(R.gachaMaxLevel(9), 150);
     // an old save (no level) keeps its former power level
     const old = SV.normalize({ gacha: [{ id: "x", rosterId: "g501", awaken: 0, weaponId: null }] }, OUT);
     assert.strictEqual(old.gacha[0].level, R.RARITY.legendaire.level);
@@ -198,17 +200,17 @@ const unit = (cls, lvl, extra) => R.makeUnit(Object.assign({ id: cls + lvl, name
     const c = s.chars[0];
     SV.normalize(s, t0);
     assert.deepStrictEqual(c.tree, []);
-    const first = T.byId["soin-start"].links.find((l) => T.byId[l].kind !== "start");
-    assert.ok(GM.ACTIONS.treeTake(s, { id: c.id, node: "force-start" }, t0), "départ d'une autre classe");
+    const first = T.byId["soigneurs-start"].links.find((l) => T.byId[l].kind !== "start");
+    assert.ok(GM.ACTIONS.treeTake(s, { id: c.id, node: "guerriers-start" }, t0), "départ d'une autre classe");
     assert.strictEqual(GM.ACTIONS.treeTake(s, { id: c.id, node: first }, t0), undefined); // level 1 = 1 point
-    assert.ok(GM.ACTIONS.treeTake(s, { id: c.id, node: T.byId[first].links.find((l) => l !== "soin-start") }, t0), "plus de point");
+    assert.ok(GM.ACTIONS.treeTake(s, { id: c.id, node: T.byId[first].links.find((l) => l !== "soigneurs-start") }, t0), "plus de point");
     // far node: the whole path is taken if there are enough points
-    const key = T.NODES.find((n) => n.kind === "keystone" && n.name === "Lumière sacrée");
+    const key = T.NODES.find((n) => n.kind === "keystone" && n.name === "Battlebot");
     const need = T.pathTo("soigneur", c.tree, key.id).length;
     c.level = need + 1; // need + 1 points, 1 already used
     assert.strictEqual(GM.ACTIONS.treeTake(s, { id: c.id, node: key.id }, t0), undefined);
     assert.ok(c.tree.includes(key.id));
-    assert.strictEqual(R.makeUnit(SV.unitSources(s)[0]).perks.heal >= 50, true);
+    assert.ok(R.makeUnit(SV.unitSources(s)[0]).perks.pass.some((p) => p.id === "cmd-key"), "the keystone's passive reaches the unit");
     // a broken saved list is repaired
     c.tree = ["nope", key.id]; SV.normalize(s, t0);
     assert.deepStrictEqual(c.tree, []);
@@ -217,8 +219,10 @@ const unit = (cls, lvl, extra) => R.makeUnit(Object.assign({ id: cls + lvl, name
     s.gold = 1000;
     assert.strictEqual(GM.ACTIONS.treeReset(s, { id: c.id }, t0), undefined);
     assert.strictEqual(s.gold, 1000 - T.resetCost(1));
-    // gacha: +5 points per awakening
-    assert.strictEqual(T.points({ cls: "mage", level: 30, kind: "gacha", awaken: 2 }), 40);
+    // 1 point per level, at most 100; levels above 100 give stat points
+    assert.strictEqual(T.points({ cls: "mage", level: 30, kind: "gacha", awaken: 2 }), 30);
+    assert.strictEqual(T.points({ cls: "mage", level: 130, kind: "gacha", awaken: 3 }), 100);
+    assert.strictEqual(T.statPoints({ level: 130 }), 30);
     // damage styles reach the combat rules
     const base = { id: "a", name: "A", cls: "hachier", stats: R.CLASSES.hachier.base };
     const m = R.monster(5);
@@ -458,36 +462,49 @@ const unit = (cls, lvl, extra) => R.makeUnit(Object.assign({ id: cls + lvl, name
     assert.ok(SV.view(s, t0).links.some((l) => l.hint && !l.name), "the others keep a riddle");
   });
 
-  await test("tree v2: % stats, masteries open at 3 notables and are chosen", async () => {
+  await test("tree v3: % stats, masteries per family open at 3 notables, bridges count twice, affinity, stat points", async () => {
     const T = SV.TREE, t0 = Date.now(), s = SV.emptySave(t0);
     GM.ACTIONS.create(s, { name: "Léa", cls: "mage" }, t0);
     const c = s.chars[0]; c.level = 60; c.cls = "sage"; c.tree = c.tree || [];
     const before = SV.unitSources(s)[0].stats.mag;
-    const sec = T.sectorOf(c.cls);
+    const sec = "charges"; // a family near the mages
     for (let k = 0; k < 40; k++) {
-      const cand = T.NODES.filter((n) => n.kind === "notable" && !n.socket && n.sector === sec && !c.tree.includes(n.id)).map((n) => T.pathTo(c.cls, c.tree, n.id)).filter((p) => p && p.length <= 60 - c.tree.length).sort((a, b) => a.length - b.length)[0];
+      const cand = T.NODES.filter((n) => n.kind === "notable" && !n.socket && (n.fam === sec || n.fam2 === sec) && !c.tree.includes(n.id)).map((n) => T.pathTo(c.cls, c.tree, n.id)).filter((p) => p && p.length <= 60 - c.tree.length).sort((a, b) => a.length - b.length)[0];
       if (!cand) break; c.tree.push(...cand);
     }
     const open = T.masteryOpen(c.tree).open;
     assert.ok(open.includes(sec + "-0"), "a mastery is open");
-    assert.ok(GM.ACTIONS.mastery(s, { id: c.id, key: "force-2", choice: 0 }), "a closed one cannot be taken");
+    assert.ok(GM.ACTIONS.mastery(s, { id: c.id, key: "sang-2", choice: 0 }), "a closed one cannot be taken");
     assert.ok(!GM.ACTIONS.mastery(s, { id: c.id, key: sec + "-0", choice: 0 }));
     const u = SV.unitSources(s)[0];
     assert.ok(u.stats.mag > before * 1.3, "the tree weighs a lot now: " + before + " -> " + u.stats.mag);
     SV.normalize(s, t0);
     assert.strictEqual(s.chars[0].masteries[sec + "-0"], 0);
+    // a bridge counts for both of its families
+    const br = T.NODES.find((n) => n.fam2);
+    const one = T.masteryOpen([br.id]).cnt;
+    assert.ok(one[br.fam] === 1 && one[br.fam2] === 1, "bridge counts twice");
+    // affinity: a taken socket gives up to 3 nearby notables to another family
+    const sock = T.NODES.find((n) => n.socket && T.NODES.filter((x) => x.kind === "notable" && !x.socket && x.fam && Math.hypot(x.x - n.x, x.y - n.y) < 450).length >= 3);
+    const near = T.NODES.filter((x) => x.kind === "notable" && !x.socket && x.fam && x.fam !== "cmd" && x.fam2 !== "cmd" && Math.hypot(x.x - sock.x, x.y - sock.y) < 450).slice(0, 3);
+    assert.strictEqual(T.masteryOpen([sock.id].concat(near.map((n) => n.id)), { [sock.id]: "cmd" }).cnt.cmd, near.length);
+    // stat points above level 100
+    c.level = 105; c.cls = "sage";
+    assert.strictEqual(GM.ACTIONS.statPoint(s, { id: c.id, stat: "mag", d: 1 }), undefined);
+    for (let i = 0; i < 4; i++) GM.ACTIONS.statPoint(s, { id: c.id, stat: "spd", d: 1 });
+    assert.ok(GM.ACTIONS.statPoint(s, { id: c.id, stat: "spd", d: 1 }), "only 5 points at level 105");
+    assert.strictEqual(SV.unitSources(s)[0].stats.mag - SV.unitSources(Object.assign({}, s, { chars: [Object.assign({}, c, { sp: {} })] }))[0].stats.mag >= 2, true);
   });
 
   await test("build passives in the tree (notables + family keystones) and on forged weapons", async () => {
     const T = SV.TREE, PS = require("./games/gachamax/data/passives");
     const withP = T.NODES.filter((n) => n.fx.passive);
     assert.ok(withP.length > 100, "notables carry build passives");
-    // (Commandement is on items / enchantments / jewels only: not in the tree on purpose)
-    Object.keys(PS.FAMILIES).filter((f) => f !== "cmd").forEach((f) => assert.ok(T.NODES.some((n) => n.kind === "keystone" && n.fam === f), "keystone for " + f));
+    Object.keys(PS.FAMILIES).forEach((f) => assert.ok(T.NODES.some((n) => n.kind === "keystone" && n.fam === f), "keystone for " + f));
     const t = T.apply({ str: 10, hp: 50 }, [withP[0].id], []);
     assert.ok(t.perks.pass.some((p) => p.id === withP[0].fx.passive));
     // a keystone brings its price too (Inquisition)
-    assert.ok(T.apply({ hp: 50 }, ["key-sa-key"], []).perks.pass.some((p) => p.id === "sa-key2"));
+    assert.ok(T.apply({ hp: 50 }, [T.NODES.find((n) => n.fx.passive === "sa-key").id], []).perks.pass.some((p) => p.id === "sa-key2"));
     // forged legendary weapons mostly get build passives
     const r = R.rng(9); let build = 0;
     for (let i = 0; i < 40; i++) { const w = SV.FORGE.makeWeapon("x" + i, "hache", 2, 4, [], r); build += w.passives.filter((id) => PS.BY_ID[id]).length; }
@@ -551,14 +568,19 @@ const unit = (cls, lvl, extra) => R.makeUnit(Object.assign({ id: cls + lvl, name
     }
     // ascendance: Épreuve with a very strong hero, then choose and take nodes
     g.level = 60;
-    const fam = R.familyOf(cls);
     g.asc = { trial: true, id: null, nodes: [] }; // the trial itself is a real fight (checked below)
-    const choice = SV.ASC.BY_FAMILY[fam][0];
+    const choice = SV.ASC.BY_GROUP[T.sectorOf(cls)][0];
     assert.ok(!GM.ACTIONS.ascend(s, { unitId: g.id, asc: choice.id }));
-    assert.ok(!GM.ACTIONS.ascTake(s, { unitId: g.id, node: choice.nodes[0].id }));
-    assert.ok(SV.unitSources(s)[0].perks.pass.some((x) => x.id === choice.sig));
-    assert.ok(GM.ACTIONS.ascTake(s, { unitId: g.id, node: choice.nodes[0].id }), "already taken");
-    assert.strictEqual(SV.ASC.LIST.length, 24);
+    const nd = (b, sl) => choice.nodes.find((n) => n.branch === b && n.slot === sl).id;
+    assert.ok(GM.ACTIONS.ascTake(s, { unitId: g.id, node: nd(0, 1) }), "the 2nd notable needs the 1st");
+    assert.ok(!GM.ACTIONS.ascTake(s, { unitId: g.id, node: nd(0, 0) }));
+    assert.ok(SV.unitSources(s)[0].perks.pass.some((x) => x.id === choice.nodes[0].passive));
+    assert.ok(GM.ACTIONS.ascTake(s, { unitId: g.id, node: nd(1, 0) }), "only 2 points with the solo Épreuve");
+    s.dungeon.best = 40; // Épreuves II and III: +4 points
+    assert.ok(!GM.ACTIONS.ascTake(s, { unitId: g.id, node: nd(0, 1) }));
+    assert.ok(!GM.ACTIONS.ascTake(s, { unitId: g.id, node: nd(0, 2) }));
+    assert.ok(GM.ACTIONS.ascTake(s, { unitId: g.id, node: nd(0, 3) }), "the 2 final notables exclude each other");
+    assert.strictEqual(SV.ASC.LIST.length, 12);
     // the trial runs a real fight and costs gold
     const s2 = SV.normalize(SV.emptySave(t0), t0); SV.grantUnit(s2, SV.rosterById("g457"), t0); s2.gacha[0].level = 30; s2.gold = 5000;
     const res = GM.ACTIONS.trial(s2, { unitId: s2.gacha[0].id }, t0);
@@ -677,7 +699,7 @@ const unit = (cls, lvl, extra) => R.makeUnit(Object.assign({ id: cls + lvl, name
     assert.ok(R.promote(ch, "heros"));
     assert.strictEqual(ch.cls, "heros");
     assert.strictEqual(ch.level, 20, "the level goes on after the promotion");
-    assert.strictEqual(R.levelCap(ch), 60);
+    assert.strictEqual(R.levelCap(ch), 100);
     assert.ok(ch.stats.str > before);
   });
 

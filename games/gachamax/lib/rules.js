@@ -138,9 +138,9 @@
     general:          P("Général", "armure", "lance", S(6, 3, 0, 2, 1, 1, 4, 3), S(10, 5, 0, 5, 0, 0, 10, 5), ["armored"]),
     forteresse:       P("Forteresse", "armure", "lance", S(8, 2, 0, 1, 0, 1, 6, 2), S(15, 0, 0, 0, 0, 0, 15, 5), ["armored"]),
   };
-  const CAPS = { 1: { hp: 60, other: 26 }, 2: { hp: 150, other: 75 } }; // tier 2 goes to level 60
+  const CAPS = { 1: { hp: 60, other: 26 }, 2: { hp: 250, other: 125 } }; // tier 2 goes to level 100
   const MAX_LEVEL = 20;      // a created hero must be promoted at this level to go on
-  const LEVEL_CAP = 60;      // the real maximum for every unit (promoted heroes, gacha units)
+  const LEVEL_CAP = 100;     // the real maximum for every unit (promoted heroes, gacha units); gacha units: +10 per awakening (fragments) up to 150
   const levelCap = (u) => (u && u.kind === "created" && (classInfo(u.cls) || {}).tier !== 2 ? MAX_LEVEL : LEVEL_CAP);
 
   function classInfo(id) {
@@ -249,7 +249,8 @@
     return out;
   }
   // Gacha units level up too: level 1 to 20, +5 levels per awakening (max 45).
-  const gachaMaxLevel = () => LEVEL_CAP; // awakening now gives stats and tree points, not levels
+  // awakening (fragments of duplicates) opens 10 more levels each: 110, 120 ... 150 (levels above 100 give stat points)
+  const gachaMaxLevel = (awaken) => LEVEL_CAP + 10 * Math.max(0, Math.min(AWAKEN_MAX, awaken || 0));
   function gachaStats(entry, awaken, level) {
     const r = rarityOf(entry.rarity);
     const st = averageStats(entry.cls, level || r.level);
@@ -673,6 +674,8 @@
     if (u.rule.zeroDef) u.stats.def = 0;
     if (u.rule.shieldStart) u.barrier = Math.round(u.maxHp * u.rule.shieldStart / 100);
     if (u.rule.chStart) u.ch = Math.min(10 + (u.rule.chMax || 0), Math.round(u.rule.chStart));
+    // keystone "Battlebot": every Commandement passive is twice as strong
+    if (u.rule.battlebot) u.pas.forEach((p) => { if ((p.d.fam || []).includes("cmd")) p.k *= 2; });
   }
   // the "carry" of a side for support effects: the ally (not `u` if possible) who hits hardest
   function carryOf(b, u) {
@@ -683,7 +686,7 @@
   }
   // effects of one passive that triggered
   function doPassive(b, u, p, ctx, ev) {
-    const fx = p.d.fx || {}, k = p.k, r = b._r, d = ctx.d;
+    const fx = p.d.fx || {}, r = b._r, d = ctx.d; let k = p.k;
     const tell = () => ev.push({ t: "passive", u: u.uid, name: p.d.name, fam: p.d.tags && p.d.tags[0] });
     let told = false; const once = () => { if (!told) { told = true; tell(); } };
     if (fx.st) { const tgt = fx.self ? u : d; if (tgt && tgt.alive) { addStatus(b, u, tgt, fx.st, { n: fx.n || 1, dmg: fx.stDmg ? pval(fx.stDmg, u, k, ctx) : null, turns: fx.turns }, ev); once(); } }
@@ -691,7 +694,10 @@
     if (fx.heal && u.alive && !(u.rule && u.rule.noHeal)) { const v = Math.min(u.maxHp - u.hp, Math.round(pval(fx.heal, u, k, ctx))); if (v > 0) { u.hp += v; ev.push({ t: "heal", a: u.uid, d: u.uid, amount: v, hp: u.hp }); once(); } }
     if (fx.healTeam) { const v = Math.round(pval(fx.healTeam, u, k, ctx)); aliveOf(b, u.side).forEach((x) => { const a = x.rule && x.rule.noHeal ? 0 : Math.min(x.maxHp - x.hp, v); if (a > 0) { x.hp += a; ev.push({ t: "heal", a: u.uid, d: x.uid, amount: a, hp: x.hp }); } }); once(); }
     if (fx.shield && u.alive) { u.barrier = Math.min(u.maxHp, (u.barrier || 0) + Math.round(pval(fx.shield, u, k, ctx))); ev.push({ t: "barrier", u: u.uid, v: u.barrier }); once(); }
-    if (fx.ch) { const max = 10 + (u.rule.chMax || 0); const before = u.ch || 0; u.ch = Math.min(max, before + Math.round(pval(fx.ch, u, k, ctx))); if (u.ch !== before) { ev.push({ t: "charge", u: u.uid, n: u.ch }); if (p.d.when !== "hit") once(); } }
+    // keystone "Conduit": the charges you gain go to your strongest ally
+    let toCarry = false;
+    if (fx.ch && u.rule.conduit && b.units) { const t = carryOf(b, u); if (t && t !== u) { toCarry = true; const max = 10 + ((t.rule || {}).chMax || 0); t.ch = Math.min(max, (t.ch || 0) + Math.round(pval(fx.ch, u, k, ctx))); ev.push({ t: "charge", u: t.uid, n: t.ch }); once(); } }
+    if (fx.ch && !toCarry) { const max = 10 + (u.rule.chMax || 0); const before = u.ch || 0; u.ch = Math.min(max, before + Math.round(pval(fx.ch, u, k, ctx))); if (u.ch !== before) { ev.push({ t: "charge", u: u.uid, n: u.ch }); if (p.d.when !== "hit") once(); } }
     if (fx.cdr) { (u.skills || []).forEach((sl) => { sl.cd = Math.max(0, sl.cd - fx.cdr); }); once(); }
     if (fx.stack && u.pst) { u.pst.stk = Math.min(fx.stack.max || 5, (u.pst.stk || 0) + 1); u.pst.stkPct = Math.max(u.pst.stkPct || 0, fx.stack.pct * k); once(); }
     if (fx.buff && u.alive) { u.st.rage = fx.turns || 2; u.st.ragePct = Math.max(u.st.ragePct || 0, Math.round(pval(fx.buff, u, k, ctx))); ev.push({ t: "status", u: u.uid, s: "rage" }); once(); }
@@ -721,7 +727,10 @@
     if (fx.buffTeam) { const v = Math.round(pval(fx.buffTeam, u, k, ctx)); aliveOf(b, u.side).forEach((x) => { x.st.rage = fx.turns || 2; x.st.ragePct = Math.max(x.st.ragePct || 0, v); ev.push({ t: "status", u: x.uid, s: "rage" }); if (x !== u) fire(b, x, "buffed", { d: u }, ev); }); once(); }
     // COMMANDEMENT (support passives): the best damage dealer of the team gets the effect
     if (fx.boost || fx.boostCh || fx.boostShield || fx.boostCd) {
-      const t = carryOf(b, u);
+      // keystone "Chef d'orchestre": every ally gets it, at 60 %
+      const all = u.rule.boostAll ? aliveOf(b, u.side).filter((x) => !x.spectre) : [carryOf(b, u)];
+      const kk = k; if (u.rule.boostAll) k = k * 0.6;
+      all.forEach((t) => {
       if (t) {
         if (fx.boost) { const v = Math.round(pval(fx.boost, u, k, ctx)); t.st.rage = Math.max(t.st.rage || 0, fx.turns || 2); t.st.ragePct = Math.max(t.st.ragePct || 0, v); ev.push({ t: "status", u: t.uid, s: "rage" }); }
         if (fx.boostCh) { const max = 10 + ((t.rule || {}).chMax || 0); t.ch = Math.min(max, (t.ch || 0) + Math.round(pval(fx.boostCh, u, k, ctx))); ev.push({ t: "charge", u: t.uid, n: t.ch }); }
@@ -730,6 +739,8 @@
         once();
         if (t !== u) fire(b, t, "buffed", { d: u }, ev);
       }
+      });
+      k = kk;
     }
     if (fx.cleave && u.alive && !b._extra) { const o = aliveOf(b, 1 - u.side); if (o.length) { b._extra = true; once(); strike(b, u, r.pick(o), r, ev, pval(fx.cleave, u, k, ctx) / 100, { noDouble: true, extra: true }); b._extra = false; } }
   }
@@ -942,6 +953,8 @@
       const crit = hit && r() * 100 < pv.crit;
       let dmg = hit ? Math.round(pv.dmg * (crit ? pv.critMult : 1)) : 0;
       const raw = dmg;
+      const bot = !!(a.rule && a.rule.battlebot); // keystone "Battlebot": no direct damage
+      if (bot) dmg = 0;
       dmg = absorb(b, d, dmg, pv.el, ev);
       dmg = eatBarrier(b, d, dmg, ev);
       d.hp = Math.max(0, d.hp - dmg);
@@ -957,7 +970,7 @@
         if (dmg > 0 || raw > 0) {
           const leech = (pk.leech || 0) + ((a.rule || {}).leech || 0) + (pv.el === "ombre" ? 8 : 0) + (a.affixes.includes("vampire") ? 20 : 0);
           if (leech && dmg > 0 && a.alive && a.hp < a.maxHp) { const amount = Math.min(a.maxHp - a.hp, Math.max(1, Math.round(dmg * leech / 100))); a.hp += amount; ev.push({ t: "heal", a: a.uid, d: a.uid, amount, hp: a.hp, leech: true }); }
-          applyElement(b, a, d, pv.el, dmg, crit, r, ev, o.stacks);
+          applyElement(b, a, d, pv.el, bot ? raw : dmg, crit, r, ev, o.stacks);
           // stun chance: the skill's base + Force / 2 - target's Défense / 3 (bosses: a third)
           const stun = o.stun ? clamp(o.stun + a.stats.str / 2 - d.stats.def / 3, 5, 80) * (d.boss ? 0.35 : 1) : 0;
           if (stun && d.alive && r() * 100 < stun) { d.st.stun = 1; ev.push({ t: "status", u: d.uid, s: "stun" }); }

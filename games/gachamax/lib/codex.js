@@ -89,8 +89,9 @@ function formula(p) {
 // ---------- where each passive can come from ----------
 function sources() {
   const out = {}; const add = (id, txt) => { if (!PS.BY_ID[id]) return; (out[id] = out[id] || []).includes(txt) || out[id].push(txt); };
-  const SEC = Object.fromEntries((TREE.SECTORS || []).map((s) => [s.id, s.name]));
-  (TREE.NODES || []).forEach((n) => { if (n.fx && n.fx.passive) add(n.fx.passive, (n.kind === "keystone" ? "Arbre : nœud clé" : "Arbre : notable") + (SEC[n.sector] ? " (" + SEC[n.sector] + ")" : "")); });
+  const FN = (f) => (f && PS.FAMILIES && PS.FAMILIES[f] ? PS.FAMILIES[f].name : null);
+  (TREE.NODES || []).forEach((n) => { if (n.fx && n.fx.passive) add(n.fx.passive, (n.kind === "keystone" ? "Arbre : nœud clé" : n.fam2 ? "Arbre : pont" : "Arbre : notable") + (FN(n.fam) ? " (" + FN(n.fam) + (FN(n.fam2) ? " + " + FN(n.fam2) : "") + ")" : "")); });
+  Object.entries(TREE.MASTERY || {}).forEach(([f, tiers]) => tiers.forEach((opts, t) => opts.forEach((fx) => add(fx.passive, "Arbre : maîtrise " + (FN(f) || f) + " " + ["I", "II", "III"][t]))));
   UNIQ.forEach && UNIQ.forEach((w) => { [].concat(w.passive || (w.bonus && w.bonus.passive) || []).forEach((pid) => add(pid, (w.signature ? "Arme signature : " : "Arme unique : ") + w.name)); });
   (ARM.SETS || []).forEach((s) => { Object.values(s.pieces).forEach((id) => add(id, "Panoplie unique : " + s.name)); Object.entries(s.bonus).forEach(([n, id]) => add(id, s.name + " : bonus " + n + " pièces")); });
   (REN.LIST || REN).forEach && (REN.LIST || REN).forEach((x) => (x.passives || []).forEach((id) => add(id, "Renommé : " + x.name)));

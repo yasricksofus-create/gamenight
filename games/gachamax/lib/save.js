@@ -93,7 +93,7 @@ function secretRoll(s, now, pct, why) {
   return null;
 }
 
-const SAVE_VERSION = 2; // 2: level cap 60 (promoted heroes keep their level) + new awakening tree (all trees reset)
+const SAVE_VERSION = 3; // 2: level cap 60 + awakening tree v2 · 3: level 100 (150 with fragments), tree v3 labyrinth (all trees and ascendances reset)
 
 function emptySave(now) {
   return {
@@ -135,7 +135,7 @@ function normalize(s, now) {
       if (!u.attrs || typeof u.attrs !== "object") u.attrs = {};
       const jm = u.jewels && typeof u.jewels === "object" ? u.jewels : {}; u.jewels = {};
       Object.entries(jm).forEach(([sock, jid]) => { if (ids.has(jid) && !used.has(jid) && TREE.byId[sock] && TREE.byId[sock].socket) { u.jewels[sock] = jid; used.add(jid); } });
-      if (u.asc && typeof u.asc === "object") { if (u.asc.id && !ASC.byId[u.asc.id]) u.asc.id = null; if (!Array.isArray(u.asc.nodes)) u.asc.nodes = []; } else u.asc = { trial: false, id: null, nodes: [] };
+      if (u.asc && typeof u.asc === "object") { if (u.asc.id && !ASC.byId[u.asc.id]) u.asc.id = null; u.asc.nodes = u.asc.id ? ASC.clean(ASC.byId[u.asc.id], Array.isArray(u.asc.nodes) ? u.asc.nodes : []) : []; } else u.asc = { trial: false, id: null, nodes: [] };
     }); }
   // armour (lib/armor.js): pieces, and what each hero wears (one piece per slot, one owner per piece)
   if (!Array.isArray(s.armors)) s.armors = [];
@@ -165,11 +165,23 @@ function normalize(s, now) {
     s.chars.concat(s.gacha).forEach((u) => { u.tree = []; u.attrs = {}; u.jewels = {}; u.masteries = {}; });
     addLog(s, "L'arbre d'éveil a été refait : tous tes points sont rendus. Niveau maximum : 60 !", now || Date.now());
   }
+  // ---- version 3: tree v3 (labyrinth, bridges, masteries per family) and new ascendances: everything is given back
+  if ((s.v || 1) < 3) {
+    s.chars.concat(s.gacha).forEach((u) => { u.tree = []; u.attrs = {}; u.jewels = {}; u.masteries = {}; u.aff = {}; u.sp = {}; u.asc = { trial: false, id: null, nodes: [] }; });
+    addLog(s, "Nouvel arbre d'éveil (labyrinthe, ponts, maîtrises par famille) et nouvelles ascendances : tous tes points sont rendus. Niveau max 100, jusqu'à 150 avec les fragments !", now || Date.now());
+  }
   s.chars.forEach((c) => fixTree(c, c.cls, "created"));
   s.gacha.forEach((g) => { const e = rosterById(g.rosterId); if (e) fixTree(g, e.cls, "gacha"); });
-  // masteries: only the tiers still open (enough notables in the sector) keep their choice
+  // affinity jewels (a family on a TAKEN socket) and stat points (levels 101-150)
   s.chars.concat(s.gacha).forEach((u) => {
-    const m = u.masteries && typeof u.masteries === "object" ? u.masteries : {}, open = TREE.masteryOpen(u.tree).open;
+    const a = u.aff && typeof u.aff === "object" ? u.aff : {}; u.aff = {};
+    Object.entries(a).forEach(([sock, f]) => { if (TREE.byId[sock] && TREE.byId[sock].socket && u.tree.includes(sock) && TREE.MASTERY[f]) u.aff[sock] = f; });
+    const sp = u.sp && typeof u.sp === "object" ? u.sp : {}; u.sp = {}; let left = TREE.statPoints(u);
+    R.STATS.forEach((st) => { const n = Math.max(0, Math.min(left, Math.floor(Number(sp[st]) || 0))); if (n) { u.sp[st] = n; left -= n; } });
+  });
+  // masteries: only the tiers still open (enough notables in the family) keep their choice
+  s.chars.concat(s.gacha).forEach((u) => {
+    const m = u.masteries && typeof u.masteries === "object" ? u.masteries : {}, open = TREE.masteryOpen(u.tree, u.aff).open;
     u.masteries = {}; Object.entries(m).forEach(([k, i]) => { if (open.includes(k) && [0, 1, 2].includes(i)) u.masteries[k] = i; });
   });
   if (!s.links || typeof s.links !== "object") s.links = {};
@@ -259,14 +271,14 @@ function withGear(s, baseStats, tree, cls, weaponId, armorMap, rec) {
   });
   // ascendance nodes
   if (rec && rec.asc && rec.asc.id && ASC.byId[rec.asc.id]) { const A = ASC.byId[rec.asc.id]; rec.asc.nodes.forEach((nid) => { const n = A.nodes.find((x) => x.id === nid); if (n) extra.push({ passive: n.passive, pk: n.k, src: "ascendance" }); }); }
-  const t = TREE.apply(base, tree, extra, rec && rec.attrs, rec && rec.masteries);
+  const t = TREE.apply(base, tree, extra, rec && rec.attrs, rec && rec.masteries, rec && rec.aff, rec && rec.sp);
   if (w && w.el && !t.perks.element) t.perks.element = w.el; // the tree's style wins over the weapon's
   return { w, stats: t.stats, perks: t.perks, weaponSkill: FORGE.skillOf(w, R.classInfo(cls).weapon) };
 }
 function unitSources(s) {
   const out = [];
   s.chars.forEach((c) => { const g = withGear(s, c.stats, c.tree, c.cls, c.weaponId, c.armor, c); out.push({ id: c.id, name: c.name, cls: c.cls, stats: g.stats, perks: g.perks, tree: c.tree || [], level: c.level,
-    kind: "created", weapon: g.w, weaponId: c.weaponId, armor: c.armor || {}, attrs: c.attrs || {}, jewels: c.jewels || {}, masteries: c.masteries || {}, asc: c.asc || null, weaponSkill: g.weaponSkill, art: c.art || null }); });
+    kind: "created", weapon: g.w, weaponId: c.weaponId, armor: c.armor || {}, attrs: c.attrs || {}, jewels: c.jewels || {}, masteries: c.masteries || {}, aff: c.aff || {}, sp: c.sp || {}, asc: c.asc || null, weaponSkill: g.weaponSkill, art: c.art || null }); });
   s.gacha.forEach((ga) => {
     const e = rosterById(ga.rosterId);
     if (!e) return;
@@ -275,7 +287,7 @@ function unitSources(s) {
     const post = R.rarityOf(e.rarity).post || 1;
     if (post !== 1) R.STATS.forEach((k) => { if (typeof g.stats[k] === "number") g.stats[k] = Math.round(g.stats[k] * post); });
     out.push({ id: ga.id, name: e.name, cls: e.cls, stats: g.stats, perks: g.perks, tree: ga.tree || [], level: ga.level || 1,
-      kind: "gacha", rarity: e.rarity, awaken: ga.awaken, rosterId: e.id, weapon: g.w, weaponId: ga.weaponId, armor: ga.armor || {}, attrs: ga.attrs || {}, jewels: ga.jewels || {}, masteries: ga.masteries || {}, asc: ga.asc || null, weaponSkill: g.weaponSkill, art: e.art || null, portrait: e.portrait || null });
+      kind: "gacha", rarity: e.rarity, awaken: ga.awaken, rosterId: e.id, weapon: g.w, weaponId: ga.weaponId, armor: ga.armor || {}, attrs: ga.attrs || {}, jewels: ga.jewels || {}, masteries: ga.masteries || {}, aff: ga.aff || {}, sp: ga.sp || {}, asc: ga.asc || null, weaponSkill: g.weaponSkill, art: e.art || null, portrait: e.portrait || null });
   });
   return out;
 }
@@ -426,9 +438,10 @@ function view(s, now) {
       inTeam: s.team.includes(u.id), mining: s.mine.miners.includes(u.id),
       fragments: u.rosterId ? (s.fragments[u.rosterId] || 0) : 0,
       treePoints: TREE.points(u), treeFree: TREE.points(u) - u.tree.length, treeSector: TREE.sectorOf(u.cls), treeReset: TREE.resetCost(u.tree.length),
-      treeSum: TREE.summary(u.tree, u.masteries), masteries: u.masteries || {}, mastery: TREE.masteryOpen(u.tree),
-      ascInfo: (() => { const fam = R.familyOf(u.cls), a = u.asc || {}; const pts = ASC.points(u.level || 1);
-        return { family: fam, unlocked: !!a.trial, id: a.id || null, nodes: a.nodes || [], points: pts, used: (a.nodes || []).reduce((t, nid) => { const A = ASC.byId[a.id]; const n = A && A.nodes.find((x) => x.id === nid); return t + (n ? n.cost : 0); }, 0) }; })(),
+      treeSum: TREE.summary(u.tree, u.masteries, u.aff), masteries: u.masteries || {}, mastery: TREE.masteryOpen(u.tree, u.aff), aff: u.aff || {},
+      statPoints: TREE.statPoints(u), sp: u.sp || {}, spFree: TREE.statPoints(u) - Object.values(u.sp || {}).reduce((t, v) => t + v, 0),
+      ascInfo: (() => { const grp = TREE.sectorOf(u.cls), a = u.asc || {}; const pts = ASC.points(a, s.dungeon.best);
+        return { group: grp, unlocked: !!a.trial, trials: ASC.trialsDone(a, s.dungeon.best), id: a.id || null, nodes: a.nodes || [], points: pts, used: (a.nodes || []).reduce((t, nid) => { const A = ASC.byId[a.id]; const n = A && A.nodes.find((x) => x.id === nid); return t + (n ? n.cost : 0); }, 0) }; })(),
       wskill: u.weaponSkill ? { name: u.weaponSkill.name, icon: u.weaponSkill.icon, text: R.skillText(u.weaponSkill, u.stats, R.weaponStats(u.weapon || null, R.classInfo(u.cls).weapon).might) } : null,
     });
   });

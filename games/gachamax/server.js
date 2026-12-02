@@ -317,7 +317,7 @@ const ACTIONS = {
     const T = SV.TREE;
     if (!Array.isArray(own.tree)) own.tree = [];
     const free = T.points(u) - own.tree.length;
-    if (free <= 0) return "Plus de point : 1 point par niveau (+5 par éveil).";
+    if (free <= 0) return "Plus de point : 1 point par niveau, jusqu'au niveau 100.";
     // the whole shortest path to the node (from the start or a node already taken)
     const path = T.pathTo(u.cls, own.tree, p.node, SV.freeNodes(s, own));
     if (!path) return "Ce nœud ne peut pas être pris.";
@@ -335,7 +335,7 @@ const ACTIONS = {
     const own = s.chars.find((c) => c.id === p.id) || s.gacha.find((g) => g.id === p.id);
     if (!own) return "Personnage inconnu.";
     const T = SV.TREE, key = String(p.key || ""), i = Math.floor(Number(p.choice));
-    if (!T.masteryOpen(own.tree).open.includes(key)) return "Cette maîtrise n'est pas encore ouverte.";
+    if (!T.masteryOpen(own.tree, own.aff).open.includes(key)) return "Cette maîtrise n'est pas encore ouverte.";
     if (![0, 1, 2].includes(i)) return "Choix inconnu.";
     own.masteries = own.masteries || {};
     own.masteries[key] = i;
@@ -347,7 +347,29 @@ const ACTIONS = {
     const cost = SV.TREE.resetCost(own.tree.length);
     if (s.gold < cost) return `Il faut ${cost} or.`;
     s.gold -= cost;
-    own.tree = []; own.attrs = {}; own.jewels = {}; own.masteries = {};
+    own.tree = []; own.attrs = {}; own.jewels = {}; own.masteries = {}; own.aff = {};
+    s.dungeon.recheck = true;
+  },
+  // AFFINITY (tree v3): a family on a taken jewel socket; its 3 closest taken notables count for it too
+  treeAff(s, p) {
+    const own = s.chars.find((c) => c.id === p.id) || s.gacha.find((g) => g.id === p.id);
+    if (!own) return "Personnage inconnu.";
+    const T = SV.TREE, sock = T.byId[p.socket];
+    if (!sock || !sock.socket) return "Ce n'est pas un emplacement de joyau.";
+    if (!(own.tree || []).includes(sock.id)) return "Prends d'abord cet emplacement dans l'arbre.";
+    own.aff = own.aff || {};
+    if (p.fam && T.MASTERY[p.fam]) own.aff[sock.id] = p.fam; else delete own.aff[sock.id];
+    s.dungeon.recheck = true;
+  },
+  // STAT POINTS: 1 per level above 100 (levels opened by the fragments); d = +1 or -1
+  statPoint(s, p) {
+    const own = s.chars.find((c) => c.id === p.id) || s.gacha.find((g) => g.id === p.id);
+    if (!own) return "Personnage inconnu.";
+    if (!R.STATS.includes(p.stat)) return "Stat inconnue.";
+    own.sp = own.sp || {};
+    const used = Object.values(own.sp).reduce((t, v) => t + v, 0), total = SV.TREE.statPoints(own);
+    if (Number(p.d) > 0) { if (used >= total) return "Plus de point de stat (1 par niveau après 100)."; own.sp[p.stat] = (own.sp[p.stat] || 0) + 1; }
+    else { if (!own.sp[p.stat]) return "Rien à retirer."; own.sp[p.stat]--; if (!own.sp[p.stat]) delete own.sp[p.stat]; }
     s.dungeon.recheck = true;
   },
   // ----- ENCHANTEUR: up to 3 enchantments per weapon / armour piece (tier I to V) -----
@@ -517,7 +539,7 @@ const ACTIONS = {
     if (!own.asc || !own.asc.trial) return "Réussis d'abord l'Épreuve.";
     if (own.asc.id) return "Ascendance déjà choisie.";
     const A = SV.ASC.byId[p.asc];
-    if (!A || A.family !== R.familyOf(src.cls)) return "Ascendance inconnue pour cette classe.";
+    if (!A || A.group !== SV.TREE.sectorOf(src.cls)) return "Ascendance inconnue pour cette classe.";
     own.asc.id = A.id; own.asc.nodes = [];
     s.dungeon.recheck = true;
   },
@@ -528,8 +550,9 @@ const ACTIONS = {
     const A = SV.ASC.byId[own.asc.id], n = A.nodes.find((x) => x.id === p.node);
     if (!n) return "Nœud inconnu.";
     if (own.asc.nodes.includes(n.id)) return "Déjà pris.";
+    if (!SV.ASC.canTake(A, own.asc.nodes, n.id)) return "Prends d'abord le nœud au-dessus (et le bas d'une branche : l'un OU l'autre).";
     const used = own.asc.nodes.reduce((t, id) => t + ((A.nodes.find((x) => x.id === id) || {}).cost || 0), 0);
-    if (used + n.cost > SV.ASC.points(src.level || 1)) return "Pas assez de points d'Ascendance (2 au niveau 30, +1 tous les 10 niveaux).";
+    if (used + n.cost > SV.ASC.points(own.asc, s.dungeon.best)) return "Pas assez de points d'Ascendance : 2 par Épreuve (Épreuve solo, puis le donjon aux étages 25, 40 et 60).";
     own.asc.nodes.push(n.id);
     s.dungeon.recheck = true;
   },
@@ -561,8 +584,8 @@ module.exports = {
       // "Pendant ton absence…" summary if the phone was away more than 2 minutes
       send(api, s, now, { offline: gains.secs > 120 ? gains : null, info: {
         classes: Object.keys(R.CLASSES), tree: SV.TREE.data(), forge: SV.FORGE.info(), armor: SV.ARMOR.info(),
-      ascend: SV.ASC.LIST.map((a) => ({ id: a.id, name: a.name, family: a.family, text: a.text, nodes: a.nodes.map((n) => ({ id: n.id, cost: n.cost, k: n.k, passive: n.passive })) })),
-      ascLevel: SV.ASC.LEVEL, trialCost: SV.ASC.TRIAL_COST, passives: require("./data/passives").info(), codex: require("./lib/codex").info(), roster: SV.ROSTER.map((e) => ({ id: e.id, name: e.name, cls: e.cls, rarity: e.rarity, art: e.art || null })) } });
+      ascend: SV.ASC.LIST.map((a) => ({ id: a.id, name: a.name, group: a.group, role: a.role, text: a.text, branches: a.branches, nodes: a.nodes.map((n) => ({ id: n.id, branch: n.branch, slot: n.slot, cost: n.cost, k: n.k, passive: n.passive })) })),
+      ascLevel: SV.ASC.LEVEL, trialCost: SV.ASC.TRIAL_COST, ascTrials: SV.ASC.TRIALS, passives: require("./data/passives").info(), codex: require("./lib/codex").info(), roster: SV.ROSTER.map((e) => ({ id: e.id, name: e.name, cls: e.cls, rarity: e.rarity, art: e.art || null })) } });
     },
     async handle(api, type, payload) {
       const { s, now } = await loadState(api);
