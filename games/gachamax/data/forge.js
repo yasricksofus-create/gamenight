@@ -88,7 +88,7 @@ const COMPONENTS = [
 ];
 const RARITIES = ["commun", "rare", "epique", "legendaire", "mythique"];
 const RARITY_NAMES = { commun: "Commun", rare: "Rare", epique: "Épique", legendaire: "Légendaire", mythique: "Mythique" };
-const RARITY_COLORS = { commun: "#b8b8c8", rare: "#4fa8ff", epique: "#b067ff", legendaire: "#ffb43a", mythique: "#ff4fd8" };
+const RARITY_COLORS = { commun: "#b8b8c8", rare: "#4fa8ff", epique: "#b067ff", legendaire: "#ffb43a", mythique: "#ff4f6d" };
 // a component of this rarity makes the weapon at least of this quality (lib/rules.js QUALITIES index)
 const MIN_QUALITY = { commun: 0, rare: 2, epique: 3, legendaire: 4, mythique: 5 };
 

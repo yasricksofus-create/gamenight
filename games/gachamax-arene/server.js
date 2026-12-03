@@ -131,7 +131,7 @@ function battleView(st) {
   return {
     round: b.round, over: b.over, winner: b.winner, bonus: b.bonus, stepMs: st.stepMs,
     units: b.units.map((u) => ({ uid: u.uid, owner: u.owner, ownerName: u.ownerName, name: u.name, cls: u.cls, className: u.className, weaponType: u.weaponType,
-      side: u.side, row: u.row, hp: u.hp, maxHp: u.maxHp, alive: u.alive, boss: u.boss ? { phase: u.boss.phase } : null, art: u.art,
+      side: u.side, row: u.row, hp: u.hp, maxHp: u.maxHp, alive: u.alive, boss: u.boss ? { phase: u.boss.phase } : null, art: u.art, rarity: u.rarity || null,
       st: ST_SHOWN.filter((k) => u.st && u.st[k]) })),
     await: awaitInfo(st),
   };
@@ -186,6 +186,7 @@ function buildUnits(api, st) {
       let unit = R.makeUnit(Object.assign({}, u, { uid: p.id + ":" + u.id, owner: p.id, row: s.rows[u.id] || "front", tactic: s.tactic }));
       if (st.mode !== "raid" && st.equalize) unit = R.equalized(unit);
       unit.owner = p.id; unit.ownerName = p.name; // (equalized() rebuilds the unit)
+      unit.rarity = u.rarity || null; // for the rarity frame on the phones and the TV
       if (p.isBot) unit.auto = true;
       sides[r.side || 0].push(unit);
     });

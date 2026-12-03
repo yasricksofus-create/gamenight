@@ -278,7 +278,7 @@
     { id: "epique", name: "Épique", rate: 4, mult: 1.5, crit: 10, color: "#b067ff" },
     { id: "legendaire", name: "Légendaire", rate: 1, mult: 1.8, crit: 15, color: "#ffb43a" },
     // only with a mythic component (data/forge.js) or a map chest: never rolled at the forge
-    { id: "mythique", name: "Mythique", rate: 0, mult: 2.1, crit: 20, color: "#ff4fd8" },
+    { id: "mythique", name: "Mythique", rate: 0, mult: 2.1, crit: 20, color: "#ff4f6d" },
   ];
   const MAX_PLUS = 10;
   const UNIQUE_MULT = 2.1 * 1.08;   // mythic quality x a little more: always above what the forge makes

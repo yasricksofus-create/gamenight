@@ -220,6 +220,15 @@ const ACTIONS = {
     return out.length ? out[0] : null;
   },
   // QOL: fight speed x1 / x2 / x3 (only while the game is open, see lib/save.js)
+  // "Mon ordre": the order the player dragged a list into (heroes, weapons, armours, jewels).
+  // Only ids that exist are kept; ids missing from the list are added at the end by the phone.
+  order(s, p) {
+    const lists = { heroes: s.chars.concat(s.gacha), w: s.weapons, a: s.armors, j: s.jewels };
+    const src = lists[p && p.list];
+    if (!src || !Array.isArray(p.ids)) return "Liste inconnue.";
+    const ok = new Set(src.map((x) => x.id));
+    s.order = Object.assign({}, s.order, { [p.list]: [...new Set(p.ids.map(String))].filter((id) => ok.has(id)).slice(0, 1000) });
+  },
   speed(s, p) { s.dungeon.speed = Math.max(1, Math.min(3, Math.floor(Number(p.v) || 1))); },
   scrapAllArmor(s) {
     const worn = new Set(s.chars.concat(s.gacha).flatMap((u) => Object.values(u.armor || {})));

@@ -101,6 +101,7 @@ function emptySave(now) {
     gold: 50, orbs: 10, mats: { cuivre: 0, fer: 0, argent: 0, mithril: 0, cristal: 0 },
     chars: [], gacha: [], fragments: {}, pity: 0,
     team: [], weapons: [], armors: [], jewels: [], comps: {}, forge: { job: null },
+    order: {}, // player-chosen order of lists ("Mon ordre"): { heroes: [ids], w: [ids], a: [ids], j: [ids] }
     ench: { scroll: {}, chaos: 0, seal: 0, core: 0, dust: 0 }, // Enchanteur materials
     dungeon: { floor: 1, kills: 0, best: 0, farming: false, blocked: null, recheck: true, retreats: 0, hp: {}, enc: null, ult: 0, farmSecs: 0 },
     maps: { active: null, done: 0, best: 0 },
@@ -450,7 +451,7 @@ function view(s, now) {
     gold: Math.floor(s.gold), orbs: s.orbs, mats: Object.fromEntries(Object.entries(s.mats).map(([k, v]) => [k, Math.floor(v)])),
     // hidden links: name and effect once discovered, a riddle before
     links: LINKS.map((L) => ((s.links || {})[L.id] ? { id: L.id, name: L.name, text: (require("../data/passives").BY_ID[L.passive] || {}).text || "", found: s.links[L.id] } : { hint: L.hint })),
-    units, team: s.team, comps: s.comps, weapons: s.weapons.map((w) => { const lk = FORGE.look(w), sk = FORGE.skillOf(w, w.type); return Object.assign({}, w, { name: FORGE.name(w),
+    units, team: s.team, comps: s.comps, order: s.order || {}, weapons: s.weapons.map((w) => { const lk = FORGE.look(w), sk = FORGE.skillOf(w, w.type); return Object.assign({}, w, { name: FORGE.name(w),
       icon: lk.icon, tint: lk.tint, stats: R.weaponStats(w, w.type), quality: w.quality, owner: (src.find((u) => u.weaponId === w.id) || {}).id || null,
       skill: sk ? { name: sk.name, text: R.skillText(sk, {}, 0).replace(/ \(\+0\)/g, "") } : null,
       ptext: FORGE.passiveFx(Object.assign({}, w, { ench: [] })).concat(w.unique && w.upassive ? [].concat(w.upassive).map((id) => ({ passive: id })) : []).map((fx) => TREE.fxText(fx)), eltext: w.el ? R.ELEMENT_NAMES[w.el] : null, etext: enchView(w) }); }),

@@ -10,7 +10,7 @@
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.GMNews = api;
 })(typeof self !== "undefined" ? self : this, function () {
-  const VERSION = "0.46";
+  const VERSION = "0.47";
 
   const TAGS = {
     new: { label: "Nouveau", color: "#6c78d6" },
@@ -22,6 +22,19 @@
   };
 
   const LOG = [
+    {
+      v: "0.47", date: "2026-12-03", title: "Nouvelle interface pixel",
+      items: [
+        { tag: "new", text: "**Héros** en grille de vignettes (4 à 6 par ligne selon l'écran), avec un **cadre pixel** à la couleur de la rareté." },
+        { tag: "new", text: "**Trier** (rareté, niveau, élément, classe) et **filtrer** les héros et les objets. Le choix est gardé." },
+        { tag: "new", text: "Bouton **✋ Ranger** : glisse tes héros, armes, armures et joyaux dans **ton ordre** (gardé sur tous tes appareils)." },
+        { tag: "new", text: "**Fiche héros** : splash art en grand, chibi animé, stats en barres de couleur." },
+        { tag: "new", text: "**Sac** en sous-onglets (Armes, Armures, Joyaux, Composants), recherche et filtres qui restent en haut." },
+        { tag: "qol", text: "Codes couleurs partout : **vert** = valider, **or** = ça coûte, **rouge** = on perd quelque chose, **bleu** = infos/ranger." },
+        { tag: "qol", text: "Une seule échelle de rareté pour héros et objets : le **Mythique** est rouge partout, le **Céleste** scintille, le **Secret** change de couleur." },
+        { tag: "qol", text: "Textes longs dans une police **plus lisible** (le pixel reste pour les titres, boutons et chiffres ; réglable dans ⚙️)." },
+      ],
+    },
     {
       v: "0.46", date: "2026-12-03", title: "Montée en niveau",
       items: [

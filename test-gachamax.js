@@ -915,6 +915,17 @@ const unit = (cls, lvl, extra) => R.makeUnit(Object.assign({ id: cls + lvl, name
     [h, p].forEach((s) => s.close());
   });
 
+  await test("Mon ordre: the dragged order is kept by the server (only real ids, unknown list refused)", async () => {
+    const t0 = Date.parse("2027-05-01T00:00:00Z");
+    const s = SV.normalize(SV.emptySave(t0), t0);
+    SV.grantUnit(s, SV.rosterById("g457"), t0); SV.grantUnit(s, SV.rosterById("g301"), t0);
+    const [a, b] = s.gacha.map((g) => g.id);
+    assert.ok(!GM.ACTIONS.order(s, { list: "heroes", ids: [b, "fake", a, b] }));
+    assert.deepStrictEqual(SV.view(s, t0).order.heroes, [b, a]);
+    assert.ok(GM.ACTIONS.order(s, { list: "nope", ids: [] }), "unknown list refused");
+    const s2 = SV.normalize(JSON.parse(JSON.stringify(s)), t0);
+    assert.deepStrictEqual(s2.order.heroes, [b, a], "kept after a reload");
+  });
   await test("patch notes: the version is the newest entry and every line has a known tag", async () => {
     const N = require("./games/gachamax/data/changelog.js");
     assert.strictEqual(N.LOG[0].v, N.VERSION);

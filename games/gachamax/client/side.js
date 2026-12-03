@@ -303,7 +303,7 @@
 .gm-bulkp{padding:8px;border-radius:8px;background:#171428;line-height:1.6;max-height:30vh;overflow:auto}
 .gm-presets{gap:6px}
 /* readable font (setting): long texts in a normal font */
-body.gm-read .gm .gm-mut,body.gm-read .gm .gm-mut *,body.gm-read .gm .gm-sheet,body.gm-read .gm .gm-sheet *:not(.gm-btn):not(b):not(h4),body.gm-read .gm details>div,body.gm-read .gm .gm-log li,body.gm-read .gm .gm-cxrow,body.gm-read .gm .gm-cxrow *,body.gm-read .gm-ov p,body.gm-read .gm .gm-skills,body.gm-read .gm .gm-skills *,body.gm-read .gm-tinfo,body.gm-read .gm-tinfo *:not(.gm-btn){font-family:system-ui,-apple-system,"Segoe UI",sans-serif!important;font-size:14px!important;line-height:1.45!important}
+body.gm-read .gm .gm-mut,body.gm-read .gm .gm-mut *,body.gm-read .gm .gm-sheet,body.gm-read .gm .gm-sheet *:not(.gm-btn):not(b):not(h4),body.gm-read .gm details>div,body.gm-read .gm .gm-log li,body.gm-read .gm .gm-cxrow,body.gm-read .gm .gm-cxrow *,body.gm-read .gm-ov p,body.gm-read .gm .gm-skills,body.gm-read .gm .gm-skills *,body.gm-read .gm-tinfo,body.gm-read .gm-tinfo *:not(.gm-btn){font-family:Nunito,system-ui,-apple-system,"Segoe UI",sans-serif!important;font-weight:700!important;font-size:14px!important;line-height:1.45!important}
 .gm-btn,.gm-btn.alt,.gm-btn.gold{background:none;border:9px solid transparent;border-radius:0;border-image:url("${ui("btn-gold.png")}") 9 10 fill stretch;padding:0 6px;min-height:22px;color:#2a1606;text-shadow:0 1px 0 #f7e097;image-rendering:pixelated}
 .gm-btn.alt{border-image-source:url("${ui("btn-alt.png")}");color:#fff;text-shadow:0 1px 0 #1a0b24}
 .gm-btn:not(:disabled):active{transform:translateY(1px)}
@@ -341,9 +341,137 @@ body.gm-read .gm .gm-mut,body.gm-read .gm .gm-mut *,body.gm-read .gm .gm-sheet,b
 .gm-pop{position:absolute;font:400 11px "Press Start 2P",monospace;color:#fff;text-shadow:0 2px 0 #000,1px 0 0 #000,-1px 0 0 #000;animation:gmPop .8s ease-out forwards;pointer-events:none;z-index:3}
 .gm-pop.tap{color:#ffd54a;font-size:13px}
 @keyframes gmPop{from{transform:translateY(0);opacity:1}to{transform:translateY(-28px);opacity:0}}
+/* ================= v0.47 UI: pixel art, colour codes, readable text ================= */
+.gm{--a-ok:#5fd36a;--a-buy:#ffc94a;--a-danger:#ff5a5a;--a-info:#5aa9ff}
+.r-commun{--rc:#b9bdc9;--rf:url("${ui("rframe-commun.png")}")}.r-peu{--rc:#5fd36a;--rf:url("${ui("rframe-peu.png")}")}.r-rare{--rc:#4fa8ff;--rf:url("${ui("rframe-rare.png")}")}.r-epique{--rc:#b067ff;--rf:url("${ui("rframe-epique.png")}")}.r-leg{--rc:#ffb43a;--rf:url("${ui("rframe-leg.png")}")}.r-myth{--rc:#ff4f6d;--rf:url("${ui("rframe-myth.png")}")}.r-cel{--rc:#7ff3ff;--rf:url("${ui("rframe-cel.png")}")}.r-secret{--rc:#ffffff;--rf:url("${ui("rframe-secret.png")}")}
+.gm .gm-px,.gm-px{--c:#3a3460;--pbg:#1b1830;background:var(--pbg);box-shadow:0 -2px 0 0 var(--c),0 2px 0 0 var(--c),-2px 0 0 0 var(--c),2px 0 0 0 var(--c),0 5px 0 0 #00000070;border:0;margin:2px}
+/* action colours: green = validate/improve, gold = costs something, red = you lose something, blue = info/arrange */
+.gm-btn.ok{border-image-source:url("${ui("btn-green.png")}")!important;color:#fff;text-shadow:0 1px 0 #0b2a10}
+.gm-btn.info{border-image-source:url("${ui("btn-blue.png")}")!important;color:#fff;text-shadow:0 1px 0 #0a1a33}
+.gm-btn.danger{border-image-source:url("${ui("btn-red.png")}")!important;color:#fff;text-shadow:0 1px 0 #3a0a12}
+/* header that stays on screen: title + filters fixed, only the list scrolls */
+.gm-stick{position:sticky;top:0;z-index:6;background:#100e1df2;margin:0 -2px 10px;padding:8px 6px 8px;border-bottom:3px solid #2a2540;backdrop-filter:blur(2px)}
+.gm-ttl{display:flex;align-items:baseline;gap:8px;margin:2px 2px 8px}
+.gm .gm-ttl b{font-size:.8rem!important;color:#ffe9a8;text-shadow:2px 2px 0 #000}
+.gm .gm-ttl span,.gm .gm-hint{font:700 13px Nunito,system-ui,sans-serif!important;color:#a39fcc}
+.gm-tools{gap:8px;align-items:center;margin:4px 0}
+.gm-tools .gm-in{flex:1;min-width:120px}
+.gm-selw{display:flex;align-items:center;gap:6px;flex:1}
+.gm .gm-selw span{font:700 13px Nunito,system-ui,sans-serif!important;color:#a39fcc}
+.gm-selw .gm-sel{flex:1}
+.gm-fchips{display:flex;gap:8px;overflow-x:auto;padding:4px 3px 6px;margin-top:4px;scrollbar-width:none}
+.gm-fchips::-webkit-scrollbar{display:none}
+.gm .gm-fchips button{flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;padding:4px 8px;cursor:pointer;font:800 12.5px Nunito,system-ui,sans-serif!important;color:#e6e1ff}
+.gm-fchips button img{width:14px;height:14px;image-rendering:pixelated}
+.gm-fchips button.on{--c:#ffe9a8;--pbg:#2c2650}
+.gm-rdot{width:10px;height:10px;display:inline-block;background:var(--rc);box-shadow:0 0 0 1px #000}
+/* responsive grid: 4 thumbnails on a phone, up to 6 on a big screen */
+.gm-vgrid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(max(72px,calc((100% - 50px) / 6)),1fr))}
+.gm-vgrid.four{grid-template-columns:repeat(4,1fr);gap:8px}
+.gm-v{position:relative;padding:0;border:0;background:none;cursor:pointer;color:inherit;min-width:0;text-align:center}
+.gm-vfr{position:relative;display:block;aspect-ratio:1/1.04;background:radial-gradient(circle at 50% 38%,color-mix(in srgb,var(--rc) 38%,#1b1830) 0 28%,#15122a 72%);overflow:hidden;image-rendering:pixelated}
+.gm-vfr:before{content:"";position:absolute;inset:0;background-image:linear-gradient(45deg,#fff0 25%,#ffffff0c 25% 50%,#fff0 50% 75%,#ffffff0c 75%);background-size:4px 4px}
+.gm-vfr:after{content:"";position:absolute;inset:0;background:var(--rf) center/100% 100% no-repeat;image-rendering:pixelated;z-index:3;pointer-events:none}
+.gm-vimg{position:absolute;left:50%;bottom:13%;transform:translateX(-50%);width:78%;image-rendering:pixelated;z-index:1;display:flex;justify-content:center}
+.gm-vel{position:absolute;top:9%;left:9%;width:16px;height:16px;z-index:4;image-rendering:pixelated;filter:drop-shadow(1px 1px 0 #000)}
+.gm .gm-vlv{position:absolute;left:8%;right:8%;bottom:7%;z-index:4;background:#0b0a16e0;color:#fff;font-size:.42rem!important;line-height:1.9;border-top:2px solid var(--rc)}
+.gm .gm-vst{position:absolute;top:8%;right:9%;z-index:4;font-size:.42rem!important;color:#ffd166;text-shadow:1px 1px 0 #000;letter-spacing:-2px}
+.gm .gm-vst.big{position:static;font-size:.62rem!important;letter-spacing:0;margin-top:4px}
+.gm .gm-vtm{position:absolute;top:24%;right:9%;z-index:4;font-size:.38rem!important;color:#0b0a16;background:var(--a-ok);padding:2px 2px 1px;box-shadow:0 0 0 2px #0b0a16}
+.gm .gm-vdot{position:absolute;top:24%;left:9%;z-index:4;font-size:.42rem!important;color:#fff;background:var(--a-danger);padding:2px 4px 1px;box-shadow:0 0 0 2px #0b0a16}
+.gm .gm-vnm{display:block;margin-top:4px;font:800 12px Nunito,system-ui,sans-serif!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#e9e5ff}
+.gm-v.pick .gm-vfr{outline:3px dashed #ffe9a8;outline-offset:2px}
+.gm-v.add .gm-vplus{position:absolute;inset:0;display:grid;place-items:center;font-size:1.4rem!important;color:#ffd166;z-index:2}
+.gm-v:disabled{opacity:.5}
+.gm-v:not(:disabled):active .gm-vfr{transform:translateY(2px)}
+.gm-vfr.r-cel:before,.gm-iic.r-cel:before{background:radial-gradient(#fff 0 1px,#0000 1.5px) 14% 22%/100% 100% no-repeat,radial-gradient(#7ff3ff 0 1.5px,#0000 2px) 80% 30%/100% 100% no-repeat,radial-gradient(#fff 0 1px,#0000 1.5px) 30% 62%/100% 100% no-repeat,radial-gradient(#7ff3ff 0 1px,#0000 1.5px) 86% 70%/100% 100% no-repeat;animation:gmTwinkle 1.6s steps(1) infinite}
+@keyframes gmTwinkle{50%{opacity:.25}}
+.gm-vfr.r-secret:before,.gm-iic.r-secret:before{content:"";position:absolute;inset:0;background:conic-gradient(from 40deg at 50% 40%,#ff9ad5,#9ad1ff,#b7ffb0,#fff6a3,#ff9ad5);opacity:.6;animation:gmPrism 3s steps(12) infinite}
+.gm .gm-rbadge.r-secret{background:linear-gradient(90deg,#ff9ad5,#9ad1ff,#b7ffb0,#fff6a3);animation:gmPrism 3s steps(12) infinite}
+@keyframes gmPrism{to{filter:hue-rotate(360deg)}}
+.gm-teamstrip{--c:#5a4c2a;--pbg:#17142a;padding:8px;margin:2px 2px 14px}
+.gm .gm-tslab{display:flex;justify-content:space-between;margin-bottom:6px;color:#ffe9a8;font-size:.45rem!important}
+.gm-vgrid.arranging .gm-v{cursor:grab;animation:gmWiggle .5s steps(2) infinite}
+@keyframes gmWiggle{50%{transform:rotate(-1.5deg)}}
+.gm-ghost{opacity:.92;transform:rotate(-3deg) scale(1.06);filter:drop-shadow(0 10px 12px #000a);list-style:none}
+.gm-dragsrc{opacity:.25}
+.gm-dropat{outline:3px solid #8a6bff;outline-offset:3px}
+/* heroes: grid OR sheet on a phone, both side by side on a wide screen */
+.gm-heroes2 .gm-hsheet2{display:none}
+.gm-heroes2.open .gm-hlist{display:none}
+.gm-heroes2.open .gm-hsheet2{display:block}
+@media (min-width:900px){.gm-heroes2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}.gm-heroes2 .gm-hsheet2,.gm-heroes2.open .gm-hlist{display:block}.gm-heroes2 .gm-hsheet2{position:sticky;top:8px}#gm-hback{display:none}}
+.gm-hsheet2{background:#13112380;padding-bottom:8px}
+.gm-splash{position:relative;height:min(64vw,320px);overflow:hidden;border-bottom:4px solid #0b0a16;background:#15122a}
+.gm-spart{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 20%;image-rendering:pixelated}
+.gm-spph{position:absolute;inset:0;background:url("${ui("hero-backdrop.png")}") center/cover;image-rendering:pixelated}
+.gm-spph:before{content:"";position:absolute;inset:0;background:color-mix(in srgb,var(--elc) 30%,transparent);mix-blend-mode:color}
+.gm-spbig{position:absolute;left:50%;bottom:16%;width:min(46vw,190px);transform:translateX(-50%);image-rendering:pixelated;filter:drop-shadow(0 8px 0 #0006)}
+.gm .gm-spsoon{position:absolute;right:8px;bottom:30px;z-index:2;font:700 11px Nunito,system-ui,sans-serif!important;color:#d9d3ff;background:#0b0a16b0;padding:2px 6px}
+.gm-splash:after{content:"";position:absolute;inset:0;background:linear-gradient(#0000 55%,#100e1d 98%);pointer-events:none}
+.gm .gm-back{position:absolute;top:10px;left:10px;z-index:3;padding:6px 8px;cursor:pointer;color:#fff;--pbg:#0b0a16d0}
+.gm .gm-zoom{position:absolute;top:44px;right:10px;z-index:3;padding:4px 7px;cursor:pointer;color:#fff;--pbg:#0b0a16d0}
+.gm .gm-rbadge{position:absolute;top:10px;right:10px;z-index:3;padding:5px 7px;font-size:.45rem!important;color:#0b0a16;background:var(--rc);box-shadow:0 0 0 3px #0b0a16}
+.gm-idc{position:relative;z-index:4;display:flex;gap:10px;align-items:flex-end;margin:-86px 8px 0}
+.gm-chibi{width:96px;height:96px;flex:0 0 auto;position:relative;display:flex;align-items:flex-end;justify-content:center}
+.gm-chibi>img{width:96px;image-rendering:pixelated;animation:gmBob 1.2s steps(2) infinite}
+.gm-chibi:after{content:"";position:absolute;left:22px;right:22px;bottom:-2px;height:7px;background:#0008;border-radius:50%;z-index:-1}
+@keyframes gmBob{50%{transform:translateY(-4px)}}
+.gm-who{flex:1;min-width:0;padding-bottom:4px}
+.gm .gm-who .gm-hname{font-size:.9rem!important;text-shadow:3px 3px 0 #000;color:#fff;display:block;margin-bottom:6px}
+.gm .gm-whosub{display:flex;gap:6px;align-items:center;font:800 13px Nunito,system-ui,sans-serif!important;color:#e3dcff;text-shadow:1px 1px 0 #000}
+.gm-whosub img{width:16px;height:16px;image-rendering:pixelated}
+.gm-hsheet2>.gm-pills,.gm-hsheet2>.gm-row,.gm-hsheet2>.gm-mut,.gm-hsheet2>.gm-subtabs,.gm-hsheet2>.gm-hbody,.gm-hsheet2>.gm-bar,.gm-hsheet2>div:not(.gm-splash):not(.gm-idc){margin-left:8px;margin-right:8px}
+.gm-sbars{--pbg:#17142a;padding:10px 10px 4px;margin:4px 2px 12px!important}
+.gm-srow{display:grid;grid-template-columns:18px 88px 52px 1fr;gap:8px;align-items:center;margin-bottom:8px}
+.gm-srow img{width:16px;height:16px;image-rendering:pixelated}
+.gm .gm-srow span{font:800 13px Nunito,system-ui,sans-serif!important}
+.gm .gm-srow b{text-align:right;font-size:.55rem!important}
+.gm-sbar{position:relative;height:12px;border:4px solid transparent;border-image:url("${ui("bar-frame.png")}") 4 fill stretch;image-rendering:pixelated;display:block}
+.gm-sbar>i{position:absolute;left:-1px;top:-1px;bottom:-1px;max-width:calc(100% + 2px);background:repeating-linear-gradient(90deg,var(--f) 0 6px,color-mix(in srgb,var(--f) 65%,#000) 6px 8px)}
+/* pixel sub-tabs */
+.gm .gm-subtabs,.gm-ptabs{display:flex;gap:0;padding:0;border-radius:0;background:#191630;margin:8px 0}
+.gm .gm-subtabs button,.gm-ptabs button{flex:1 1 auto;border:0;border-radius:0;background:none;color:#8c86b8;padding:9px 4px 7px;cursor:pointer;box-shadow:inset 0 -3px 0 #2a2540;display:flex;flex-direction:column;align-items:center;gap:4px}
+.gm .gm-subtabs button.on,.gm-ptabs button.on{background:#2c2650;color:#ffe9a8;box-shadow:inset 0 -3px 0 #ffe9a8}
+/* older segmented buttons and chips in the pixel style too */
+.gm .gm-seg{display:inline-flex;gap:0;background:#191630;border-radius:0;padding:0;border:0}
+.gm .gm-seg button{border:0;border-radius:0;background:none;color:#8c86b8;padding:8px 10px 6px;box-shadow:inset 0 -3px 0 #2a2540;cursor:pointer}
+.gm .gm-seg button.on{background:#2c2650;color:#ffe9a8;box-shadow:inset 0 -3px 0 #ffe9a8}
+.gm .gm-pull2{border:0!important;background:none!important;padding:4px!important}
+.gm .gm-pull2 .gm-vfr{width:76px;margin:0 auto 4px}
+.gm .gm-chips button{border-radius:0;border:0;background:#1b1830;color:#e6e1ff;box-shadow:0 -2px 0 #3a3460,0 2px 0 #3a3460,-2px 0 0 #3a3460,2px 0 0 #3a3460;margin:2px 3px;font:800 12.5px Nunito,system-ui,sans-serif!important}
+.gm .gm-chips button.on{background:#2c2650;color:#ffe9a8;box-shadow:0 -2px 0 #ffe9a8,0 2px 0 #ffe9a8,-2px 0 0 #ffe9a8,2px 0 0 #ffe9a8}
+.gm .gm-ptabs i{font:800 12px Nunito,system-ui,sans-serif!important;font-style:normal;color:#a39fcc}
+/* bag rows */
+.gm-ilist{display:flex;flex-direction:column;gap:12px;padding:2px}
+.gm .gm-irow{--c:var(--rc);display:flex;gap:10px;align-items:center;padding:8px;cursor:pointer;text-align:left;color:inherit;width:auto}
+.gm .gm-irow.on{--pbg:#2c2650}
+.gm-iic{position:relative;width:50px;height:50px;flex:0 0 auto;display:grid;place-items:center;background:color-mix(in srgb,var(--rc) 25%,#15122a)}
+.gm-iic:after{content:"";position:absolute;inset:0;background:var(--rf) center/100% 100% no-repeat;image-rendering:pixelated}
+.gm-it{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.gm .gm-in2{color:var(--rc);font-size:.55rem!important;line-height:1.6;text-shadow:1px 1px 0 #000}
+.gm .gm-il{font:700 12.5px Nunito,system-ui,sans-serif!important;color:#a39fcc}
+.gm .gm-il b{font:400 .55rem "Press Start 2P",monospace!important}
+.gm-pow{color:#ffc94a!important}.gm-plusv{color:#5fd36a!important}
+.gm-tags{display:flex;flex-wrap:wrap;gap:6px;padding:2px}
+.gm .gm-tag{font:800 11px Nunito,system-ui,sans-serif!important;padding:0 4px;background:#0f0d1c;box-shadow:0 -2px 0 currentColor,0 2px 0 currentColor,-2px 0 0 currentColor,2px 0 0 currentColor}
+.gm-iside{display:flex;flex-direction:column;align-items:center;gap:4px;flex:0 0 auto}
+.gm-iown{width:30px;height:30px;display:grid;place-items:center;background:#15122a;box-shadow:0 0 0 2px var(--a-ok)}
+.gm-iown img{width:28px;image-rendering:pixelated}
+.gm .gm-icnt{font-size:.6rem!important;color:#ffe9a8}
+.gm .gm-handle{font:800 16px Nunito,system-ui,sans-serif!important;color:#6d6896}
+.gm .gm-up2{color:#6fe0a0;font-size:.5rem!important}
+.gm .gm-lk2{font-family:system-ui,"Apple Color Emoji",sans-serif!important;font-size:12px!important}
+#gm-ilist[data-arr] .gm-irow{cursor:grab}
+.gm .gm-subtabs button{flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.45rem!important}
+.gm .gm-in{font:700 14px Nunito,system-ui,sans-serif!important}
+.gm-chibi .gm-art,.gm-spbig .gm-art{background:none!important;box-shadow:none!important}
+.gm-spbig .gm-art{display:block;margin:0 auto}
 @media (prefers-reduced-motion:reduce){.gm-hero,.gm-foe{transition:none}.gm-foe.hit img,.gm-pop{animation-duration:.01s}}
 `;
   document.head.appendChild(st);
+  // readable font for texts (pixel font stays for titles, buttons and numbers)
+  if (!document.getElementById("gm-nunito")) { const lf = document.createElement("link"); lf.id = "gm-nunito"; lf.rel = "stylesheet"; lf.href = "https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800&display=swap"; document.head.appendChild(lf); }
 
   // ---------- art (placeholder until sprites exist) ----------
   const artCache = {}; // url -> true (ok) / false (missing)
@@ -436,7 +564,7 @@ body.gm-read .gm .gm-mut,body.gm-read .gm .gm-mut *,body.gm-read .gm .gm-sheet,b
       ${(() => { const since = Date.now() - g.secs * 1000 - 5000; const finds = (V.lootLog || []).filter((l) => l.at >= since && /^(Arme trouvée|Armure trouvée|Joyau trouvé|ARME UNIQUE|ARMURE UNIQUE|RENOMMÉ)/.test(l.text));
         return finds.length ? `<div class="gm-offl"><b>Butin (${finds.length})</b>${finds.slice(0, 8).map((l) => `<div class="${/UNIQUE|RENOMMÉ/.test(l.text) ? "big" : ""}">${esc(l.text)}</div>`).join("")}${finds.length > 8 ? `<div class="gm-mut">… et ${finds.length - 8} autre(s)</div>` : ""}</div>` : ""; })()}
       <p class="gm-mut">Les gains continuent 12 h maximum quand le jeu est fermé.</p>
-      <div class="gm-row"><button class="gm-btn" data-ok="1">Super !</button><button class="gm-btn alt" data-bagnew="1">🎒 Voir le butin</button></div></div>`;
+      <div class="gm-row"><button class="gm-btn" data-ok="1">Super !</button><button class="gm-btn info" data-bagnew="1">🎒 Voir le butin</button></div></div>`;
     ov.querySelector("[data-ok]").onclick = () => ov.remove();
     ov.querySelector("[data-bagnew]").onclick = () => { ov.remove(); tab = "sac"; sacFilter = "new"; sheet = null; render(); };
     document.body.appendChild(ov);
@@ -1040,7 +1168,7 @@ body.mini .gm-snd input{display:none}
     if (!M) return "";
     if (!M.unlocked) return `<div class="gm-card"><h3>Cartes</h3><p class="gm-mut">Débloquées à l'étage ${M.unlockAt} (record : ${d.best}).</p></div>`;
     if (M.active) return `<div class="gm-card"><h3>Carte en cours</h3><p>Palier ${M.active.tier} (niveau de l'étage ${M.active.floor}) · étape ${Math.min(M.active.step + 1, M.active.packs + 1)}/${M.active.packs + 1} · butin +${M.active.loot} %</p>
-      <p class="gm-mut">${M.active.modNames.map(esc).join("<br>") || "Aucun modificateur"}</p><button class="gm-btn alt" id="gm-mapquit">Abandonner</button></div>`;
+      <p class="gm-mut">${M.active.modNames.map(esc).join("<br>") || "Aucun modificateur"}</p><button class="gm-btn danger" id="gm-mapquit">Abandonner</button></div>`;
     mapTier = Math.min(mapTier, M.tiers.length);
     const t = M.tiers[mapTier - 1];
     const loot = [...mapMods].reduce((s, id) => s + M.mods[id].loot, 0);
@@ -1108,6 +1236,7 @@ body.mini .gm-snd input{display:none}
   const lvlText = (u) => "Niv. " + u.level + (u.maxLevel && u.level >= u.maxLevel ? " (max)" : "");
   const xpBar = (u) => `<div class="gm-bar xp" title="Expérience"><i style="width:${u.xpNext && u.level < (u.maxLevel || 99) ? Math.round((u.xp / u.xpNext) * 100) : 100}%"></i></div>`;
   // what each stat does (shown under the stats of a unit)
+  const STAT_COL = { hp: "#ff6b6b", str: "#ff9f43", mag: "#c9a8ff", skl: "#4fd1c5", spd: "#7ee081", lck: "#ffd166", def: "#9fb3d1", res: "#7fd4ff" };
   const STAT_HELP = {
     hp: "PV : la vie du perso en combat.",
     str: "Force : dégâts des armes, chance d'étourdir, saignements plus forts. À la mine : +1,2 % de production par point.",
@@ -1136,16 +1265,16 @@ body.mini .gm-snd input{display:none}
     let body;
     if ((u.level || 1) < info.ascLevel) body = `<span class="gm-mut">Au niveau ${info.ascLevel} : l'Épreuve, puis une Ascendance au choix (${mine.map((x) => esc(x.name)).join(" ou ")}).</span>`;
     else if (!a.unlocked) body = `<span class="gm-mut">Seul contre un gardien d'Épreuve : bats-le ou tiens 20 tours pour débloquer l'Ascendance.</span><div class="gm-row"><button class="gm-btn gold" data-trial="${u.id}" ${V.gold >= info.trialCost ? "" : "disabled"}>Tenter l'Épreuve (${fmt(info.trialCost)} or)</button></div>`;
-    else if (!a.id) body = `<span class="gm-mut">Épreuve réussie ! Choisis (définitif, sauf réinitialisation à 5000 or) :</span>${mine.map((x) => `<div class="gm-asc-c"><b>${esc(x.name)}</b> <span class="gm-mut">· ${esc(x.role)}</span><br><span class="gm-mut">${x.branches.map(esc).join(" · ")}</span><div class="gm-row"><button class="gm-btn alt" data-ascend="${u.id}" data-asc="${x.id}">Choisir</button></div></div>`).join("")}`;
+    else if (!a.id) body = `<span class="gm-mut">Épreuve réussie ! Choisis (définitif, sauf réinitialisation à 5000 or) :</span>${mine.map((x) => `<div class="gm-asc-c"><b>${esc(x.name)}</b> <span class="gm-mut">· ${esc(x.role)}</span><br><span class="gm-mut">${x.branches.map(esc).join(" · ")}</span><div class="gm-row"><button class="gm-btn ok" data-ascend="${u.id}" data-asc="${x.id}">Choisir</button></div></div>`).join("")}`;
     else {
       const cur = A.find((x) => x.id === a.id), took = (id) => a.nodes.includes(id), has = (b, sl) => took(`${cur.id}-${b}-${sl}`);
       const can = (n) => !took(n.id) && a.used + n.cost <= a.points && (n.slot === 0 || (n.slot === 1 ? has(n.branch, 0) : has(n.branch, 1) && !has(n.branch, n.slot === 2 ? 3 : 2)));
       const node = (n) => { const p = pas(n.passive), t = took(n.id), c = can(n);
-        return `<div class="gm-asc-n ${t ? "on" : ""}"><b>${esc(p.name)}</b> <span class="gm-mut">(${n.cost} pt)</span><br><span class="gm-mut">${rich(p.text)}</span>${t ? "" : `<div class="gm-row"><button class="gm-btn ${c ? "gold" : "alt"}" data-asctake="${u.id}" data-node="${n.id}" ${c ? "" : "disabled"}>Prendre</button></div>`}</div>`; };
+        return `<div class="gm-asc-n ${t ? "on" : ""}"><b>${esc(p.name)}</b> <span class="gm-mut">(${n.cost} pt)</span><br><span class="gm-mut">${rich(p.text)}</span>${t ? "" : `<div class="gm-row"><button class="gm-btn ${c ? "ok" : "alt"}" data-asctake="${u.id}" data-node="${n.id}" ${c ? "" : "disabled"}>Prendre</button></div>`}</div>`; };
       body = `<b>${esc(cur.name)}</b> <span class="gm-mut">· ${esc(cur.role)} · ${a.used}/${a.points} point(s)</span>
         <div class="gm-asc-b">${cur.branches.map((bn, b) => { const ns = cur.nodes.filter((n) => n.branch === b).sort((x, y) => x.slot - y.slot);
           return `<div class="gm-asc-br"><b class="gm-mut">${esc(bn)}</b>${node(ns[0])}<div class="gm-asc-ar">▼</div>${node(ns[1])}<div class="gm-asc-ar">▼ l'un OU l'autre</div>${node(ns[2])}${node(ns[3])}</div>`; }).join("")}</div>
-        <div class="gm-row"><button class="gm-btn alt" data-ascreset="${u.id}">Changer d'Ascendance (5000 or)</button></div>`;
+        <div class="gm-row"><button class="gm-btn danger" data-ascreset="${u.id}">Changer d'Ascendance (5000 or)</button></div>`;
     }
     return `<div class="gm-ascd"><h4 style="margin:4px 0">Ascendance${a.id ? " : " + esc((A.find((x) => x.id === a.id) || {}).name || "") : ""}</h4><div class="gm-pills" style="margin:4px 0">${trials}</div><div class="gm-mut">2 points par Épreuve réussie ; chaque notable coûte 2 points.</div>${body}</div>`;
   }
@@ -1195,20 +1324,92 @@ body.mini .gm-snd input{display:none}
   const stars = (rar) => { const t = R.rarityOf(rar); return `<span class="gm-rar r-${t.id}" style="color:${t.color}">${esc(t.name)}</span>`; };
 
   // ----- HEROES: thumbnails on top, ONE hero sheet below with 4 sub-tabs -----
-  let heroSel = "", heroSub = "stats";
-  try { const o = JSON.parse(localStorage.getItem("gm_hero") || "{}"); heroSel = o.u || ""; heroSub = o.s || "stats"; } catch (e) {}
-  const saveHero = () => { try { localStorage.setItem("gm_hero", JSON.stringify({ u: heroSel, s: heroSub })); } catch (e) {} };
+  // heroOpen: the hero sheet is shown (on a phone it replaces the grid; on a wide screen both are side by side)
+  let heroSel = "", heroSub = "stats", heroOpen = false, heroSort = "rar", heroFilt = "all";
+  try { const o = JSON.parse(localStorage.getItem("gm_hero") || "{}"); heroSel = o.u || ""; heroSub = o.s || "stats"; heroSort = o.so || "rar"; heroFilt = o.f || "all"; } catch (e) {}
+  const saveHero = () => { try { localStorage.setItem("gm_hero", JSON.stringify({ u: heroSel, s: heroSub, so: heroSort, f: heroFilt })); } catch (e) {} };
+  // ----- COLOUR CODES (one scale for heroes AND items; ui/rframe-<key>.png are the PixelLab frames) -----
+  const RKEY = { commun: "commun", rare: "rare", epique: "epique", legendaire: "leg", mythique: "myth", celeste: "cel", secret: "secret" };
+  const RCOL = { commun: "#b9bdc9", peu: "#5fd36a", rare: "#4fa8ff", epique: "#b067ff", leg: "#ffb43a", myth: "#ff4f6d", cel: "#7ff3ff", secret: "#ffffff" };
+  const heroKey = (u) => (u.kind === "gacha" ? RKEY[u.rarity] || "commun" : "commun");
+  const itemKey = (it) => (it.unique ? "secret" : it.renown ? "leg" : ["commun", "peu", "rare", "epique", "leg", "myth"][it.quality || 0] || "commun");
+  // "Mon ordre": the order dragged by the player (kept by the server, V.order); new things go at the end
+  function byOrder(list, key, idOf) {
+    const pos = new Map(((V.order || {})[key] || []).map((id, i) => [id, i]));
+    const at = (x, i) => (pos.has(idOf(x)) ? pos.get(idOf(x)) : 1e6 + i);
+    return list.map((x, i) => [x, at(x, i)]).sort((a, b) => a[1] - b[1]).map((a) => a[0]);
+  }
+  // DRAG to reorder ("Ranger" mode), with the finger or the mouse. Items carry data-drag="<id>".
+  let dragMode = ""; // "" or the list being arranged: heroes / w / a / j
+  function enableDrag(box, list, ids) {
+    if (!box) return;
+    box.querySelectorAll("[data-drag]").forEach((el) => {
+      el.style.touchAction = "none";
+      el.onpointerdown = (e) => {
+        e.preventDefault();
+        const r = el.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
+        const ghost = el.cloneNode(true); ghost.classList.add("gm-ghost");
+        Object.assign(ghost.style, { position: "fixed", left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px", zIndex: 90, pointerEvents: "none" });
+        document.body.appendChild(ghost); el.classList.add("gm-dragsrc");
+        let target = el;
+        const move = (ev) => {
+          ghost.style.left = ev.clientX - dx + "px"; ghost.style.top = ev.clientY - dy + "px";
+          const over = document.elementFromPoint(ev.clientX, ev.clientY); const t = over && over.closest && over.closest("[data-drag]");
+          if (t && box.contains(t) && t !== target) { box.querySelectorAll(".gm-dropat").forEach((x) => x.classList.remove("gm-dropat")); target = t; if (t !== el) t.classList.add("gm-dropat"); }
+          // scroll the page when the finger is near the top or bottom
+          if (ev.clientY < 70) window.scrollBy(0, -12); else if (ev.clientY > innerHeight - 90) window.scrollBy(0, 12);
+        };
+        const up = () => {
+          removeEventListener("pointermove", move); removeEventListener("pointerup", up); removeEventListener("pointercancel", up);
+          ghost.remove(); el.classList.remove("gm-dragsrc"); box.querySelectorAll(".gm-dropat").forEach((x) => x.classList.remove("gm-dropat"));
+          if (target === el) return;
+          const order = ids.slice(), from = order.indexOf(el.dataset.drag), to = order.indexOf(target.dataset.drag);
+          if (from < 0 || to < 0) return;
+          order.splice(to, 0, order.splice(from, 1)[0]);
+          V.order = Object.assign({}, V.order, { [list]: order }); // shown at once, saved by the server
+          send("order", { list, ids: order }); sfx("tap", { vol: 0.4 }); render();
+        };
+        addEventListener("pointermove", move); addEventListener("pointerup", up); addEventListener("pointercancel", up);
+      };
+    });
+  }
   const qColor = (it) => it.unique ? "#ff8ad8" : it.renown ? "#ffa94d" : (R.QUALITIES[it.quality] || R.QUALITIES[0]).color;
   const qLabel = (it) => it.unique ? "Unique" : it.renown ? "Renommé · " + QNAME(it.quality) : QNAME(it.quality);
+  const HSORTS = [["rar", "Rareté"], ["lvl", "Niveau"], ["el", "Élément"], ["cls", "Classe"], ["mine", "Mon ordre"]];
+  const rarIdx = (u) => (u.kind === "gacha" ? R.RARITIES.findIndex((r) => r.id === u.rarity) : -1);
+  function heroList() {
+    let list = V.units.slice();
+    if (dragMode === "heroes") { /* arranging: the whole list, no filter */ }
+    else if (heroFilt === "team") list = list.filter((u) => u.inTeam);
+    else if (heroFilt !== "all") list = list.filter((u) => unitEl(u) === heroFilt);
+    const by = { rar: (a, b) => rarIdx(b) - rarIdx(a) || b.level - a.level, lvl: (a, b) => b.level - a.level || rarIdx(b) - rarIdx(a),
+      el: (a, b) => String(unitEl(a)).localeCompare(String(unitEl(b))) || rarIdx(b) - rarIdx(a), cls: (a, b) => String(a.className).localeCompare(String(b.className)) || b.level - a.level }[heroSort];
+    return heroSort === "mine" || dragMode === "heroes" ? byOrder(list, "heroes", (u) => u.id) : list.sort(by);
+  }
+  // one hero thumbnail: PixelLab frame in the rarity colour, chibi, element, level, awakening stars, team mark
+  function vignette(u, small) {
+    const k = heroKey(u), el = unitEl(u);
+    const marks = small ? "" : `${u.awaken ? `<span class="gm-vst">${"★".repeat(u.awaken)}</span>` : ""}${u.inTeam ? '<span class="gm-vtm">ÉQ</span>' : ""}${u.treeFree > 0 || ascTodo(u) || mastToPick(u) ? '<span class="gm-vdot" title="Quelque chose à faire">!</span>' : ""}`;
+    const img = u.art ? `<img class="gm-vimg" src="${sprUrl(u.art)}" alt="">` : `<span class="gm-vimg">${unitArt(u, 48)}</span>`;
+    return `<span class="gm-vfr r-${k}">${el ? `<img class="gm-vel" src="${ui("el-" + el + ".png")}" alt="">` : ""}${marks}${img}<span class="gm-vlv">${small ? "" : "Nv "}${u.level}</span></span>`;
+  }
   function equipeView() {
     const slots = V.createSlots;
     const nextSlot = slots.find((s) => !s.used);
     const canCreate = nextSlot && nextSlot.unlocked;
     if (!V.units.some((u) => u.id === heroSel)) heroSel = (V.units.find((u) => u.inTeam) || V.units[0]).id;
     const u = V.units.find((x) => x.id === heroSel);
-    const thumbs = `<div class="gm-thumbs">${V.units.map((x) => `<button class="gm-thumb ${x.id === heroSel ? "on" : ""} ${x.inTeam ? "team" : ""}" data-hsel="${x.id}" title="${esc(x.name)}">${unitArt(x, 40)}${x.treeFree > 0 ? `<span class="gm-nb">${x.treeFree}</span>` : ""}${x.inTeam ? '<i class="gm-tmark">⚔</i>' : ""}</button>`).join("")}
-      ${nextSlot ? `<button class="gm-thumb add" id="gm-new" ${canCreate ? "" : "disabled"} title="${canCreate ? "Créer un héros" : "Débloqué à l'étage " + nextSlot.need}">+</button>` : ""}</div>`;
-    return `<div class="gm-card gm-hsheet">${thumbs}${heroSheet(u)}</div>`;
+    const list = heroList(), arranging = dragMode === "heroes";
+    const els = [...new Set(V.units.map(unitEl).filter(Boolean))];
+    const team = V.units.filter((x) => x.inTeam);
+    const head = `<div class="gm-stick gm-hhead2"><div class="gm-ttl"><b>Héros</b><span>${V.units.length} · équipe ${team.length}/${R.TEAM_MAX}</span></div>
+      <div class="gm-row gm-tools">${arranging ? `<span class="gm-hint">✋ Maintiens un héros et glisse-le à sa place.</span><button class="gm-btn ok" id="gm-dragdone">✓ Terminé</button>`
+        : `<label class="gm-selw"><span>Trier</span><select class="gm-sel" id="gm-hsort">${HSORTS.map(([id, l]) => `<option value="${id}" ${heroSort === id ? "selected" : ""}>${l}</option>`).join("")}</select></label><button class="gm-btn info" data-arrange="heroes">✋ Ranger</button>`}</div>
+      ${arranging ? "" : `<div class="gm-fchips">${[["all", "Tous"], ["team", "Équipe"]].map(([id, l]) => `<button class="gm-px ${heroFilt === id ? "on" : ""}" data-hf="${id}">${l}</button>`).join("")}${els.map((e) => `<button class="gm-px ${heroFilt === e ? "on" : ""}" data-hf="${e}" style="color:${EL_COLOR[e]}"><img src="${ui("el-" + e + ".png")}" alt="">${EL_NAME[e]}</button>`).join("")}</div>`}</div>`;
+    const teamStrip = arranging ? "" : `<div class="gm-teamstrip gm-px"><div class="gm-tslab"><span>ÉQUIPE</span><span>${team.length}/${R.TEAM_MAX}</span></div><div class="gm-vgrid four">${team.map((x) => `<button class="gm-v" data-hsel="${x.id}" title="${esc(x.name)}">${vignette(x, true)}</button>`).join("")}</div></div>`;
+    const grid = `<div class="gm-vgrid ${arranging ? "arranging" : ""}" id="gm-hgrid">${list.map((x) => `<button class="gm-v ${x.id === heroSel && heroOpen ? "pick" : ""}" ${arranging ? `data-drag="${x.id}"` : `data-hsel="${x.id}"`} title="${esc(x.name)}">${vignette(x)}<span class="gm-vnm">${esc(x.name)}</span></button>`).join("")}
+      ${nextSlot && !arranging ? `<button class="gm-v add" id="gm-new" ${canCreate ? "" : "disabled"} title="${canCreate ? "Créer un héros" : "Débloqué à l'étage " + nextSlot.need}"><span class="gm-vfr r-commun"><span class="gm-vplus">+</span></span><span class="gm-vnm">${canCreate ? "Créer" : "Étage " + nextSlot.need}</span></button>` : ""}</div>`;
+    return `<div class="gm-heroes2 ${heroOpen ? "open" : ""}"><div class="gm-hlist">${head}${teamStrip}${grid}</div><div class="gm-hsheet2">${heroSheet(u)}</div></div>`;
   }
   // ROLES of a class, as wiki-like tags (lib/rules.js ROLES / CLASS_ROLES)
   const roleTags = (cls) => (R.rolesOf ? R.rolesOf(cls) : []).map((id) => { const r = R.ROLES[id]; return r ? `<span class="gm-role" style="background:${r.color}26;border-color:${r.color};color:${r.color}">${esc(r.name)}</span>` : ""; }).join("");
@@ -1234,12 +1435,20 @@ body.mini .gm-snd input{display:none}
     const SUB = [["stats", "Stats"], ["equip", "Équip."], ["arbre", "Arbre" + (u.treeFree > 0 ? " ★" + u.treeFree : "") + (mastToPick(u) ? " ◆" : "")], ["asc", "Ascend." + (ascTodo(u) ? " !" : "")], ["build", "Build"]];
     const rt = u.kind === "gacha" ? R.rarityOf(u.rarity) : null;
     const rline = rt ? `<div class="gm-mut">Rareté ${esc(rt.name)} : stats de base ×${String(rt.mult).replace(".", ",")} +${rt.bonus}, puis tout (arbre et équipement compris) ×${String(rt.post || 1).replace(".", ",")}. Niveau jamais sous ${Math.round((rt.catch || 0) * 100)} % de ton meilleur héros.</div>` : "";
-    const head = `<div class="gm-row gm-hhead">${unitArt(u, 64)}<div style="min-width:0"><b class="gm-hname">${esc(u.name)}</b> ${elIco(unitEl(u))}<br><span class="gm-mut">${esc(u.className)}${unitEl(u) ? " · " + EL_NAME[unitEl(u)] : ""}</span><br>${lvlText(u)}${u.kind === "gacha" ? " · " + stars(u.rarity) + (u.awaken ? " · Éveil " + u.awaken : "") : ""}<div class="gm-pills">${roleTags(u.cls)}${famPills(u)}</div></div></div>
-      ${u.portrait ? `<button class="gm-portbtn" data-portrait="${esc(u.portrait)}" title="Voir le portrait"><img src="${sprUrl(u.portrait)}" alt="Portrait de ${esc(u.name)}"></button>` : ""}
+    // SPLASH ART (or a placeholder: PixelLab backdrop + the chibi in big), then the animated chibi and the id card
+    const k = heroKey(u), el = unitEl(u), rname = rt ? rt.name : "Héros créé";
+    const splash = u.portrait ? `<img class="gm-spart" src="${sprUrl(u.portrait)}" alt="Splash art de ${esc(u.name)}">`
+      : `<div class="gm-spph" style="--elc:${EL_COLOR[el] || "#8a6bff"}">${u.art ? `<img class="gm-spbig" src="${sprUrl(u.art)}" alt="">` : `<span class="gm-spbig">${unitArt(u, 168)}</span>`}<span class="gm-spsoon">Splash art à venir</span></div>`;
+    const chibi = u.art ? `<img src="${sprUrl(u.art)}" alt="" data-gms="${esc(u.art)}" data-size="96">` : unitArt(u, 96);
+    const head = `<div class="gm-splash r-${k}">${splash}<button class="gm-back gm-px" id="gm-hback">◀ Héros</button><span class="gm-rbadge r-${k}">${esc(rname)}</span>${u.portrait ? `<button class="gm-zoom gm-px" data-portrait="${esc(u.portrait)}" title="Voir en grand">⤢</button>` : ""}</div>
+      <div class="gm-idc"><div class="gm-chibi">${chibi}</div><div class="gm-who"><b class="gm-hname">${esc(u.name)}</b>
+        <div class="gm-whosub">${el ? `<img src="${ui("el-" + el + ".png")}" alt="">` : ""}${esc(u.className)}${el ? " · " + EL_NAME[el] : ""}</div>
+        ${u.awaken ? `<div class="gm-vst big">${"★".repeat(u.awaken)}</div>` : ""}</div></div>
+      <div class="gm-pills" style="margin:6px 0 2px">${roleTags(u.cls)}${famPills(u)}</div>
       ${xpBar(u)}${rline}
       <div class="gm-row">
-        <button class="gm-btn ${u.inTeam ? "" : "alt"}" data-team="${u.id}">${u.inTeam ? "✓ Équipe" : "Équipe"}</button>
-        ${u.kind === "gacha" ? `<button class="gm-btn ${u.mining ? "" : "alt"}" data-mine="${u.id}">${u.mining ? "✓ Mine" : "Mine"}</button>` : ""}
+        <button class="gm-btn ${u.inTeam ? "ok" : "alt"}" data-team="${u.id}">${u.inTeam ? "✓ Dans l'équipe" : "+ Équipe"}</button>
+        ${u.kind === "gacha" ? `<button class="gm-btn ${u.mining ? "ok" : "info"}" data-mine="${u.id}">${u.mining ? "✓ Mine" : "⛏ Mine"}</button>` : ""}
       </div>`;
     const bar = `<div class="gm-subtabs">${SUB.map(([id, l]) => `<button data-hsub="${id}" class="${heroSub === id ? "on" : ""}">${esc(l)}</button>`).join("")}</div>`;
     let body = "";
@@ -1249,7 +1458,8 @@ body.mini .gm-snd input{display:none}
     else if (heroSub === "build") body = buildHtml(u);
     else {
       const st = u.stats;
-      body = `<div class="gm-stats">${R.STATS.map((k) => `<span title="${esc(STAT_HELP[k])}">${R.STAT_NAMES[k].slice(0, 3)} <b>${st[k]}</b></span>`).join("")}</div>
+      const ref = (k) => Math.max(1, ...V.units.map((x) => x.stats[k] || 0)); // bar = compared to your best hero
+      body = `<div class="gm-sbars gm-px">${R.STATS.map((k) => `<div class="gm-srow" title="${esc(STAT_HELP[k])}"><img src="${ui("st-" + k + ".png")}" alt=""><span style="color:${STAT_COL[k]}">${esc(R.STAT_NAMES[k])}</span><b>${st[k]}</b><i class="gm-sbar" style="--f:${STAT_COL[k]}"><i style="width:${Math.round((st[k] / ref(k)) * 100)}%"></i></i></div>`).join("")}</div>
         ${skillsHtml(u)}
         ${u.wskill ? `<div class="gm-skills"><div class="wsk">${u.wskill.icon ? `<img class="gm-skico" src="${ui(u.wskill.icon)}" alt="">` : ""}<b>${esc(u.wskill.name)}</b> <span class="gm-mut">(arme)</span><br><span class="gm-mut">${rich(u.wskill.text)}</span></div></div>` : ""}
         <details class="gm-help"><summary>À quoi servent les stats ?</summary>${R.STATS.map((k) => `<div>${esc(STAT_HELP[k])}</div>`).join("")}</details>
@@ -1514,7 +1724,7 @@ body.mini .gm-snd input{display:none}
     const hits = treeSearch ? D.nodes.filter((n) => n.low.includes(treeSearch)).length : 0;
     let html;
     if (treeSumOpen) html = `<b>Résumé de ${esc(u.name)}</b> ${el ? `<span class="gm-style" style="color:${el.color}">Style ${esc(el.name)}</span>` : ""}<br>${esc(u.treeSum.text || "Rien de pris pour l'instant.")}${masteryHtml(u)}
-        ${u.tree.length ? `<div class="gm-row"><button class="gm-btn alt" id="gm-treset">Tout réinitialiser (${fmt(u.treeReset)} or)</button></div>` : ""}`;
+        ${u.tree.length ? `<div class="gm-row"><button class="gm-btn danger" id="gm-treset">Tout réinitialiser (${fmt(u.treeReset)} or)</button></div>` : ""}`;
     else if (sel) {
       const n = path ? path.length : 0;
       const fams = sel.fam ? ` · <span style="color:${sel.fam.color}">${esc(sel.fam.name)}</span>${sel.fam2 ? ` + <span style="color:${sel.fam2.color}">${esc(sel.fam2.name)}</span> (pont : compte pour les 2)` : ""}` : "";
@@ -1523,7 +1733,7 @@ body.mini .gm-snd input{display:none}
         ${owned.has(sel.i) && sel.socket ? jewelPicker(u, sel) + `<div class="gm-row"><span class="gm-mut">Affinité :</span><select class="gm-sel" id="gm-taff"><option value="">— aucune —</option>${D.families.map((f) => `<option value="${f.id}" ${(u.aff || {})[sel.id] === f.id ? "selected" : ""}>${esc(f.name)}</option>`).join("")}</select><span class="gm-mut">ses ${D.affinity.max} notables pris les plus proches comptent aussi pour cette famille (maîtrises)</span></div>` : ""}
         ${!owned.has(sel.i) && path && path.some((i) => D.nodes[i].attr) ? `<div class="gm-row"><span class="gm-mut">${path.filter((i) => D.nodes[i].attr).length} nœud(s) d'attribut sur le chemin :</span><select class="gm-sel" id="gm-tstat">${R.STATS.map((k) => `<option value="${k}" ${k === treeStat ? "selected" : ""}>${esc(STAT_LABEL[k])} ${k === "hp" ? "+15" : "+8"}</option>`).join("")}</select></div>` : ""}
         <div class="gm-row">${owned.has(sel.i) ? `<span class="gm-mut">${sel.i === start ? "Départ" : "✓ Pris"}</span>`
-          : path ? `<button class="gm-btn gold" id="gm-ttake" ${n <= u.treeFree ? "" : "disabled"}>Prendre (${n} point${n > 1 ? "s" : ""})</button>${n > u.treeFree ? `<span class="gm-mut">Il te manque ${n - u.treeFree} point(s).</span>` : ""}`
+          : path ? `<button class="gm-btn ok" id="gm-ttake" ${n <= u.treeFree ? "" : "disabled"}>Prendre (${n} point${n > 1 ? "s" : ""})</button>${n > u.treeFree ? `<span class="gm-mut">Il te manque ${n - u.treeFree} point(s).</span>` : ""}`
           : sel.kind === "start" ? (u.tree.length ? `<span class="gm-mut">Pour partir d'ici : réinitialise d'abord ton arbre (bouton en bas de la fiche).</span>` : `<button class="gm-btn gold" id="gm-tstart">Commencer mon arbre ici</button>`)
           : !nodeAllowed(sel) ? `<span style="color:var(--bad)">Réservé : ${esc(D.weapons[sel.weapon] || sel.weapon)}. Ton arme : ${esc(D.weapons[treeWeapon] || "?")}.</span>`
           : `<span class="gm-mut">On ne peut pas le prendre.</span>`}</div>`;
@@ -1598,7 +1808,7 @@ body.mini .gm-snd input{display:none}
   function compIcon(c, size) { return `<img class="gm-cico" src="${ui(c.icon)}" alt="" style="width:${size || 26}px;height:${size || 26}px;border-color:${FI().rarityColors[c.rarity]}">`; }
   // ===================== QOL: codex, glossary, settings, fight report =====================
   // per-browser settings (vibrations, readable font, light fight effects)
-  const OPT = { vib: true, read: false, lite: false };
+  const OPT = { vib: true, read: true, lite: false }; // read: long texts in a readable font (Nunito), pixel font for titles/buttons/numbers
   try { Object.assign(OPT, JSON.parse(localStorage.getItem("gm_opt") || "{}")); } catch (e) {}
   const saveOpt = () => { try { localStorage.setItem("gm_opt", JSON.stringify(OPT)); } catch (e) {} document.body.classList.toggle("gm-read", !!OPT.read); };
   document.body.classList.toggle("gm-read", !!OPT.read);
@@ -1673,7 +1883,7 @@ body.mini .gm-snd input{display:none}
       ${H.length ? `<h4>Chez tes héros</h4>${H.map((h) => `<div class="gm-cxh"><b>${esc(h.u.name)}</b> <span class="gm-pw">×${String(Math.round(h.k * 10) / 10).replace(".", ",")}</span> <span class="gm-mut">(${esc(h.parts.join(" + "))})</span><br>${scaleText(p.text, h.k)}</div>`).join("")}` : '<p class="gm-mut">Aucun de tes héros ne l\'a encore.</p>'}
       <h4>Notes</h4><ul class="gm-cxf gm-mut">${(C.notes || []).map((n) => `<li>${kw(n)}</li>`).join("")}</ul>
       <h4>Sources (${c.sources.length})</h4><ul class="gm-cxs">${c.sources.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>
-      <div class="gm-sheet-a"><button class="gm-btn alt" data-cxall="1">📖 Tout le Codex</button><button class="gm-btn alt" data-sclose="1">Fermer</button></div></div>`;
+      <div class="gm-sheet-a"><button class="gm-btn info" data-cxall="1">📖 Tout le Codex</button><button class="gm-btn alt" data-sclose="1">Fermer</button></div></div>`;
   }
   // the CODEX page (a hidden tab): search, family tags, "mine only"
   let cxFam = "", cxMine = false;
@@ -1825,7 +2035,7 @@ body.mini .gm-snd input{display:none}
   const savePresets = () => { try { localStorage.setItem("gm_presets", JSON.stringify(presets)); } catch (e) {} };
   function presetsHtml(u) {
     const list = presets[u.id] || [];
-    return `<div class="gm-row gm-presets"><button class="gm-btn gold" data-autogear="${u.id}" title="Équipe le meilleur objet libre de chaque emplacement (stats + passifs de ton build)">⚡ Meilleur équipement</button></div>
+    return `<div class="gm-row gm-presets"><button class="gm-btn ok" data-autogear="${u.id}" title="Équipe le meilleur objet libre de chaque emplacement (stats + passifs de ton build)">⚡ Meilleur équipement</button></div>
       <div class="gm-row gm-presets">${[0, 1, 2].map((i) => list[i] ? `<button class="gm-btn alt" data-preset="${i}">${esc(list[i].name)}</button><button class="gm-sndbtn" data-presetdel="${i}" title="Effacer">✕</button>` : `<button class="gm-btn alt" data-presetsave="${i}">+ Tenue ${i + 1}</button>`).join("")}</div>
       <p class="gm-mut">Une tenue retient l'arme et les 4 armures actuelles (ex. une pour les boss, une pour avancer vite).</p>`;
   }
@@ -1842,11 +2052,12 @@ body.mini .gm-snd input{display:none}
       <div class="gm-set"><span>Quoi</span><span class="gm-seg"><button data-bk="w" class="${bulk.w ? "on" : ""}">Armes</button><button data-bk="a" class="${bulk.a ? "on" : ""}">Armures</button><button data-bk="renown" class="${bulk.renown ? "on" : ""}">+ Renommés</button></span></div>
       <p class="gm-mut">Jamais : les objets uniques, verrouillés 🔒 ou portés.</p>
       <div class="gm-bulkp">${L.length ? `<b>${L.length} objet(s)</b> : ${L.slice(0, 12).map((x) => `<span style="color:${qColor(x)}">${esc(x.name)}</span>`).join(", ")}${L.length > 12 ? "…" : ""}` : '<span class="gm-mut">Rien avec ces filtres.</span>'}</div>
-      <div class="gm-sheet-a"><button class="gm-btn alt" data-sclose="1">Retour</button><button class="gm-btn gold" id="gm-bgo" ${L.length ? "" : "disabled"}>Recycler ${L.length}</button></div></div>`;
+      <div class="gm-sheet-a"><button class="gm-btn alt" data-sclose="1">Retour</button><button class="gm-btn danger" id="gm-bgo" ${L.length ? "" : "disabled"}>Recycler ${L.length}</button></div></div>`;
   }
   // SAC sort + search
   let sacSort = "rar", sacQ = "";
-  const SORTS = [["rar", "Rareté"], ["tier", "Métal"], ["plus", "Amélioration"], ["new", "Nouveaux d'abord"], ["fam", "Famille du héros"]];
+  const SORTS = [["rar", "Rareté"], ["pow", "Puissance"], ["tier", "Métal"], ["plus", "Amélioration"], ["new", "Nouveaux d'abord"], ["fam", "Famille du héros"], ["mine", "Mon ordre"]];
+  let sacRar = ""; // rarity filter of the bag ("" = all)
 
   // ----- BOTTOM SHEET: the doll's comparison drawer, or the detail of an item of the bag -----
   let sheet = null; // {kind:"doll", unit, slot, pick} | {kind:"item", key}
@@ -1878,7 +2089,7 @@ body.mini .gm-snd input{display:none}
     const same = sheet.pick === (curId || "");
     return `<div class="gm-sheet"><i class="gm-grip"></i><div class="gm-row" style="justify-content:space-between"><b>${esc(title)} de ${esc(u.name)} : comparer</b><span class="gm-mut">${list.length}</span></div>
       <div class="gm-cmps">${none}${list.map(row).join("")}</div>
-      <div class="gm-sheet-a"><button class="gm-btn alt" data-sclose="1">Retour</button><button class="gm-btn gold" id="gm-dok" ${same ? "disabled" : ""}>Équiper</button></div></div>`;
+      <div class="gm-sheet-a"><button class="gm-btn alt" data-sclose="1">Retour</button><button class="gm-btn ok" id="gm-dok" ${same ? "disabled" : ""}>Équiper</button></div></div>`;
   }
   // ----- BAG: every weapon, armour piece and jewel in one grid -----
   let sacFilter = "all";
@@ -1897,30 +2108,60 @@ body.mini .gm-snd input{display:none}
   }
   const newCount = () => { const S = seenSet(); return bagItems().filter((x) => !S.has(x.key)).length; };
   const bagImg = (x, px) => x.t === "w" ? wIcon(x.it, px) : x.t === "a" ? itemImg(x.it.img || "arm-" + x.it.slot + ".png", x.it.icon, px) : itemImg("jewel.png", "💎", px);
-  function sacView() {
+  // a passive text "Hémorragie (×1,3) : ..." -> a short coloured tag "Hémorragie ×1,3" (colour of its family)
+  function itemTags(x) {
+    const P = info && info.passives, it = x.it, out = [];
+    if (it.eltext) out.push([it.eltext, EL_COLOR[it.el] || "#fff"]);
+    (it.ptext || []).forEach((t, i) => { const id = (it.passives || [])[i], fam = P && id && P.list[id] && P.list[id].fam[0], col = (fam && P.families[fam] && P.families[fam].color) || "#c9c4ef";
+      out.push([String(t).split(" : ")[0].replace(/[()]/g, ""), col]); });
+    (it.etext || []).forEach((e) => out.push([e.name, "#ffd166"]));
+    return out.slice(0, 4).map(([t, c]) => `<span class="gm-tag" style="color:${c}">${esc(t)}</span>`).join("");
+  }
+  function itemLine(x) {
+    const it = x.it;
+    if (x.t === "w") return `${esc(it.bname || "")} · Puissance <b class="gm-pow">${(it.stats || {}).might || 0}</b>${it.plus ? ` · <b class="gm-plusv">+${it.plus}</b>` : ""}`;
+    if (x.t === "a") { const AI = info && info.armor, sl = AI && AI.slots[it.slot]; return `${sl ? esc(sl.name) : ""}${it.stext ? " · " + esc(it.stext) : ""}${it.plus ? ` · <b class="gm-plusv">+${it.plus}</b>` : ""}`; }
+    return esc(it.rtext || it.stext || "Joyau");
+  }
+  const SAC_TABS = [["w", "Armes"], ["a", "Armures"], ["j", "Joyaux"], ["c", "Compos."]];
+  function sacList() {
     const S = seenSet();
-    const F = [["all", "Tout"], ["w", "Armes"], ["a", "Armures"], ["j", "Joyaux"], ["new", "Nouveaux"]];
     let list = bagItems();
     if (sacFilter === "new") list = list.filter((x) => !S.has(x.key));
     else if (sacFilter !== "all") list = list.filter((x) => x.t === sacFilter);
-    // search: name, passives, enchantments
+    if (sacRar && dragMode !== sacFilter) list = list.filter((x) => itemKey(x.it) === sacRar);
     const ql = sacQ.trim().toLowerCase();
-    if (ql) list = list.filter((x) => (x.it.name + " " + (x.it.ptext || []).join(" ") + " " + (x.it.etext || []).map((e) => e.name).join(" ") + " " + (x.it.stext || "") + " " + (x.it.rtext || "")).toLowerCase().includes(ql));
+    if (ql && dragMode !== sacFilter) list = list.filter((x) => (x.it.name + " " + (x.it.ptext || []).join(" ") + " " + (x.it.etext || []).map((e) => e.name).join(" ") + " " + (x.it.stext || "") + " " + (x.it.rtext || "") + " " + (x.it.eltext || "")).toLowerCase().includes(ql));
+    if ((sacSort === "mine" || dragMode) && ["w", "a", "j"].includes(sacFilter)) return byOrder(list, sacFilter, (x) => x.it.id);
     const rank = (x) => (x.it.unique ? 9 : x.it.renown ? 6 : 0) + (x.it.quality || 0);
     const hu = V.units.find((u) => u.id === heroSel), hf = hu ? heroFams(hu) : {};
-    const key = { rar: (x) => rank(x) * 100 + (x.it.tier || 0), tier: (x) => (x.it.tier || 0) * 100 + rank(x), plus: (x) => (x.it.plus || 0) * 100 + rank(x),
+    const key = { rar: (x) => rank(x) * 100 + (x.it.tier || 0), pow: (x) => ((x.it.stats || {}).might || 0) * 100 + rank(x), tier: (x) => (x.it.tier || 0) * 100 + rank(x), plus: (x) => (x.it.plus || 0) * 100 + rank(x),
       new: (x) => (S.has(x.key) ? 0 : 1000) + rank(x), fam: (x) => (hu ? gearScore(x.it, hu, hf) : 0) }[sacSort] || ((x) => rank(x));
-    list.sort((a, b) => key(b) - key(a));
-    const nNew = newCount();
-    const cells = list.map((x) => `<button class="gm-cell ${sheet && sheet.key === x.key ? "on" : ""}" data-bag="${x.key}" style="border-color:${qColor(x.it)}" title="${esc(x.it.name)}">${bagImg(x, 34)}
-      ${S.has(x.key) ? "" : '<span class="gm-new">NEW</span>'}${x.it.owner ? '<span class="gm-worn">E</span>' : ""}${x.it.locked ? '<span class="gm-lk">🔒</span>' : ""}${x.it.plus ? `<span class="gm-plus">+${x.it.plus}</span>` : ""}${betterFor(x.it) ? '<span class="gm-up" title="Mieux que ce que porte un héros de l\'équipe">▲</span>' : ""}</button>`).join("");
-    const legend = R.QUALITIES.map((q) => [q.color, q.name]).concat([["#ffa94d", "Renommé"], ["#ff8ad8", "Unique"]]);
-    return `<div class="gm-card"><div class="gm-row" style="justify-content:space-between"><h3 style="margin:0">Sac</h3><span class="gm-mut">${V.weapons.length + (V.armors || []).length} / ${(V.weaponMax || 120) * 2} · ${(V.jewels || []).length} joyau(x)</span></div>
-      <div class="gm-chips">${F.map(([id, l]) => `<button data-sacf="${id}" class="${sacFilter === id ? "on" : ""}">${l}${id === "new" && nNew ? " " + nNew : ""}</button>`).join("")}${nNew ? '<button id="gm-seenall">Tout vu ✓</button>' : ""}</div>
-      <div class="gm-row gm-sacbar"><input class="gm-in" id="gm-sacq" placeholder="Chercher : poison, hache, cristal…" value="${esc(sacQ)}"><select class="gm-sel" id="gm-sacsort">${SORTS.map(([id, l]) => `<option value="${id}" ${sacSort === id ? "selected" : ""}>${esc(l)}${id === "fam" && hu ? " (" + esc(hu.name) + ")" : ""}</option>`).join("")}</select><button class="gm-btn alt" id="gm-bulk">♻️ En masse</button></div>
-      <div class="gm-grid">${cells || '<span class="gm-mut">Rien ici.</span>'}</div>
-      <div class="gm-legend">${legend.map(([c, l]) => `<span><i style="background:${c}"></i>${esc(l)}</span>`).join("")} <span>E = porté · 🔒 = verrouillé · <b style="color:#6fe0a0">▲</b> = mieux pour un héros de l'équipe</span></div>
-      <p class="gm-mut">Touche un objet pour le voir, l'équiper, le verrouiller ou le recycler. La Forge sert à en créer.</p></div>`;
+    return list.sort((a, b) => key(b) - key(a));
+  }
+  function sacView() {
+    const S = seenSet(), nNew = newCount();
+    if (sacFilter === "all") sacFilter = "w";
+    const counts = { w: V.weapons.length, a: (V.armors || []).length, j: (V.jewels || []).length, c: Object.values(V.comps || {}).reduce((a, b) => a + b, 0) };
+    const arranging = dragMode && dragMode === sacFilter;
+    const tabs = `<div class="gm-ptabs">${SAC_TABS.map(([id, l]) => `<button data-sacf="${id}" class="${sacFilter === id ? "on" : ""}">${l}<i>${id === "w" || id === "a" ? counts[id] + "/" + (V.weaponMax || 120) : counts[id]}</i></button>`).join("")}</div>`;
+    if (sacFilter === "c") { // components: what the Forge uses
+      const FD = FI(), comps = FD ? FD.components.filter((c) => V.comps[c.id]) : [];
+      return `<div class="gm-stick">${tabs}</div><div class="gm-ilist">${comps.map((c) => `<div class="gm-irow gm-px" style="--rc:${FD.rarityColors[c.rarity]}"><span class="gm-iic">${compIcon(c, 30)}</span><span class="gm-it"><b class="gm-in2">${esc(c.name)}</b><span class="gm-il">${esc(FD.rarityNames[c.rarity])}${c.desc ? " · " + esc(c.desc) : ""}</span></span><b class="gm-icnt">×${V.comps[c.id]}</b></div>`).join("") || '<span class="gm-mut">Aucun composant. Ils tombent des monstres et des cartes.</span>'}</div><p class="gm-mut">Les composants servent à la Forge.</p>`;
+    }
+    const list = sacList();
+    const head = `<div class="gm-stick">${tabs}
+      ${arranging ? `<div class="gm-row gm-tools"><span class="gm-hint">✋ Maintiens un objet et glisse-le à sa place.</span><button class="gm-btn ok" id="gm-dragdone">✓ Terminé</button></div>` : `
+      <div class="gm-row gm-tools"><input class="gm-in" id="gm-sacq" placeholder="Chercher : poison, hache, cristal…" value="${esc(sacQ)}"><select class="gm-sel" id="gm-sacsort">${SORTS.map(([id, l]) => `<option value="${id}" ${sacSort === id ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></div>
+      <div class="gm-fchips"><button class="gm-px ${sacRar ? "" : "on"}" data-sacr="">Toutes</button>${["peu", "rare", "epique", "leg", "myth", "secret"].map((k) => `<button class="gm-px ${sacRar === k ? "on" : ""}" data-sacr="${k}" style="color:${RCOL[k]}"><i class="gm-rdot r-${k}"></i>${{ peu: "Peu c.", rare: "Rare", epique: "Épique", leg: "Lég.", myth: "Myth.", secret: "Unique" }[k]}</button>`).join("")}${nNew ? `<button class="gm-px ${sacFilter === "new" ? "on" : ""}" data-sacf="new" style="color:#ffd166">Nouveaux ${nNew}</button><button class="gm-px" id="gm-seenall">Tout vu ✓</button>` : ""}</div>
+      <div class="gm-row gm-tools">${sacFilter !== "new" ? `<button class="gm-btn info" data-arrange="${sacFilter}">✋ Ranger</button>` : ""}<button class="gm-btn danger" id="gm-bulk">♻ Recycler…</button></div>`}</div>`;
+    const rows = list.map((x) => { const k = itemKey(x.it), own = x.it.owner && V.units.find((u) => u.id === x.it.owner);
+      return `<button class="gm-irow gm-px r-${k} ${sheet && sheet.key === x.key ? "on" : ""}" ${arranging ? `data-drag="${x.it.id}"` : `data-bag="${x.key}"`} style="--rc:${RCOL[k]}">
+        <span class="gm-iic r-${k}">${bagImg(x, 32)}</span>
+        <span class="gm-it"><b class="gm-in2">${esc(x.it.name)}</b><span class="gm-il">${itemLine(x)}</span><span class="gm-tags">${itemTags(x)}</span></span>
+        <span class="gm-iside">${S.has(x.key) ? "" : '<span class="gm-new">NEW</span>'}${own ? `<span class="gm-iown" title="Porté par ${esc(own.name)}">${own.art ? `<img src="${sprUrl(own.art)}" alt="">` : "E"}</span>` : ""}${x.it.locked ? '<span class="gm-lk2">🔒</span>' : ""}${betterFor(x.it) ? '<span class="gm-up2" title="Mieux pour un héros de l\'équipe">▲</span>' : ""}${arranging ? '<span class="gm-handle">⋮⋮</span>' : ""}</span></button>`; }).join("");
+    return `${head}<div class="gm-ilist" id="gm-ilist">${rows || '<span class="gm-mut">Rien ici.</span>'}</div>
+      <p class="gm-mut">Touche un objet pour le voir, l'équiper, le verrouiller ou le recycler. <b style="color:#6fe0a0">▲</b> = mieux pour un héros de l'équipe. La Forge sert à en créer.</p>`;
   }
   // in the item sheet: compared to what the hero chosen in the Heroes tab wears
   function cmpHero(x) {
@@ -1942,11 +2183,11 @@ body.mini .gm-snd input{display:none}
       const can = V.units.filter((u) => R.forgeTypeOf(u.weaponType) === it.type);
       equip = can.length ? `<select class="gm-sel" id="gm-bequip"><option value="">${who ? "Porté par " + esc(who) + " · changer…" : "Équiper sur…"}</option>${can.filter((u) => u.id !== it.owner).map((u) => `<option value="${u.id}">${esc(u.name)}</option>`).join("")}</select>` : '<span class="gm-mut">Aucun héros ne manie ce type.</span>';
       const uc = it.plus < R.MAX_PLUS ? R.upgradeCost(it) : null;
-      acts = `${uc ? `<button class="gm-btn alt" data-upgrade="${it.id}" ${canPay(uc) ? "" : "disabled"}>+1 (${costText(uc)})</button>` : ""}${it.unique ? "" : `<button class="gm-btn alt" data-lock="${it.id}">${it.locked ? "🔒 Déverrouiller" : "🔓 Verrouiller"}</button>`}${it.unique || it.locked ? "" : `<button class="gm-btn alt" data-scrap="${it.id}">Recycler</button>`}`;
+      acts = `${uc ? `<button class="gm-btn gold" data-upgrade="${it.id}" ${canPay(uc) ? "" : "disabled"}>+1 (${costText(uc)})</button>` : ""}${it.unique ? "" : `<button class="gm-btn alt" data-lock="${it.id}">${it.locked ? "🔒 Déverrouiller" : "🔓 Verrouiller"}</button>`}${it.unique || it.locked ? "" : `<button class="gm-btn danger" data-scrap="${it.id}">Recycler</button>`}`;
     } else if (x.t === "a") {
       stats = esc(it.stext);
       equip = `<select class="gm-sel" id="gm-bequip"><option value="">${who ? "Portée par " + esc(who) + " · changer…" : "Équiper sur…"}</option>${V.units.filter((u) => u.id !== it.owner).map((u) => `<option value="${u.id}">${esc(u.name)}</option>`).join("")}</select>`;
-      acts = `${it.upcost ? `<button class="gm-btn alt" data-aup="${it.id}" ${canPay(it.upcost) ? "" : "disabled"}>+1 (${costText(it.upcost)})</button>` : ""}${it.unique ? "" : `<button class="gm-btn alt" data-alock="${it.id}">${it.locked ? "🔒 Déverrouiller" : "🔓 Verrouiller"}</button>`}${it.unique || it.locked ? "" : `<button class="gm-btn alt" data-ascrap="${it.id}">Recycler</button>`}`;
+      acts = `${it.upcost ? `<button class="gm-btn alt" data-aup="${it.id}" ${canPay(it.upcost) ? "" : "disabled"}>+1 (${costText(it.upcost)})</button>` : ""}${it.unique ? "" : `<button class="gm-btn alt" data-alock="${it.id}">${it.locked ? "🔒 Déverrouiller" : "🔓 Verrouiller"}</button>`}${it.unique || it.locked ? "" : `<button class="gm-btn danger" data-ascrap="${it.id}">Recycler</button>`}`;
     } else {
       stats = it.rtext ? "◎ " + esc(it.rtext) : (it.ptext || []).map(esc).join(" · ");
       equip = '<span class="gm-mut">Se place dans un emplacement Joyau de l\'arbre d\'éveil.</span>';
@@ -1973,7 +2214,7 @@ body.mini .gm-snd input{display:none}
   function forgeView() {
     const FD = FI();
     if (!FD) return `<div class="gm-card"><h3>Forge</h3><p class="gm-mut">Chargement…</p></div>`;
-    const modeBar = `<div class="gm-row"><span class="gm-seg"><button class="${forgeMode === "arme" ? "on" : ""}" data-fmode="arme">⚔️ Armes</button><button class="${forgeMode === "armure" ? "on" : ""}" data-fmode="armure">🛡️ Armures</button><button class="${forgeMode === "ench" ? "on" : ""}" data-fmode="ench">✨ Enchanteur</button></span></div>`;
+    const modeBar = `<div class="gm-stick"><div class="gm-ptabs"><button class="${forgeMode === "arme" ? "on" : ""}" data-fmode="arme">Armes</button><button class="${forgeMode === "armure" ? "on" : ""}" data-fmode="armure">Armures</button><button class="${forgeMode === "ench" ? "on" : ""}" data-fmode="ench">Enchanteur</button></div></div>`;
     if (forgeMode === "armure") return armorForgeView(FD, modeBar);
     if (forgeMode === "ench") return enchView(modeBar);
     const job = V.forge;
@@ -2026,7 +2267,7 @@ body.mini .gm-snd input{display:none}
       <div class="gm-row gm-wfilt"><select class="gm-sel" id="gm-wsort">${[["q", "Qualité"], ["p", "Puissance"], ["n", "Récentes"]].map(([k, l]) => `<option value="${k}" ${wSort === k ? "selected" : ""}>Tri : ${l}</option>`).join("")}</select>
         <select class="gm-sel" id="gm-wtype"><option value="">Tous les types</option>${R.FORGE_TYPES.map((t) => `<option value="${t}" ${wType === t ? "selected" : ""}>${({ sword: "Épées", lance: "Lances", axe: "Haches", bow: "Arcs", tome: "Grimoires", staff: "Bâtons" })[t] || t}</option>`).join("")}</select>
         <label class="gm-mut"><input type="checkbox" id="gm-wfree" ${wFree ? "checked" : ""}> libres</label></div>
-      <div class="gm-row"><button class="gm-btn alt" id="gm-scrapall" data-q="1">Recycler toutes les Communes et Peu communes libres (${scrapCount(1)})</button></div>
+      <div class="gm-row"><button class="gm-btn danger" id="gm-scrapall" data-q="1">Recycler toutes les Communes et Peu communes libres (${scrapCount(1)})</button></div>
       <p class="gm-mut">🔒 = verrouillée : jamais recyclée. Au-delà de ${V.weaponMax || 120} armes, les plus vieilles communes libres sont recyclées toutes seules.</p>
       ${sortedWeapons().map((w) => {
         const q = R.QUALITIES[w.quality] || R.QUALITIES[0];
@@ -2037,9 +2278,9 @@ body.mini .gm-snd input{display:none}
           ${w.skill ? `<br><span class="gm-mut">Compétence : <b>${esc(w.skill.name)}</b></span>` : ""}
           ${(w.ptext || []).length ? `<br><span style="color:${q.color}">Passifs : ${w.ptext.map(esc).join(" · ")}</span>` : ""}
           ${(w.etext || []).length ? `<br><span class="gm-mut">✨ ${w.etext.map((e) => esc(e.name + " " + e.roman)).join(" · ")}</span>` : ""}
-          <div class="gm-row">${uc ? `<button class="gm-btn alt" data-upgrade="${w.id}" ${canPay(uc) ? "" : "disabled"}>+1 (${costText(uc)})</button>` : "<span class='gm-mut'>+10 max</span>"}
+          <div class="gm-row">${uc ? `<button class="gm-btn gold" data-upgrade="${w.id}" ${canPay(uc) ? "" : "disabled"}>+1 (${costText(uc)})</button>` : "<span class='gm-mut'>+10 max</span>"}
           ${w.unique ? "" : `<button class="gm-btn alt" data-lock="${w.id}" title="Verrouiller">${w.locked ? "🔒" : "🔓"}</button>`}
-          ${w.unique || w.locked ? "" : `<button class="gm-btn alt" data-scrap="${w.id}">Recycler</button>`}</div></div>`;
+          ${w.unique || w.locked ? "" : `<button class="gm-btn danger" data-scrap="${w.id}">Recycler</button>`}</div></div>`;
       }).join("") || '<span class="gm-mut">Aucune arme forgée. Tes héros utilisent une arme de base.</span>'}</div>`;
   }
 
@@ -2070,7 +2311,7 @@ body.mini .gm-snd input{display:none}
         ${(it.ptext || []).length ? `<p class="gm-mut">Passifs de l'objet : ${it.ptext.map(esc).join(" · ")}</p>` : ""}
         <div class="gm-ench">${[0, 1, 2].map((i) => { const e = en[i]; if (!e) return `<div class="gm-ench-e empty">— emplacement libre —</div>`;
           return `<div class="gm-ench-e"><b style="color:${famCol(e.fam)}">${esc(e.name)} ${e.roman}</b>${e.locked ? " 🔒" : ""}<br><span class="gm-mut">${esc(e.text)}</span>
-            <div class="gm-row"><button class="gm-btn alt" data-elock="${i}">${e.locked ? "Déverrouiller" : "Verrouiller (1 🔏)"}</button>${e.tier < 5 ? `<button class="gm-btn alt" data-eup="${i}" ${(E.dust || 0) >= e.tier ? "" : "disabled"}>Palier ${["", "II", "III", "IV", "V"][e.tier]} (${e.tier} ✨)</button>` : ""}${it.unique ? "" : `<button class="gm-btn alt" data-eext="${i}">Extraire (détruit l'objet)</button>`}</div></div>`; }).join("")}</div>
+            <div class="gm-row"><button class="gm-btn alt" data-elock="${i}">${e.locked ? "Déverrouiller" : "Verrouiller (1 🔏)"}</button>${e.tier < 5 ? `<button class="gm-btn alt" data-eup="${i}" ${(E.dust || 0) >= e.tier ? "" : "disabled"}>Palier ${["", "II", "III", "IV", "V"][e.tier]} (${e.tier} ✨)</button>` : ""}${it.unique ? "" : `<button class="gm-btn danger" data-eext="${i}">Extraire (détruit l'objet)</button>`}</div></div>`; }).join("")}</div>
         <div class="gm-row">${fams.length ? `<select class="gm-sel" id="gm-efam">${fams.map((f) => `<option value="${f}" ${f === encFam ? "selected" : ""}>📜 ${esc(famName(f))} (${E.scroll[f]})</option>`).join("")}</select><button class="gm-btn gold" id="gm-eapply" ${en.length < 3 ? "" : "disabled"}>Appliquer</button>` : '<span class="gm-mut">Aucun parchemin : coffres des cartes et gardiens.</span>'}</div>
         <div class="gm-row"><button class="gm-btn alt" id="gm-ereroll" ${(E.chaos || 0) > 0 && en.some((e) => !e.locked) ? "" : "disabled"}>🌀 Relancer un enchantement non verrouillé</button></div>
         ${en.length && !it.unique && others.length ? `<div class="gm-ench-t"><b>Transférer vers</b> <select class="gm-sel" id="gm-eto">${others.map((x) => `<option value="${x.key}" ${x.key === encTo ? "selected" : ""}>${x.key[0] === "a" ? "🛡️" : "⚔️"} ${esc(x.name)} · ${(x.it.etext || []).length}/3</option>`).join("")}</select>
@@ -2120,7 +2361,7 @@ body.mini .gm-snd input{display:none}
           return `<div class="gm-unit" style="margin-bottom:6px">${itemImg("jewel.png", "💎", 18)} <b style="color:${q.color}">${esc(j.name)}</b> <span class="gm-mut">${esc(q.name)}${o ? " · sur " + esc(o.name) : ""}</span><br><span class="gm-mut">${j.rtext ? "◎ " + esc(j.rtext) : j.ptext.map(esc).join(" · ")}</span>
             <div class="gm-row"><button class="gm-btn alt" data-jscrap="${j.id}">Briser (cristal)</button></div></div>`; }).join("") || '<span class="gm-mut">Aucun joyau pour l\'instant.</span>'}</div>
       <div class="gm-card"><h3>Tes armures (${V.armors.length}/${V.weaponMax || 120})</h3>
-        <div class="gm-row"><button class="gm-btn alt" id="gm-ascrapall">Recycler les Communes et Peu communes libres (${cheap})</button></div>
+        <div class="gm-row"><button class="gm-btn danger" id="gm-ascrapall">Recycler les Communes et Peu communes libres (${cheap})</button></div>
         ${list.map((a) => { const q = R.QUALITIES[a.quality] || R.QUALITIES[0], o = worn(a);
           return `<div class="gm-unit ${a.unique ? "gm-uniq" : a.renown ? "gm-renown" : ""}" style="margin-bottom:6px"><div class="gm-row" style="justify-content:space-between;align-items:center">${itemImg(a.img || "arm-" + a.slot + ".png", a.icon, 26)}<b style="flex:1;color:${a.unique ? "#ff8ad8" : a.renown ? "#ffa94d" : q.color}">${esc(a.name)}</b><span class="gm-mut">${a.unique ? "Unique" : a.renown ? "Renommé · " + esc(q.name) : esc(q.name)}</span></div>
             <span class="gm-mut">${esc(a.stext)}${o ? " · portée par " + esc(o.name) : ""}</span>
@@ -2128,7 +2369,7 @@ body.mini .gm-snd input{display:none}
             ${(a.etext || []).length ? `<br><span class="gm-mut">✨ ${a.etext.map((e) => esc(e.name + " " + e.roman)).join(" · ")}</span>` : ""}
             <div class="gm-row">${a.upcost ? `<button class="gm-btn alt" data-aup="${a.id}" ${canPay(a.upcost) ? "" : "disabled"}>+1 (${costText(a.upcost)})</button>` : "<span class='gm-mut'>+10 max</span>"}
             ${a.unique ? "" : `<button class="gm-btn alt" data-alock="${a.id}">${a.locked ? "🔒" : "🔓"}</button>`}
-            ${a.unique || a.locked ? "" : `<button class="gm-btn alt" data-ascrap="${a.id}">Recycler</button>`}</div></div>`; }).join("") || '<span class="gm-mut">Aucune armure. Forge-en une ou trouve-en dans le donjon.</span>'}</div>`;
+            ${a.unique || a.locked ? "" : `<button class="gm-btn danger" data-ascrap="${a.id}">Recycler</button>`}</div></div>`; }).join("") || '<span class="gm-mut">Aucune armure. Forge-en une ou trouve-en dans le donjon.</span>'}</div>`;
   }
   // weapon list: sort / filter (kept in this browser)
   let wSort = "q", wType = "", wFree = false;
@@ -2155,7 +2396,8 @@ body.mini .gm-snd input{display:none}
     const pullBox = (p, i) => {
       const t = tierOf(p.rarity);
       const glow = t.rank >= R.RARITY.epique.rank ? `;box-shadow:0 0 ${6 + t.rank * 3}px ${t.color}` : "";
-      return `<div class="gm-pull" style="animation-delay:${i * 0.08}s;border-color:${t.color}${glow}">${unitArt({ cls: p.cls, art: p.art, className: R.classInfo(p.cls).name }, 48)}<br>${stars(p.rarity)}<br><b>${esc(p.name)}</b>${p.dup ? `<br><span class="gm-mut">doublon : +${p.frag} fragment(s)</span>` : "<br><span style='color:var(--ok)'>Nouveau !</span>"}</div>`;
+      const k = RKEY[p.rarity] || "commun";
+      return `<div class="gm-pull gm-pull2" style="animation-delay:${i * 0.08}s;border-color:${t.color}${glow}"><span class="gm-vfr r-${k}">${p.art ? `<img class="gm-vimg" src="${sprUrl(p.art)}" alt="">` : `<span class="gm-vimg">${unitArt({ cls: p.cls, art: p.art, className: R.classInfo(p.cls).name }, 48)}</span>`}</span>${stars(p.rarity)}<br><b>${esc(p.name)}</b>${p.dup ? `<br><span class="gm-mut">doublon : +${p.frag} fragment(s)</span>` : "<br><span style='color:var(--ok)'>Nouveau !</span>"}</div>`;
     };
     const sortedPull = pullResult ? pullResult.slice().sort((a, b) => tierOf(b.rarity).rank - tierOf(a.rarity).rank) : null;
     const news = pullResult ? pullResult.filter((p) => !p.dup).length : 0;
@@ -2315,7 +2557,13 @@ body.mini .gm-snd input{display:none}
     const sq = $("#gm-sacq"); if (sq) sq.oninput = () => { sacQ = sq.value; render(); refocus("gm-sacq"); };
     const ss = $("#gm-sacsort"); if (ss) ss.onchange = () => { sacSort = ss.value; render(); };
     // heroes, bag, bottom sheet
-    all("[data-hsel]", (b) => { b.onclick = () => { heroSel = b.dataset.hsel; sheet = null; saveHero(); render(); sfx("tap", { vol: 0.4 }); }; });
+    all("[data-hsel]", (b) => { b.onclick = () => { heroSel = b.dataset.hsel; heroOpen = true; sheet = null; saveHero(); render(); sfx("tap", { vol: 0.4 }); const hs = $(".gm-hsheet2"); if (hs && innerWidth < 900) hs.scrollIntoView({ block: "start" }); }; });
+    const hb = $("#gm-hback"); if (hb) hb.onclick = () => { heroOpen = false; render(); const g = $(".gm-hlist"); if (g) g.scrollIntoView({ block: "start" }); };
+    const hso = $("#gm-hsort"); if (hso) hso.onchange = () => { heroSort = hso.value; saveHero(); render(); };
+    all("[data-hf]", (b) => { b.onclick = () => { heroFilt = b.dataset.hf; saveHero(); render(); }; });
+    all("[data-arrange]", (b) => { b.onclick = () => { dragMode = b.dataset.arrange; if (dragMode === "heroes") heroSort = "mine"; else sacSort = "mine"; saveHero(); render(); }; });
+    const dd = $("#gm-dragdone"); if (dd) dd.onclick = () => { dragMode = ""; render(); };
+    if (dragMode === "heroes") enableDrag($("#gm-hgrid"), "heroes", heroList().map((u) => u.id));
     all("[data-hsub]", (b) => { b.onclick = () => { heroSub = b.dataset.hsub; saveHero(); render(); }; });
     all("[data-doll]", (b) => { b.onclick = () => { sheet = { kind: "doll", unit: heroSel, slot: b.dataset.doll }; render(); sfx("tap", { vol: 0.4 }); }; });
     all("[data-dpick]", (b) => { b.onclick = () => { sheet.pick = b.dataset.dpick; render(); }; });
@@ -2327,7 +2575,9 @@ body.mini .gm-snd input{display:none}
       render();
     };
     all("[data-bag]", (b) => { b.onclick = () => { const k = b.dataset.bag; sheet = { kind: "item", key: k }; seenSet().add(k); saveSeen(); render(); sfx("tap", { vol: 0.4 }); }; });
-    all("[data-sacf]", (b) => { b.onclick = () => { sacFilter = b.dataset.sacf; render(); }; });
+    all("[data-sacf]", (b) => { b.onclick = () => { sacFilter = b.dataset.sacf; dragMode = ""; render(); }; });
+    all("[data-sacr]", (b) => { b.onclick = () => { sacRar = b.dataset.sacr; render(); }; });
+    if (dragMode && dragMode !== "heroes" && tab === "sac") enableDrag($("#gm-ilist"), dragMode, sacList().map((x) => x.it.id));
     const sva = $("#gm-seenall"); if (sva) sva.onclick = () => { bagItems().forEach((x) => seenSet().add(x.key)); saveSeen(); render(); };
     const beq = $("#gm-bequip"); if (beq) beq.onchange = () => {
       const x = sheet && bagItems().find((y) => y.key === sheet.key); if (!x || !beq.value) return;

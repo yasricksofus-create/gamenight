@@ -78,7 +78,12 @@ Chaque erreur signalée ou trouvée est notée ici : ce qu'on voyait, pourquoi �
 - **Correction** : il affiche maintenant « N ÉCHEC(S) » avec leurs noms.
 - **Règle** : lire la **dernière ligne** des tests, pas seulement le nombre.
 
-### 12. Erreurs plus anciennes (novembre)
+### 12. Pièges de style trouvés pendant la refonte pixel (v0.47)
+- **Nom de classe déjà pris** : dans la maquette, une vignette « sélectionnée » avec la classe `sel` prenait le style des menus déroulants (`.sel`), et elle s'affichait vide.
+- **Police forcée partout** : `.gm *` impose la police pixel avec `!important`. Pour mettre un texte en police lisible, il faut une règle plus précise, par exemple `.gm .ma-classe{font-family:… !important}`.
+- **Règle** : préfixer les nouvelles classes (`gm-…`), vérifier avec `grep` qu'elles n'existent pas déjà, et regarder l'écran (capture) après chaque changement de style.
+
+### 13. Erreurs plus anciennes (novembre)
 - La Glace ne faisait pas vraiment rater les ennemis.
 - Les textes des éléments étaient faux.
 - On pouvait lancer une carte sans équipe.

@@ -43,7 +43,7 @@
       ${Y.mode === "raid" ? `<div class="arn-row" style="margin-top:8px">${Y.bosses.map((b) => `<button class="arn-btn ${Y.bossId === b.id ? "gold" : "alt"}" data-boss="${esc(b.id)}">${esc(b.name)} ${"★".repeat(b.level)}</button>`).join("")}</div>`
         : `<label class="arn-row" style="margin-top:8px"><input type="checkbox" id="arn-eq" ${Y.equalize ? "checked" : ""}> Niveaux égalisés</label>`}
       <p class="arn-mut" style="margin-top:8px">${Y.players.map((p) => `${esc(p.name)} ${p.ready ? "✓" : "…"}${Y.mode !== "raid" && p.role === "fighter" ? " (" + (p.side === 0 ? "bleu" : "rouge") + ")" : ""}`).join(" · ")}</p>
-      <button class="arn-btn gold" id="arn-start" ${Y.canStart ? "disabled" : ""}>▶ Lancer le combat</button>${Y.canStart ? `<span class="arn-mut"> ${esc(Y.canStart)}</span>` : ""}</div>`;
+      <button class="arn-btn ok" id="arn-start" ${Y.canStart ? "disabled" : ""}>▶ Lancer le combat</button>${Y.canStart ? `<span class="arn-mut"> ${esc(Y.canStart)}</span>` : ""}</div>`;
   }
   function setupView() {
     if (!Y.profilesOn) return `<div class="arn"><div class="arn-card"><h3>Profils pas encore activés</h3><p class="arn-mut">Ce site n'a pas de base de données : impossible d'amener tes héros. (Le host peut ajouter des bots pour tester.)</p></div></div>`;
@@ -63,7 +63,7 @@
             ${on ? `<button class="arn-btn alt" data-row="${esc(u.id)}" style="font-size:.75rem;padding:6px 8px">${row === "back" ? "Derrière" : "Devant"}</button>` : ""}</div></div>`;
         }).join("")}</div>
       <div class="arn-card"><h3>Tactique (quand l'IA joue pour toi)</h3><div class="arn-row">${Object.entries(Y.tactics).map(([id, l]) => `<button class="arn-btn ${Y.tactic === id ? "gold" : "alt"}" data-tactic="${id}">${esc(l)}</button>`).join("")}</div></div>
-      <button class="arn-btn ${Y.ready ? "alt" : "gold"}" id="arn-ready" style="width:100%;font-size:1.15rem;padding:14px" ${Y.pick.length ? "" : "disabled"}>${Y.ready ? "✓ Prêt (annuler)" : "Je suis prêt"}</button></div>`;
+      <button class="arn-btn ${Y.ready ? "alt" : "ok"}" id="arn-ready" style="width:100%;font-size:1.15rem;padding:14px" ${Y.pick.length ? "" : "disabled"}>${Y.ready ? "✓ Prêt (annuler)" : "Je suis prêt"}</button></div>`;
   }
   function resultView() {
     const r = Y.result;
@@ -138,14 +138,14 @@
     if (w === undefined) w = (Y.battle && Y.battle.await) || null;
     clearInterval(timerI);
     const cheer = Y.mode === "raid" ? `<button class="arn-btn gold arn-cheer" id="arn-cheer" aria-label="Encourager">📣</button>` : "";
-    const auto = Y.role === "fighter" ? `<button class="arn-btn ${Y.auto ? "gold" : "alt"}" id="arn-auto">${Y.auto ? "Auto ✓" : "Auto"}</button>` : "";
+    const auto = Y.role === "fighter" ? `<button class="arn-btn ${Y.auto ? "info" : "alt"}" id="arn-auto">${Y.auto ? "Auto ✓" : "Auto"}</button>` : "";
     if (W) {
       const sel = pick == null ? null : W.skills.find((x) => x.i === pick);
       const help = sel ? (sel.aim ? "Touche une cible qui brille." : "Touche « Lancer ».") : W.healer ? "Touche un allié à soigner (ou un ennemi)." : "Touche une cible qui brille.";
       bar.innerHTML = `<div class="arn-pb-l"><b>À toi : ${esc(W.name)}</b> <span class="arn-mut" id="arn-timer"></span><br><small class="arn-mut">${esc(sel ? sel.text : help)}</small></div>
         <div class="arn-pb-a"><button class="arn-btn ${pick == null ? "gold" : "alt"}" data-act="atk">${W.healer ? "✚ Soin / Attaque" : "⚔ Attaque"}</button>
         ${W.skills.map((k) => `<button class="arn-btn ${pick === k.i ? "gold" : "alt"}" data-act="${k.i}" ${k.cd > 0 ? "disabled" : ""}>${k.icon ? `<img src="/games/gachamax/ui/${esc(k.icon)}" alt="" class="arn-ski">` : ""}${esc(k.name)}${k.cd > 0 ? ` <small>(${k.cd})</small>` : ""}</button>`).join("")}
-        ${sel && !sel.aim ? `<button class="arn-btn gold" id="arn-cast">Lancer !</button>` : ""}${auto}</div>`;
+        ${sel && !sel.aim ? `<button class="arn-btn ok" id="arn-cast">Lancer !</button>` : ""}${auto}</div>`;
       bar.querySelectorAll("[data-act]").forEach((b) => { b.onclick = () => { pick = b.dataset.act === "atk" ? null : +b.dataset.act; aimNow(); syncBar(W); }; });
       const c = bar.querySelector("#arn-cast"); if (c) c.onclick = () => act(null);
       const tEl = bar.querySelector("#arn-timer");

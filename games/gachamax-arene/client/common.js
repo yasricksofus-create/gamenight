@@ -100,6 +100,9 @@ window.ARN = (function () {
 .arn-card h2,.arn-card h3{color:#f3d58a;text-shadow:0 2px 0 #0b0914}
 .arn-btn,.arn-btn.gold,.arn-btn.alt{background:none;border:9px solid transparent;border-radius:0;border-image:url("/games/gachamax/ui/btn-alt.png") 9 10 fill stretch;padding:0 8px;min-height:22px;color:#fff;text-shadow:0 1px 0 #1a0b24;image-rendering:pixelated}
 .arn-btn.gold{border-image-source:url("/games/gachamax/ui/btn-gold.png");color:#2a1606;text-shadow:0 1px 0 #f7e097}
+.arn-btn.ok{border-image-source:url("/games/gachamax/ui/btn-green.png");color:#fff}
+.arn-btn.info{border-image-source:url("/games/gachamax/ui/btn-blue.png");color:#fff}
+.arn-btn.danger{border-image-source:url("/games/gachamax/ui/btn-red.png");color:#fff}
 .arn-btn.on{outline:none;filter:brightness(1.25)}
 /* boss cards on the TV: a dark readable panel, not the small pixel button */
 .arn .arn-btn.arn-bossc{border:2px solid #4a4370;border-image:none;border-radius:10px;background:#1b1830;padding:10px;color:#eeeaff;text-shadow:none;line-height:1.5}
@@ -140,11 +143,14 @@ window.ARN = (function () {
     const field = el.querySelector(".arn-field"), log = el.querySelector(".arn-log"), roundEl = el.querySelector(".arn-round");
     const box = (uid) => el.querySelector("#bu-" + cssId(uid));
     const FX = (fn, ...a) => { if (window.GMFX) GMFX[fn](field, ...a); };
+    // colour codes shared with Gacha MAX (one rarity scale for heroes and items)
+    const RC = { commun: "#b9bdc9", rare: "#4fa8ff", epique: "#b067ff", leg: "#ffb43a", myth: "#ff4f6d", cel: "#7ff3ff", secret: "#ffffff" };
     function card(u) {
       const boss = !!u.boss, left = u.side === mySide;
       const pct = Math.max(0, Math.round((u.hp / u.maxHp) * 100));
-      return `<button class="arn-bu ${u.alive ? "" : "ko"} ${boss ? "boss" : ""} ${left ? "mine" : "foe"}" id="bu-${cssId(u.uid)}" data-uid="${esc(u.uid)}" tabindex="-1">
-        ${art(u, boss ? bossSize : size, boss, { flip: left })}
+      const rk = { rare: "rare", epique: "epique", legendaire: "leg", mythique: "myth", celeste: "cel", secret: "secret" }[u.rarity] || "commun";
+      return `<button class="arn-bu ${u.alive ? "" : "ko"} ${boss ? "boss" : ""} ${left ? "mine" : "foe"}" id="bu-${cssId(u.uid)}" data-uid="${esc(u.uid)}" tabindex="-1" style="--rc:${RC[rk]}">
+        <span class="arn-ufr" style="--rf:url('/games/gachamax/ui/rframe-${boss ? "myth" : rk}.png')">${art(u, boss ? bossSize : size, boss, { flip: left })}</span>
         <span class="arn-bi"><b>${esc(u.name)}</b><small class="arn-mut">${boss ? "Phase " + (u.boss.phase || 1) : esc(u.ownerName || u.className || "")}</small>
         <span class="arn-bar ${boss ? "boss" : ""}"><i style="width:${pct}%"></i></span><small class="arn-hp">${u.hp} / ${u.maxHp}</small><span class="arn-st">${(u.st || []).map((k) => STN[k] || "").join("")}</span></span></button>`;
     }
@@ -240,6 +246,9 @@ window.ARN = (function () {
 .arn-log{font-size:.5rem;color:#d8d4ff;min-height:2.4em;line-height:1.5}
 .arn-bu{position:relative;display:flex;align-items:center;gap:6px;padding:4px 6px;background:rgba(10,8,20,.82);border:2px solid #2c2850;color:#eeeaff;text-align:left;cursor:default;font:inherit;min-width:0;max-width:240px;transition:transform .15s,opacity .4s,filter .4s}
 .arn-bu.foe{flex-direction:row-reverse;text-align:right}
+.arn-bu{border-color:color-mix(in srgb,var(--rc,#2c2850) 55%,#2c2850)}
+.arn-ufr{position:relative;display:inline-flex;flex:0 0 auto;padding:3px;background:radial-gradient(circle,color-mix(in srgb,var(--rc,#888) 30%,#15122a) 0 40%,#15122a 75%)}
+.arn-ufr:after{content:"";position:absolute;inset:0;background:var(--rf) center/100% 100% no-repeat;image-rendering:pixelated;pointer-events:none}
 .arn-bu .arn-bi{display:flex;flex-direction:column;min-width:0;width:110px}
 .arn-bu b{font-size:.55rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .arn-bu small{font-size:.45rem}
