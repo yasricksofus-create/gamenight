@@ -157,6 +157,19 @@
 .gm-classes button{text-align:left;font:inherit;font-size:.8rem;padding:8px;border-radius:10px;border:2px solid var(--line);background:var(--panel2);color:var(--fg);cursor:pointer}
 .gm-classes button.on{border-color:var(--gold)}
 .gm-in{width:100%;font:inherit;font-size:1rem;padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:#0f0d1e;color:#fff}
+.gm-ver{font:inherit;font-size:.7rem!important;background:var(--panel2);border:1px solid var(--line);color:var(--mut);border-radius:999px;padding:4px 8px;cursor:pointer;position:relative}
+.gm-ver.new{color:#fff;border-color:var(--gold);box-shadow:0 0 8px var(--gold)}
+.gm-ver.new::after{content:"";position:absolute;top:-3px;right:-3px;width:8px;height:8px;border-radius:50%;background:var(--bad)}
+.gm-news .gm-card{width:min(520px,calc(100vw - 32px))!important;max-width:none!important;flex:0 0 auto;max-height:80vh;display:flex;flex-direction:column;color:#eeeaff}
+.gm-news h3{font-size:.8rem!important;line-height:1.5;color:#ffe14a}
+.gm-news h3 .gm-mut{font-size:.6rem!important;color:#a39fcc}
+.gm-nlist{overflow-y:auto;min-height:0}
+.gm-nlist summary{cursor:pointer;padding:6px 0;font-size:.65rem!important;line-height:1.6;color:#b4bdff}
+.gm-nlist ul{list-style:none;margin:0 0 8px;padding:0;display:flex;flex-direction:column;gap:7px}
+.gm-nlist li{font-family:system-ui,-apple-system,"Segoe UI",sans-serif!important;font-size:14px;line-height:1.45;color:#d9d5f5}
+.gm-nlist li b{font-family:inherit!important;font-weight:700!important;color:#fff}
+.gm-nlist li .gm-num{font-family:inherit!important;color:#ffcf5a;font-weight:700!important}
+.gm-ntag{display:inline-block;font-size:.6rem!important;color:#0d0b18;border-radius:6px;padding:2px 5px;margin-right:6px;vertical-align:1px}
 .gm-ov{position:fixed;inset:0;background:rgba(6,4,14,.85);z-index:60;display:flex;align-items:center;justify-content:center;padding:16px}
 .gm-ov .gm-card{max-width:420px;width:100%}
 /* ===== skin: stone panels, gold buttons, pixel icons ===== */
@@ -429,6 +442,25 @@ body.gm-read .gm .gm-mut,body.gm-read .gm .gm-mut *,body.gm-read .gm .gm-sheet,b
     document.body.appendChild(ov);
   }
 
+  // ---------- NEWS: version + patch notes (data/changelog.js) ----------
+  const NEWS_KEY = "gm-news-seen";
+  const newsSeen = () => { try { return localStorage.getItem(NEWS_KEY); } catch (e) { return null; } };
+  const newsUnseen = () => !!(window.GMNews && newsSeen() !== GMNews.VERSION);
+  // **bold** and numbers stand out; everything else is escaped
+  const newsText = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/(^|[\s(+x])(\d+(?:[.,]\d+)?\s?%?)(?=[\s).,]|$)/g, '$1<span class="gm-num">$2</span>');
+  function showNews() {
+    if (!window.GMNews || document.querySelector(".gm-news")) return;
+    try { localStorage.setItem(NEWS_KEY, GMNews.VERSION); } catch (e) { /* private mode: shown again next time */ }
+    const ov = document.createElement("div");
+    ov.className = "gm-ov gm-news";
+    ov.innerHTML = `<div class="gm-card"><h3>📜 Nouveautés <span class="gm-mut">· version ${esc(GMNews.VERSION)}</span></h3><div class="gm-nlist">${GMNews.LOG.map((e, i) => `<details${i === 0 ? " open" : ""}><summary><b>${/^\d/.test(e.v) ? "v" : ""}${esc(e.v)}</b> — ${esc(e.title)}</summary><ul>${e.items.map((it) => { const tg = GMNews.TAGS[it.tag] || GMNews.TAGS.new; return `<li><span class="gm-ntag" style="background:${tg.color}">${tg.label}</span>${newsText(it.text)}</li>`; }).join("")}</ul></details>`).join("")}</div><div class="gm-row" style="margin-top:10px"><button class="gm-btn" data-ok="1">Compris !</button></div></div>`;
+    ov.querySelector("[data-ok]").onclick = () => { ov.remove(); render(); };
+    ov.onclick = (e) => { if (e.target === ov) { ov.remove(); render(); } };
+    document.body.appendChild(ov);
+  }
+  // shown once by itself after an update (not over another window, not before the first hero)
+  function newsAuto() { if (newsUnseen() && V && V.units.length && !createOpen && !mini() && !document.querySelector(".gm-ov")) { showNews(); render(); } }
+
   // ---------- render ----------
   const TABS = [["donjon", "Donjon"], ["equipe", "Héros"], ["sac", "Sac"], ["forge", "Forge"], ["gacha", "Gacha"], ["mine", "Mine"], ["defis", "Défis"]];
   const TAB_EMOJI = { sac: "🎒" }; // tabs without a pixel icon yet
@@ -439,8 +471,10 @@ body.gm-read .gm .gm-mut,body.gm-read .gm .gm-mut *,body.gm-read .gm .gm-sheet,b
   // What the player has opened must survive a redraw: folded panels (<details>), "Sûr ?"
   // buttons waiting for the 2nd tap, the scroll of the page and of the lists.
   const keyOf = (el) => el.id ? "#" + el.id : ["data-scrap", "data-lock", "data-treset", "data-ascrap", "data-ascreset", "data-jscrap", "data-eext"].map((k) => el.hasAttribute(k) ? `[${k}="${el.getAttribute(k)}"]` : "").join("") || null;
+  let newsTried = false;
   function render() {
     if (!V || !R) return;
+    if (!newsTried && window.GMNews && V.units.length) { newsTried = true; setTimeout(newsAuto, 1200); }
     const typed = {};
     root.querySelectorAll("input[id]").forEach((i) => { if (i.type !== "checkbox") typed[i.id] = i.value; });
     // a folded panel = its title + its rank among panels of the same title (every hero has "Voir les passifs")
@@ -470,7 +504,8 @@ body.gm-read .gm .gm-mut,body.gm-read .gm .gm-mut *,body.gm-read .gm .gm-sheet,b
   function draw() {
     const wait = window.GMSfx && GMSfx.needsTap && GMSfx.needsTap();
     const snd = `<span class="gm-snd">${window.GMTuto ? `<button class="gm-sndbtn gm-tutobtn" id="gm-tuto" title="Tutoriel de cet onglet">❔</button>` : ""}<button class="gm-sndbtn" id="gm-cxopen" title="Codex des passifs">📖</button>${window.GMSfx ? `<button class="gm-sndbtn ${wait ? "wait" : ""}" id="gm-snd" title="${wait ? "Touche pour activer le son" : GMSfx.muted() ? "Remettre le son" : "Couper le son"}">${GMSfx.muted() ? "🔇" : "🔊"}</button>` : ""}<button class="gm-sndbtn" id="gm-set" title="Réglages">⚙️</button></span>`;
-    const top = `<div class="gm-res"><span>${ic("or")} ${fmt(V.gold)}</span><span style="color:var(--orb)">${ic("orbe")} ${V.orbs} Orbes</span><span>${ic("etage")} Étage ${V.dungeon.floor}</span>${snd}</div>`;
+    const ver = window.GMNews ? `<button class="gm-ver${newsUnseen() ? " new" : ""}" id="gm-news" title="Nouveautés">v${esc(GMNews.VERSION)}</button>` : "";
+    const top = `<div class="gm-res"><span>${ic("or")} ${fmt(V.gold)}</span><span style="color:var(--orb)">${ic("orbe")} ${V.orbs} Orbes</span><span>${ic("etage")} Étage ${V.dungeon.floor}</span>${ver}${snd}</div>`;
     if (!V.units.length || createOpen) { root.innerHTML = `<div class="gm">${top}${createView()}</div>`; bindCreate(); return; }
     if (mini()) { // small floating window over another game: just the fight
       root.innerHTML = miniView();
@@ -2255,6 +2290,7 @@ body.mini .gm-snd input{display:none}
     const cxm = $("#gm-cxmine"); if (cxm) cxm.onclick = () => { cxMine = !cxMine; render(); };
     all("[data-cxback]", (b) => { b.onclick = () => { sheet = sheet && sheet.prev ? Object.assign(sheet.prev, { shown: true }) : null; render(); }; });
     all("[data-cxall]", (b) => { b.onclick = () => { if (tab !== "codex") codexBack = tab; tab = "codex"; sheet = null; render(); window.scrollTo(0, 0); }; });
+    const nw = $("#gm-news"); if (nw) nw.onclick = () => showNews();
     const st = $("#gm-set"); if (st) st.onclick = () => { sheet = { kind: "settings" }; render(); };
     all("[data-opt]", (b) => { b.onclick = () => { OPT[b.dataset.opt] = !OPT[b.dataset.opt]; saveOpt(); render(); }; });
     all("[data-speed]", (b) => { b.onclick = () => { send("speed", { v: +b.dataset.speed }); V.dungeon.speed = +b.dataset.speed; render(); }; });
@@ -2326,6 +2362,11 @@ body.mini .gm-snd input{display:none}
   s.src = "/games/gachamax/lib/rules.js";
   s.onload = () => { R = window.GMRules; render(); };
   document.body.appendChild(s);
+  // version + patch notes
+  const nws = document.createElement("script");
+  nws.src = "/games/gachamax/data/changelog.js";
+  nws.onload = () => render();
+  document.body.appendChild(nws);
   // sounds (shared with the arena)
   const sfs = document.createElement("script");
   sfs.src = "/games/gachamax/lib/sfx.js";

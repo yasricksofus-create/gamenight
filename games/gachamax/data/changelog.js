@@ -1,0 +1,56 @@
+// changelog.js -- the game's version and its patch notes ("Nouveautés" in the game).
+// Read by the phone (window.GMNews) and by Node (require) if the server needs it.
+//
+// TO ANNOUNCE AN UPDATE: put a new entry at the TOP of LOG and change VERSION.
+// Every player sees the notes once by themselves the next time they open the game.
+//   tag: "new" (nouveauté), "unit" (nouvelle unité), "buff", "nerf", "fix" (correctif), "qol" (confort)
+//   text: one line; **like this** = in bold.
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === "object" && module.exports) module.exports = api;
+  else root.GMNews = api;
+})(typeof self !== "undefined" ? self : this, function () {
+  const VERSION = "0.45";
+
+  const TAGS = {
+    new: { label: "Nouveau", color: "#6c78d6" },
+    unit: { label: "Unité", color: "#e0b04a" },
+    buff: { label: "Buff", color: "#5fd36a" },
+    nerf: { label: "Nerf", color: "#ff6b6b" },
+    fix: { label: "Correctif", color: "#a39fcc" },
+    qol: { label: "Confort", color: "#4fc3c9" },
+  };
+
+  const LOG = [
+    {
+      v: "0.45", date: "2026-12-03", title: "L'Arène dans ta poche",
+      items: [
+        { tag: "new", text: "**Arène (PvP et Donjon) refaite** : le combat s'affiche sur le téléphone de **chaque joueur**, en paysage. Plus besoin que l'host montre son écran (la TV reste un bonus)." },
+        { tag: "new", text: "**Tour par tour** : quand c'est ton héros, choisis une compétence puis une cible. Tu as **25 s**, sinon l'IA joue pour toi. Bouton **Auto** pour la laisser faire." },
+        { tag: "new", text: "Le **chef** (premier joueur du salon) choisit le mode et le boss et lance le combat depuis son téléphone." },
+        { tag: "new", text: "**Arbre d'éveil v3** : un labyrinthe avec des **ponts** entre familles, des **maîtrises par famille** et des **joyaux d'affinité**. Tes points ont été rendus." },
+        { tag: "new", text: "**Choisis ton point de départ** dans l'arbre : touche un autre point de commencement puis « Commencer mon arbre ici » (arbre vide seulement)." },
+        { tag: "new", text: "4 nouvelles clés de voûte : **Battlebot**, **Chef d'orchestre**, **Conduit** et **Canon de verre**." },
+        { tag: "buff", text: "Niveau max **100**. Les héros du gacha montent jusqu'à **150** avec les fragments de doublons. Les héros créés s'arrêtent à 100." },
+        { tag: "new", text: "Au-delà du niveau 100, chaque niveau donne un **point de stat** à placer." },
+        { tag: "new", text: "**Ascendances v2** : 16 notables par Ascendance, **4 Épreuves** qui donnent 2 points chacune, et des **choix exclusifs**." },
+        { tag: "qol", text: "Textes plus lisibles : **chiffres**, conditions et contreparties mis en couleur, noms de compétences en évidence." },
+        { tag: "qol", text: "Nouveaux effets de combat (pilier sacré, sphère d'ombre, plumes, critiques, soins…)." },
+        { tag: "fix", text: "Le **mage élémentaire** peut de nouveau atteindre ses compétences de **feu** dans l'arbre." },
+        { tag: "fix", text: "L'animation spéciale d'**Ophélia** reste dans la zone de combat au lieu de couvrir toute la page." },
+      ],
+    },
+    {
+      v: "Avant 0.45", date: "2026-11", title: "Les débuts",
+      items: [
+        { tag: "unit", text: "**Ophélia**, Séraphine déchue (Secrète), avec son arme signature, le **Sceptre du Crépuscule**." },
+        { tag: "unit", text: "**Liriel** et **Isolde** (Légendaires), et 15 autres nouveaux héros." },
+        { tag: "new", text: "Système de builds : passifs, armures, panoplies uniques, l'**Enchanteur**, les joyaux et le mannequin d'entraînement." },
+        { tag: "new", text: "Combat refait, raids avec boucliers et faiblesses, cartes de fin de jeu, sons et musiques." },
+        { tag: "qol", text: "Nouvelle interface, tutoriels animés, Codex des passifs, vitesse x2/x3." },
+      ],
+    },
+  ];
+
+  return { VERSION, TAGS, LOG };
+});

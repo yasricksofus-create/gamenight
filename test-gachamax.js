@@ -883,6 +883,11 @@ const unit = (cls, lvl, extra) => R.makeUnit(Object.assign({ id: cls + lvl, name
     [h, p].forEach((s) => s.close());
   });
 
+  await test("patch notes: the version is the newest entry and every line has a known tag", async () => {
+    const N = require("./games/gachamax/data/changelog.js");
+    assert.strictEqual(N.LOG[0].v, N.VERSION);
+    N.LOG.forEach((e) => { assert.ok(e.title && e.items.length); e.items.forEach((it) => assert.ok(N.TAGS[it.tag] && it.text, it.text)); });
+  });
   await test("arena: the cosmetic title shows in the room's player list", async () => {
     const h = client();
     h.emit("host:createRoom", { gameId: "undercover" });
