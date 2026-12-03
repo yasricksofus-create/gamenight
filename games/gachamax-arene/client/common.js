@@ -101,6 +101,10 @@ window.ARN = (function () {
 .arn-btn,.arn-btn.gold,.arn-btn.alt{background:none;border:9px solid transparent;border-radius:0;border-image:url("/games/gachamax/ui/btn-alt.png") 9 10 fill stretch;padding:0 8px;min-height:22px;color:#fff;text-shadow:0 1px 0 #1a0b24;image-rendering:pixelated}
 .arn-btn.gold{border-image-source:url("/games/gachamax/ui/btn-gold.png");color:#2a1606;text-shadow:0 1px 0 #f7e097}
 .arn-btn.on{outline:none;filter:brightness(1.25)}
+/* boss cards on the TV: a dark readable panel, not the small pixel button */
+.arn .arn-btn.arn-bossc{border:2px solid #4a4370;border-image:none;border-radius:10px;background:#1b1830;padding:10px;color:#eeeaff;text-shadow:none;line-height:1.5}
+.arn .arn-btn.arn-bossc.on{border-color:#ffd166;box-shadow:0 0 12px rgba(255,209,102,.45);filter:none;background:#2a2346}
+.arn .arn-bossc .arn-mut{color:#b9b4d9}
 .arn-bar{height:14px;border:4px solid transparent;border-radius:0;border-image:url("/games/gachamax/ui/bar-frame.png") 4 fill stretch;background:none;image-rendering:pixelated}
 .arn-bar>i{background:repeating-linear-gradient(90deg,transparent 0 9px,rgba(0,0,0,.35) 9px 10px),linear-gradient(180deg,#9ef08a,#4fbf6a 60%,#2f7d44)}
 .arn-bar.boss>i{background:repeating-linear-gradient(90deg,transparent 0 9px,rgba(0,0,0,.35) 9px 10px),linear-gradient(180deg,#ff8a7a,#d8434e 60%,#a12d3a)}

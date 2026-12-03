@@ -36,7 +36,7 @@
         { tag: "new", text: "**Ascendances v2** : 16 notables par Ascendance, **4 Épreuves** qui donnent 2 points chacune, et des **choix exclusifs**." },
         { tag: "qol", text: "Textes plus lisibles : **chiffres**, conditions et contreparties mis en couleur, noms de compétences en évidence." },
         { tag: "qol", text: "Nouveaux effets de combat (pilier sacré, sphère d'ombre, plumes, critiques, soins…)." },
-        { tag: "fix", text: "Le **mage élémentaire** peut de nouveau atteindre ses compétences de **feu** dans l'arbre." },
+        { tag: "fix", text: "Les styles **Infusion de feu** et **Arme ensorcelée** (mages) et **Flamme purifiante** (soigneurs) manquaient dans l'arbre : ils sont de retour, à **4** à **6** points de leur départ." },
         { tag: "fix", text: "Le **point de départ** choisi dans l'arbre s'affiche bien (avant, il revenait à celui de ta classe)." },
         { tag: "qol", text: "L'**Ascendance** a son propre onglet dans la fiche du héros (avec un **!** quand il y a quelque chose à faire)." },
         { tag: "fix", text: "L'animation spéciale d'**Ophélia** reste dans la zone de combat au lieu de couvrir toute la page." },

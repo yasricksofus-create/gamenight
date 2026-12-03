@@ -8,3 +8,6 @@ test-shots/
 
 # carte du code (graphify), régénérée avec « graphify update . »
 graphify-out/
+
+# test screenshots
+/*.png

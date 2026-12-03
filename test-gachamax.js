@@ -14,9 +14,10 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const once = (s, ev, ms = 4000) => new Promise((res, rej) => { const t = setTimeout(() => rej(new Error("no " + ev)), ms); s.once(ev, (d) => { clearTimeout(t); res(d); }); });
 const client = () => io(URL, { transports: ["websocket"], forceNew: true });
 let ok = 0;
+const failed = [];
 async function test(name, fn) {
   try { await fn(); ok++; console.log("  ✓ " + name); }
-  catch (e) { console.log("  ✗ " + name + "\n    " + (e && e.stack || e)); process.exitCode = 1; }
+  catch (e) { failed.push(name); console.log("  ✗ " + name + "\n    " + (e && e.stack || e)); process.exitCode = 1; }
 }
 const unit = (cls, lvl, extra) => R.makeUnit(Object.assign({ id: cls + lvl, name: cls, cls, stats: R.averageStats(cls, lvl) }, extra || {}));
 
@@ -545,6 +546,13 @@ const unit = (cls, lvl, extra) => R.makeUnit(Object.assign({ id: cls + lvl, name
     assert.ok(v.armors.length && v.armors[0].stext !== undefined);
   });
 
+  await test("tree: every damage style exists, the mage reaches Infusion de feu early, every class reaches all its nodes", async () => {
+    const T = SV.TREE;
+    ["Infusion de feu", "Infusion de givre", "Arme ensorcelée", "Flamme purifiante", "Lumière divine", "Coups de tonnerre", "Lame d'ombre", "Traits enflammés", "Pointes de foudre", "Armure de givre", "Bouclier sacré", "Marteau-bouclier", "Magie brute", "Double frappe", "Pas de l'ombre"].forEach((name) => assert.ok(T.NODES.some((n) => n.name === name && n.fx && Object.keys(n.fx).length), "style missing: " + name));
+    const inf = T.NODES.find((n) => n.name === "Infusion de feu");
+    assert.ok(T.pathTo("mage", [], inf.id, null).length <= 6, "Infusion de feu close to the mages' start");
+    Object.keys(R.CLASSES).forEach((c) => assert.strictEqual(T.NODES.filter((n) => n.kind !== "start" && T.allowed(c, n) && !T.pathTo(c, [], n.id, null)).length, 0, c));
+  });
   await test("tree start: another start is saved, shown on the phone (view) and used for paths; locked once the tree has a node", async () => {
     const t0 = Date.parse("2027-05-01T00:00:00Z");
     const s = SV.normalize(SV.emptySave(t0), t0);
@@ -943,6 +951,6 @@ const unit = (cls, lvl, extra) => R.makeUnit(Object.assign({ id: cls + lvl, name
     h.close();
   });
 
-  console.log(`\n${ok} test(s) OK`);
+  console.log(`\n${ok} test(s) OK` + (failed.length ? ` — ${failed.length} ÉCHEC(S) : ${failed.join(" | ")}` : ""));
   setTimeout(() => process.exit(process.exitCode || 0), 200);
 })();

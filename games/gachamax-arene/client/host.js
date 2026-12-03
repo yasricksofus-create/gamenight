@@ -75,7 +75,7 @@
         <span class="arn-row">${p.units.map((u) => art(u, 28)).join("")}${p.ready ? "<b style='color:var(--ok)'>✓ prêt</b>" : ""}${teamBtn}${duelBtn}</span></div>`;
     }).join("") || '<p class="arn-mut">Personne pour l\'instant.</p>';
     const bosses = S.mode === "raid" ? `<div class="arn-card"><h3>Boss</h3><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px">${S.bosses.map((b) =>
-      `<button class="arn-btn alt ${S.bossId === b.id ? "on" : ""}" data-boss="${b.id}" style="text-align:left">
+      `<button class="arn-btn alt arn-bossc ${S.bossId === b.id ? "on" : ""}" data-boss="${b.id}" style="text-align:left">
         <span class="arn-row">${art(b, 44, true)}<span><b>${esc(b.name)}</b> <span class="arn-mut">(${"★".repeat(b.level)})</span><br><span class="arn-mut" style="font-weight:400">${esc(b.desc)}</span>${bossEls(b)}</span></span></button>`).join("")}</div></div>` : "";
     const eq = S.mode !== "raid" ? `<div class="arn-card"><label class="arn-row"><input type="checkbox" id="arn-eq" ${S.equalize ? "checked" : ""}> <b>Niveaux égalisés</b> <span class="arn-mut">(tout le monde au même niveau, armes en fer : la stratégie compte plus que le temps de jeu)</span></label></div>` : "";
     return `<div class="arn">

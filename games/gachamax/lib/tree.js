@@ -184,6 +184,18 @@ const findPassive = (name, fams, kind) => {
     NODES.push(n); byId[n.id] = n;
   });
   LAYOUT.nodes.forEach((n, i) => { NODES[i].links = n[7].map((j) => ids[j]); });
+  // damage styles the v3 layout forgot (the fire mage had no "Infusion de feu"): each one takes the place of
+  // an attribute node a few steps from the start of its sector (always the same node: the layout is fixed)
+  const STYLE_HOME = { "Infusion de feu": ["mages", 4], "Arme ensorcelée": ["mages", 6], "Flamme purifiante": ["soigneurs", 4] };
+  Object.entries(STYLE_HOME).forEach(([name, [sec, want]]) => {
+    if (NODES.some((n) => n.name === name)) return;
+    const st = sec + "-start", dist = { [st]: 0 }, q = [st];
+    for (let i = 0; i < q.length; i++) byId[q[i]].links.forEach((l) => { if (!(l in dist) && byId[l].kind !== "start") { dist[l] = dist[q[i]] + 1; q.push(l); } });
+    const n = q.map((id) => byId[id]).find((x) => x.attr && x.sector === sec && dist[x.id] >= want);
+    if (!n) return;
+    delete n.attr;
+    Object.assign(n, { kind: "notable", style: true, name, fx: STYLE_ALL[name], weapon: STYLE_WEAPON[name] || null });
+  });
   // a weapon notable must never cut the labyrinth for the other weapons: when it does (nodes the
   // class could take but cannot reach), it becomes open to every weapon
   for (let pass = 0; pass < 20; pass++) {
