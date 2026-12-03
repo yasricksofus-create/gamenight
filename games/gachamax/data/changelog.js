@@ -10,7 +10,7 @@
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.GMNews = api;
 })(typeof self !== "undefined" ? self : this, function () {
-  const VERSION = "0.45";
+  const VERSION = "0.46";
 
   const TAGS = {
     new: { label: "Nouveau", color: "#6c78d6" },
@@ -22,6 +22,14 @@
   };
 
   const LOG = [
+    {
+      v: "0.46", date: "2026-12-03", title: "Montée en niveau",
+      items: [
+        { tag: "buff", text: "Les niveaux montent **2 fois plus vite** à haut niveau : le niveau **100** arrive en environ **3-4 jours** de jeu au lieu de 8. Tes niveaux actuels sont gardés." },
+        { tag: "buff", text: "Les niveaux **101 à 150** (héros éveillés) demandent aussi beaucoup moins d'XP." },
+        { tag: "qol", text: "Les cartes de boss de l'Arène sont lisibles sur la TV." },
+      ],
+    },
     {
       v: "0.45", date: "2026-12-03", title: "L'Arène dans ta poche",
       items: [

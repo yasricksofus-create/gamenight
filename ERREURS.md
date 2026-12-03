@@ -90,8 +90,12 @@ Chaque erreur signalée ou trouvée est notée ici : ce qu'on voyait, pourquoi �
 
 ## À surveiller (pas une erreur de code, mais un problème de rythme)
 
-### Monter au niveau 100 est très long
-Mesuré avec une simulation (`scratchpad/xpsim.js`) : un héros créé seul, jeu ouvert en continu.
+### Monter au niveau 100 était très long → corrigé en v0.46
+- **Correction** : courbe d'XP passée de `25 × niveau^1,8` à `25 × niveau^1,6`. Même simulation : niveau 100 en **~3 jours** de jeu continu (au lieu de ~8). Il faut environ deux fois plus de temps si on ouvre le jeu une fois par jour.
+- **Règle** : après tout changement d'XP, de monstres ou de récompenses, relancer la simulation et noter le résultat ici.
+
+Mesures **avant** la correction (v0.45) :
+Mesuré avec une simulation (`node tools/gachamax-xp-sim.js mage`) : un héros créé seul, jeu ouvert en continu.
 
 | Niveau | Temps de jeu (en continu) |
 |---|---|

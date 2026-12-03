@@ -158,7 +158,9 @@
   // ======================================================================
   // 3. Created characters (they level up) and gacha characters (fixed stats)
   // ======================================================================
-  function xpToNext(level) { return Math.round(25 * Math.pow(level, 1.8)); }
+  // XP for the next level. v0.46: exponent 1.8 -> 1.6 (level 100 in ~4 days of play instead of ~8;
+  // 1.5 M XP from 1 to 100 instead of 3.5 M). Levels stay the same, only the next ones come faster.
+  function xpToNext(level) { return Math.round(25 * Math.pow(level, 1.6)); }
 
   function newCharacter(id, name, cls) {
     const c = CLASSES[cls];
