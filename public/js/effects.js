@@ -51,7 +51,7 @@ function renderPlayerList(players, opts) {
     }
     const label = document.createElement("span");
     label.className = "pl-name";
-    label.textContent = p.name + (p.isBot ? " (bot)" : "") + (p.spectator ? " (regarde)" : "") + (p.connected === false ? " (déconnecté…)" : "");
+    label.textContent = p.name + (p.hostSeat ? " (écran host)" : "") + (p.isBot ? " (bot)" : "") + (p.spectator ? " (regarde)" : "") + (p.connected === false ? " (déconnecté…)" : "");
     li.appendChild(label);
     // Cosmetics won in games (profile): colored pseudo, title, avatar frame.
     const cos = p.cosmetic || null;
@@ -65,7 +65,7 @@ function renderPlayerList(players, opts) {
     if (opts.host) {
       const tools = document.createElement("span");
       tools.className = "pl-tools";
-      if (!p.isBot && p.connected !== false && opts.onTransfer) {
+      if (!p.isBot && !p.hostSeat && p.connected !== false && opts.onTransfer) {
         const t = document.createElement("button");
         t.type = "button"; t.className = "pl-btn"; t.textContent = "👑";
         t.title = "Donner l'écran host à " + p.name; t.setAttribute("aria-label", t.title);

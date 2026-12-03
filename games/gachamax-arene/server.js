@@ -409,7 +409,10 @@ module.exports = {
     if (!st) return;
     payload = payload || {};
     // ----- host (TV) -----
-    if (actor.isHost) {
+    // The TV may also sit at the table (engine "host seat": actor.seatId set): its
+    // PLAYER actions (pick, act, auto…) go to the players' part below.
+    const HOST_TYPES = ["mode", "boss", "equalize", "team", "duel", "start", "again"];
+    if (actor.isHost && (HOST_TYPES.includes(type) || !actor.seatId)) {
       if (st.phase === "setup") {
         if (type === "mode" && ["raid", "pvp1", "pvp2"].includes(payload.mode)) { st.mode = payload.mode; unready(api, st); }
         else if (type === "boss" && BOSSES.some((b) => b.id === payload.id)) st.bossId = payload.id;

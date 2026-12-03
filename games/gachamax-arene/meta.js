@@ -7,6 +7,8 @@ module.exports = {
   name: "Gacha MAX — Arène",
   tagline: "Raids de boss en groupe et duels avec vos héros",
   emoji: "🏟️",
+  // the host screen can play too (it logs into a profile and takes a seat)
+  hostSeat: true,
   theme: { primary: "#6c78d6", secondary: "#8e2f3c", background: "#0d0b18", text: "#eeeaff" },
   cheats: [
     { id: "heal-all", label: "Soigner mon camp", emoji: "💚" },

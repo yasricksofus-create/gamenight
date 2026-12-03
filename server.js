@@ -245,11 +245,13 @@ function generateRoomCode() {
 // The public player list (names + connection state) sent to the lobby views.
 function publicPlayers(room) {
   return room.players.map((p) => ({ id: p.seatId, name: p.name, connected: p.connected, avatar: p.avatar, isBot: !!p.isBot,
-    ready: !!p.ready, spectator: !!p.spectator, cosmetic: p.cosmetic || null, hasProfile: !!p.profileId }));
+    ready: !!p.ready, spectator: !!p.spectator, cosmetic: p.cosmetic || null, hasProfile: !!p.profileId, hostSeat: !!p.hostSeat }));
 }
 function broadcastPlayers(room) {
   io.to(room.code).emit("room:playersUpdate", { players: publicPlayers(room), hostAvatar: room.hostAvatar, inGame: !!room.gameState });
 }
+// The host screen's own seat, when it plays too (see "host:sit").
+const hostSeat = (room) => (room.hostSeatId && room.players.find((p) => p.seatId === room.hostSeatId)) || null;
 // Seats that PLAY (spectators only watch until the next game).
 const playing = (room) => room.players.filter((p) => !p.spectator);
 
@@ -281,7 +283,7 @@ function stopGame(room) {
 // addressed by their stable seatId; the api routes to their CURRENT socket.
 function makeApi(room) {
   return {
-    players: () => playing(room).map((p) => ({ id: p.seatId, name: p.name, avatar: p.avatar, isBot: !!p.isBot, hostDevice: !!p.hostDevice })),
+    players: () => playing(room).map((p) => ({ id: p.seatId, name: p.name, avatar: p.avatar, isBot: !!p.isBot, hostDevice: !!(p.hostDevice || p.hostSeat), hostSeat: !!p.hostSeat })),
     hostAvatar: () => room.hostAvatar,
     connected: (seatId) => {
       const p = room.players.find((x) => x.seatId === seatId);
@@ -321,8 +323,10 @@ function makeApi(room) {
 // shown to everyone). Called on join / reconnect / login / logout / equip.
 function syncSeatProfile(socket) {
   const room = rooms[socket.data && socket.data.code];
-  if (!room || socket.data.role !== "player") return;
-  const seat = room.players.find((p) => p.seatId === socket.data.seatId);
+  if (!room) return;
+  // the host screen may also sit at the table (host seat, see "host:sit")
+  const sid = socket.data.role === "player" ? socket.data.seatId : socket.data.role === "host" ? room.hostSeatId : null;
+  const seat = sid && room.players.find((p) => p.seatId === sid);
   if (!seat) return;
   const prof = socket.gnProfile;
   const before = JSON.stringify([seat.profileId || null, seat.cosmetic || null]);
@@ -443,12 +447,15 @@ io.on("connection", (socket) => {
     if (avatar) room.hostAvatar = cleanAvatar(avatar);
     socket.join(room.code);
     socket.data = { role: "host", code: room.code };
+    const hs = hostSeat(room);
+    if (hs) { hs.socketId = socket.id; hs.connected = true; if (socket.gnProfile) syncSeatProfile(socket); broadcastPlayers(room); } // the profile logs in again just after
     socket.emit("host:reconnected", {
       code: room.code, game: getGameById(room.gameId),
       players: publicPlayers(room), inGame: !!room.gameState, paused: !!room.paused,
     });
     io.to(room.code).emit("room:hostStatus", { connected: true });
     if (room.gameState) callGame(room, "onReconnect", { isHost: true });
+    if (room.gameState && hs) callGame(room, "onReconnect", { seatId: hs.seatId });
     console.log(`[room ${room.code}] host reconnected`);
   });
 
@@ -606,6 +613,40 @@ io.on("connection", (socket) => {
     console.log(`[room ${room.code}] bot added (${room.players.length})`);
   });
 
+  // ---------- HOST: the host screen also plays ("host seat") ----------
+  // For games that allow it (meta.hostSeat: true), the shared screen takes a seat
+  // like a phone: the game sends it the player messages (toPlayer -> host socket)
+  // and its actions arrive with actor.seatId = that seat. The seat carries the
+  // profile logged in on the host screen. Generic: no game rule here.
+  socket.on("host:sit", ({ on } = {}) => {
+    const room = rooms[socket.data.code];
+    if (!room || socket.data.role !== "host") return;
+    const game = getGameById(room.gameId);
+    const module = gameModules[room.gameId];
+    const seat = hostSeat(room);
+    if (!on) {
+      if (!seat) return;
+      room.players = room.players.filter((p) => p !== seat);
+      room.hostSeatId = null;
+      if (room.gameState) callGame(room, "onPlayerLeave", seat.seatId);
+      return broadcastPlayers(room);
+    }
+    if (seat || !game || !game.hostSeat) return;
+    const late = !!room.gameState;
+    if (late && !(module && typeof module.allowLateJoin === "function" && module.allowLateJoin(room))) return;
+    if (room.players.length >= 20) return;
+    let name = String((socket.gnProfile && socket.gnProfile.pseudo) || "Host").slice(0, 16);
+    while (room.players.some((p) => sameName(p.name, name))) name = name.slice(0, 15) + "*";
+    const s = { seatId: token(), name, socketId: socket.id, connected: true, grace: null, hostSeat: true,
+      avatar: room.hostAvatar || cleanAvatar(null), spectator: false, ready: false };
+    room.players.push(s);
+    room.hostSeatId = s.seatId;
+    syncSeatProfile(socket);
+    broadcastPlayers(room);
+    if (late) callGame(room, "onPlayerJoin", s.seatId);
+    console.log(`[room ${room.code}] the host screen sits at the table`);
+  });
+
   // ---------- Lobby: "Prêt" ----------
   socket.on("player:ready", ({ ready } = {}) => {
     const room = rooms[socket.data.code];
@@ -624,7 +665,8 @@ io.on("connection", (socket) => {
     if (!seat) return;
     if (seat.grace) clearTimeout(seat.grace);
     room.players = room.players.filter((p) => p !== seat);
-    if (seat.socketId) {
+    if (seat.hostSeat) room.hostSeatId = null; // the host screen stops playing (it stays the host)
+    else if (seat.socketId) {
       const s = io.sockets.sockets.get(seat.socketId);
       if (s) { s.emit("room:kicked", {}); s.leave(room.code); s.data = {}; }
     }
@@ -648,6 +690,7 @@ io.on("connection", (socket) => {
     if (!room || socket.data.role !== "host" || !game) return;
     if (room.gameState) stopGame(room);
     room.gameId = game.id;
+    if (!game.hostSeat && hostSeat(room)) { room.players = room.players.filter((p) => !p.hostSeat); room.hostSeatId = null; }
     io.to(room.code).emit("room:gameChanged", { game });
     broadcastPlayers(room);
     console.log(`[room ${room.code}] game changed to "${game.id}"`);
@@ -704,7 +747,10 @@ io.on("connection", (socket) => {
     socket.data.bucket = b;
     if (b.tokens < 1) return;
     b.tokens -= 1;
-    const actor = { isHost: socket.data.role === "host", seatId: socket.data.seatId || null };
+    // the host screen acts as the host AND, if it sits at the table, with its seat
+    const actor = socket.data.role === "host"
+      ? { isHost: true, seatId: room.hostSeatId || null, hostSeat: !!room.hostSeatId }
+      : { isHost: false, seatId: socket.data.seatId || null };
     if (room.paused && !actor.isHost) return; // the host paused the game
     const me = !actor.isHost && room.players.find((p) => p.seatId === actor.seatId);
     if (me && me.spectator) return;            // spectators watch, they do not play
@@ -720,6 +766,7 @@ io.on("connection", (socket) => {
     if (!room || !room.gameState) return;
     const who = socket.data.role === "host" ? { isHost: true } : { seatId: socket.data.seatId };
     callGame(room, "onReconnect", who);
+    if (who.isHost && room.hostSeatId) callGame(room, "onReconnect", { seatId: room.hostSeatId });
   });
 
   // ---------- Clock sync ----------
@@ -775,6 +822,8 @@ io.on("connection", (socket) => {
 
     if (socket.data.role === "host" && room.hostSocketId === socket.id) {
       room.hostSocketId = null;
+      const hs = hostSeat(room);
+      if (hs) { hs.connected = false; hs.socketId = null; broadcastPlayers(room); }
       io.to(room.code).emit("room:hostStatus", { connected: false });
       room.hostGrace = setTimeout(() => closeRoom(room, "L'host n'est pas revenu."), GRACE_MS);
       console.log(`[room ${room.code}] host disconnected (grace)`);

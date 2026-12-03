@@ -51,6 +51,34 @@ function setupLobby(code, game) {
   startBtn.classList.remove("hidden");
   document.getElementById("start-hint").textContent = "Lance quand tous les joueurs ont rejoint.";
   showBotButton();
+  showSitButton(game);
+}
+
+// ----- The host screen plays too (games with meta.hostSeat) -----
+// The screen logs into a profile and takes a seat like a phone: the game shows
+// its controls on this screen too. Generic: the game decides what a seat does.
+let hostSits = false;
+if (window.GNProfile) GNProfile.auto(socket);
+function showSitButton(game) {
+  if (!game.hostSeat || document.getElementById("sit-btn")) return;
+  const b = document.createElement("button");
+  b.id = "sit-btn"; b.className = "start-btn"; b.style.marginTop = "8px";
+  b.addEventListener("click", () => window.gnHostSit(!hostSits));
+  document.getElementById("start-btn").insertAdjacentElement("afterend", b);
+  syncSitButton();
+}
+// also called by a game's own screen (e.g. the Arena setup on the TV)
+window.gnHostSit = async function (on) {
+  if (!on) return socket.emit("host:sit", { on: false });
+  if (window.GNProfile) {
+    const prof = await GNProfile.ensure(socket, { cancel: true, title: "Jouer sur cet écran", why: "Connecte ton profil sur cet écran pour amener tes héros (ton code secret est dans « Mon profil » sur ton téléphone)." });
+    if (!prof) return;
+  }
+  socket.emit("host:sit", { on: true });
+};
+function syncSitButton() {
+  const b = document.getElementById("sit-btn");
+  if (b) b.textContent = hostSits ? "🎮 Je joue sur cet écran ✓ (arrêter)" : "🎮 Je joue aussi sur cet écran";
 }
 
 // Dev/solo testing. Two ways in: open with ?dev=1, OR press Ctrl+Shift+B while in
@@ -135,6 +163,9 @@ let knownPlayers = null;
 let currentCode = roomParam;
 socket.on("room:playersUpdate", ({ players }) => {
   renderPlayerList(players, { host: true, onKick: kick, onTransfer: transfer });
+  hostSits = players.some((p) => p.hostSeat);
+  window.gnHostSits = hostSits;
+  syncSitButton();
   // "3 / 4 prêts": a hint for the host, never blocking
   const humans = players.filter((p) => !p.isBot && !p.spectator);
   const ready = humans.filter((p) => p.ready).length;

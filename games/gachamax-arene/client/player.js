@@ -10,9 +10,7 @@
   root.style.alignItems = "stretch"; root.style.textAlign = "left";
   let Y = null;            // my view from the server
   let B = null;            // the battle drawing (common.js)
-  let W = null;            // MY hero waiting for a choice (server "await")
-  let pick = null;         // chosen action: null = attack, or a skill index
-  let pendingTaps = 0, portraitOk = false;
+  let portraitOk = false;
   const send = (type, payload) => socket.emit("game:action", { type, payload });
 
   socket.on("arene:you", (y) => { Y = y; render(); });
@@ -30,7 +28,7 @@
     if (!Y) return;
     document.body.classList.toggle("arn-fight", Y.phase === "battle");
     if (Y.phase === "battle") { renderBattle(); return; }
-    B = null; W = null;
+    B = null; C.reset();
     root.innerHTML = Y.phase === "setup" ? setupView() : resultView();
     upgrade(root);
     bindSetup();
@@ -109,59 +107,10 @@
   window.addEventListener("resize", orient);
   window.addEventListener("orientationchange", () => setTimeout(orient, 200));
 
-  function setAwait(w) {
-    const mine = w && w.owner === Y.me && !Y.auto;
-    if (!mine) { W = null; if (B) { B.aim(null); B.turn(w ? w.uid : null); } syncBar(w || null); return; }
-    if (!W || W.uid !== w.uid) pick = null; // a new turn: the attack is selected
-    W = w;
-    B.turn(w.uid);
-    aimNow();
-    syncBar(w);
-    if (navigator.vibrate) try { navigator.vibrate(40); } catch (e) {}
-  }
-  // the units that can be tapped for the chosen action
-  function aimNow() {
-    if (!W || !B) return;
-    let list;
-    if (pick == null) list = W.healer ? W.allies.concat(W.targets) : W.targets;
-    else { const sk = W.skills.find((x) => x.i === pick); list = sk && sk.aim ? sk.targets : null; }
-    B.aim(list, (uid) => act(uid));
-  }
-  function act(target) {
-    if (!W) return;
-    send("act", { skill: pick, target: target || null });
-    const was = W; W = null; B.aim(null); syncBar(was ? Object.assign({}, was, { sent: true }) : null);
-  }
-  let timerI = null;
-  function syncBar(w) {
-    const bar = document.getElementById("arn-pbar"); if (!bar) return;
-    if (w === undefined) w = (Y.battle && Y.battle.await) || null;
-    clearInterval(timerI);
-    const cheer = Y.mode === "raid" ? `<button class="arn-btn gold arn-cheer" id="arn-cheer" aria-label="Encourager">📣</button>` : "";
-    const auto = Y.role === "fighter" ? `<button class="arn-btn ${Y.auto ? "info" : "alt"}" id="arn-auto">${Y.auto ? "Auto ✓" : "Auto"}</button>` : "";
-    if (W) {
-      const sel = pick == null ? null : W.skills.find((x) => x.i === pick);
-      const help = sel ? (sel.aim ? "Touche une cible qui brille." : "Touche « Lancer ».") : W.healer ? "Touche un allié à soigner (ou un ennemi)." : "Touche une cible qui brille.";
-      bar.innerHTML = `<div class="arn-pb-l"><b>À toi : ${esc(W.name)}</b> <span class="arn-mut" id="arn-timer"></span><br><small class="arn-mut">${esc(sel ? sel.text : help)}</small></div>
-        <div class="arn-pb-a"><button class="arn-btn ${pick == null ? "gold" : "alt"}" data-act="atk">${W.healer ? "✚ Soin / Attaque" : "⚔ Attaque"}</button>
-        ${W.skills.map((k) => `<button class="arn-btn ${pick === k.i ? "gold" : "alt"}" data-act="${k.i}" ${k.cd > 0 ? "disabled" : ""}>${k.icon ? `<img src="/games/gachamax/ui/${esc(k.icon)}" alt="" class="arn-ski">` : ""}${esc(k.name)}${k.cd > 0 ? ` <small>(${k.cd})</small>` : ""}</button>`).join("")}
-        ${sel && !sel.aim ? `<button class="arn-btn ok" id="arn-cast">Lancer !</button>` : ""}${auto}</div>`;
-      bar.querySelectorAll("[data-act]").forEach((b) => { b.onclick = () => { pick = b.dataset.act === "atk" ? null : +b.dataset.act; aimNow(); syncBar(W); }; });
-      const c = bar.querySelector("#arn-cast"); if (c) c.onclick = () => act(null);
-      const tEl = bar.querySelector("#arn-timer");
-      const tick = () => { if (!W || !W.until || !tEl) return; tEl.textContent = Math.max(0, Math.ceil((W.until - Date.now()) / 1000)) + " s"; };
-      tick(); timerI = setInterval(tick, 500);
-    } else {
-      const who = w && B && B.units()[w.uid];
-      const line = !w ? `<span class="arn-mut">Le combat continue…</span>`
-        : w.sent ? `<b>${esc(w.name)}</b> : c'est parti !`
-        : `Au tour de <b>${esc(who ? who.name : "?")}</b>${who && who.ownerName ? ` <span class="arn-mut">(${esc(who.ownerName)})</span>` : ""}…`;
-      bar.innerHTML = `<div class="arn-pb-l">${line}<br><small class="arn-mut">${Y.role === "fighter" ? (Y.auto ? "Auto : l'IA joue tes héros." : "Quand un de tes héros doit agir, ses compétences apparaissent ici.") : "Tu regardes le combat."}${Y.mode === "raid" ? ` Bonus du groupe : +${Math.round(((Y.battle && Y.battle.bonus && Y.battle.bonus[0]) || 0) * 100)} %` : ""}</small></div><div class="arn-pb-a">${cheer}${auto}</div>`;
-    }
-    const au = bar.querySelector("#arn-auto"); if (au) au.onclick = () => { Y.auto = !Y.auto; send("auto", { on: Y.auto }); if (Y.auto) { W = null; if (B) B.aim(null); } syncBar(); };
-    const ch = bar.querySelector("#arn-cheer"); if (ch) ch.addEventListener("pointerdown", (e) => { e.preventDefault(); pendingTaps++; });
-  }
-  setInterval(() => { if (pendingTaps > 0) { const n = Math.min(10, pendingTaps); pendingTaps -= n; send("support", { n }); } }, 400);
+  // the turn controls (skills, targets, timer, Auto, 📣) are shared with the TV: common.js ARN.controls
+  const C = ARN.controls({ bar: () => document.getElementById("arn-pbar"), field: () => B, me: () => Y, send });
+  const setAwait = (w) => C.setAwait(w);
+  const syncBar = () => C.sync();
 
   if (!document.getElementById("arn-pcss")) {
     const st = document.createElement("style"); st.id = "arn-pcss";
@@ -173,13 +122,6 @@ body.arn-fight .arn-mid{padding-top:30px}
 #arn-play{position:absolute;inset:0;display:flex;flex-direction:column;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
 #arn-pfield{flex:1 1 auto;min-height:0;display:flex}
 #arn-pfield>.arn-field{flex:1}
-#arn-pbar{flex:0 0 auto;display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 8px;background:#14121f;border-top:2px solid #6b4a1f;min-height:64px}
-.arn-pb-l{min-width:0;flex:1 1 30%;font-size:.55rem;line-height:1.6}
-.arn-pb-l small{font-size:.45rem}
-.arn-pb-a{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;flex:2 1 60%}
-.arn-pb-a .arn-btn{font-size:.5rem;min-height:30px;padding:0 6px;display:inline-flex;align-items:center;gap:4px}
-.arn-ski{width:18px;height:18px;image-rendering:pixelated}
-.arn-cheer{font-size:.9rem!important;min-width:56px;touch-action:manipulation}
 .arn-turnov{position:absolute;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;background:rgba(7,6,15,.94);text-align:center}
 .arn-turnov b{font-size:2rem;display:block;margin-bottom:12px}
 .arn-turnov[hidden]{display:none}
