@@ -87,7 +87,7 @@ const STYLE = {
   force:  [["Magie brute", { conv: "phys", dmg: 5 }], ["Lame d'ombre", { element: "ombre" }], ["Coups de tonnerre", { element: "foudre" }]],
   garde:  [["Armure de givre", { element: "glace", armor: 4 }], ["Marteau-bouclier", { conv: "def" }], ["Bouclier sacré", { element: "sacre", stats: { res: 2 } }]],
   soin:   [["Lumière divine", { element: "sacre" }], ["Bâton de combat", { smite: 1 }], ["Flamme purifiante", { element: "feu", heal: 5 }]],
-  arcane: [["Infusion de feu", { element: "feu" }], ["Infusion de givre", { element: "glace" }], ["Arme ensorcelée", { conv: "mag" }]],
+  arcane: [["Infusion de feu", { element: "feu" }], ["Infusion de givre", { element: "glace" }], ["Arme ensorcelée", { conv: "mag" }], ["Infusion de foudre", { element: "foudre" }]],
   preci:  [["Flèches empoisonnées", { element: "poison" }], ["Pointes de foudre", { element: "foudre" }], ["Traits enflammés", { element: "feu", hit: 3 }]],
   agile:  [["Lames empoisonnées", { element: "poison" }], ["Double frappe", { multi: 1, dmg: -30 }], ["Pas de l'ombre", { element: "ombre", dodge: 3 }]],
 };
@@ -186,16 +186,32 @@ const findPassive = (name, fams, kind) => {
   LAYOUT.nodes.forEach((n, i) => { NODES[i].links = n[7].map((j) => ids[j]); });
   // damage styles the v3 layout forgot (the fire mage had no "Infusion de feu"): each one takes the place of
   // an attribute node a few steps from the start of its sector (always the same node: the layout is fixed)
-  const STYLE_HOME = { "Infusion de feu": ["mages", 4], "Arme ensorcelée": ["mages", 6], "Flamme purifiante": ["soigneurs", 4] };
-  Object.entries(STYLE_HOME).forEach(([name, [sec, want]]) => {
-    if (NODES.some((n) => n.name === name)) return;
-    const st = sec + "-start", dist = { [st]: 0 }, q = [st];
+  // every sector gets its damage styles close to its start (the v3 layout had scattered them: the
+  // archers' "Pointes de foudre" was 25 points away and the mages had no Foudre style at all, so a
+  // lightning build was impossible for them). A style already within STYLE_NEAR points is left alone;
+  // otherwise a copy takes the place of an attribute node a few steps from the start (always the same
+  // node: the layout is fixed). The first 3 lines keep the places they had in v0.45.
+  const STYLE_NEAR = 9;
+  const STYLE_HOME = [["Infusion de feu", "mages", 4], ["Arme ensorcelée", "mages", 6], ["Flamme purifiante", "soigneurs", 4],
+    ["Infusion de foudre", "mages", 5], ["Infusion de givre", "mages", 7],
+    ["Infusion de foudre", "chamanes", 4], ["Infusion de givre", "chamanes", 5], ["Lame d'ombre", "chamanes", 6],
+    ["Pointes de foudre", "archers", 4], ["Traits enflammés", "archers", 5], ["Flèches empoisonnées", "archers", 6], ["Double frappe", "archers", 7],
+    ["Double frappe", "epeistes", 4], ["Lames empoisonnées", "epeistes", 5], ["Pas de l'ombre", "epeistes", 6], ["Coups de tonnerre", "epeistes", 7],
+    ["Coups de tonnerre", "guerriers", 4], ["Lame d'ombre", "guerriers", 5], ["Bouclier sacré", "guerriers", 6], ["Marteau-bouclier", "guerriers", 7],
+    ["Lumière divine", "soigneurs", 5], ["Bâton de combat", "soigneurs", 6], ["Bouclier sacré", "soigneurs", 7], ["Armure de givre", "soigneurs", 8]];
+  const distFrom = (sec) => { const st = sec + "-start", dist = { [st]: 0 }, q = [st];
     for (let i = 0; i < q.length; i++) byId[q[i]].links.forEach((l) => { if (!(l in dist) && byId[l].kind !== "start") { dist[l] = dist[q[i]] + 1; q.push(l); } });
+    return { dist, q }; };
+  STYLE_HOME.forEach(([name, sec, want]) => {
+    if (!STYLE_ALL[name] || !byId[sec + "-start"]) return;
+    const { dist, q } = distFrom(sec);
+    if (NODES.some((n) => n.name === name && n.style && dist[n.id] != null && dist[n.id] <= STYLE_NEAR)) return;
     const n = q.map((id) => byId[id]).find((x) => x.attr && x.sector === sec && dist[x.id] >= want);
     if (!n) return;
     delete n.attr;
     Object.assign(n, { kind: "notable", style: true, name, fx: STYLE_ALL[name], weapon: STYLE_WEAPON[name] || null });
   });
+
   // a weapon notable must never cut the labyrinth for the other weapons: when it does (nodes the
   // class could take but cannot reach), it becomes open to every weapon
   for (let pass = 0; pass < 20; pass++) {
@@ -312,9 +328,10 @@ function bonus(taken, extra, attrs, masteries, aff, sp) {
   // attribute nodes: the stat chosen by the player (lib/tree.js step 8)
   (taken || []).forEach((id) => { const n = byId[id]; if (n && n.attr) { const st = (attrs && R.STATS.includes(attrs[id]) && attrs[id]) || "hp"; b.stats[st] = (b.stats[st] || 0) + (st === "hp" ? 15 : 8); } });
   NUM.forEach((k) => { b[k] = 0; });
-  const elw = {};
+  const elw = {}, styles = new Set();
   (taken || []).map((id) => byId[id]).concat((extra || []).map((fx) => ({ fx, kind: "extra" }))).forEach((n) => {
     if (!n) return;
+    if (n.style) { if (styles.has(n.name)) return; styles.add(n.name); } // 2 copies of a style = 1 style
     const fx = n.fx;
     Object.entries(fx.stats || {}).forEach(([k, v]) => { b.stats[k] = (b.stats[k] || 0) + v; });
     Object.entries(fx.pct || {}).forEach(([k, v]) => { b.pct[k] = (b.pct[k] || 0) + v; });

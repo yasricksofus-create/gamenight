@@ -10,7 +10,7 @@
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.GMNews = api;
 })(typeof self !== "undefined" ? self : this, function () {
-  const VERSION = "0.47";
+  const VERSION = "0.48";
 
   const TAGS = {
     new: { label: "Nouveau", color: "#6c78d6" },
@@ -22,6 +22,18 @@
   };
 
   const LOG = [
+    {
+      v: "0.48", date: "2026-12-03", title: "Forge, Enchanteur, Mine et Gacha refaits",
+      items: [
+        { tag: "new", text: "**Forge** en étapes : choisis l'arme (ou la pièce d'armure), le **métal**, les **composants**, et vois le résultat et le coût avant de forger." },
+        { tag: "new", text: "**Enchanteur** : tes parchemins et orbes en un coup d'œil, l'objet choisi en carte, et les **3 emplacements** d'enchantement bien séparés." },
+        { tag: "new", text: "**Mine** : réserve de chaque minerai en barre, améliorations en cartes, et envoie tes héros à la mine directement depuis la Mine." },
+        { tag: "new", text: "**Gacha** : bannières d'événement, gros boutons de tirage, barre de garantie et résultats dans les cadres de rareté." },
+        { tag: "new", text: "Nouvelles icônes de **minerais** (cuivre, fer, argent, mithril, cristal) partout où ils coûtent." },
+        { tag: "buff", text: "**Build Foudre** possible pour tous : nouveau style **Infusion de foudre** (mages et chamanes), et chaque classe a maintenant un style Foudre à **10 points** ou moins de son départ." },
+        { tag: "fix", text: "Les styles de chaque secteur sont désormais près de leur départ (avant, **Pointes de foudre** était à 25 points des archers)." },
+      ],
+    },
     {
       v: "0.47", date: "2026-12-03", title: "Nouvelle interface pixel",
       items: [

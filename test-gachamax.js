@@ -553,6 +553,17 @@ const unit = (cls, lvl, extra) => R.makeUnit(Object.assign({ id: cls + lvl, name
     assert.ok(T.pathTo("mage", [], inf.id, null).length <= 6, "Infusion de feu close to the mages' start");
     Object.keys(R.CLASSES).forEach((c) => assert.strictEqual(T.NODES.filter((n) => n.kind !== "start" && T.allowed(c, n) && !T.pathTo(c, [], n.id, null)).length, 0, c));
   });
+  await test("tree: every class has a Foudre style (lightning build) and its sector's styles close to its start; 2 copies of a style count once", async () => {
+    const T = SV.TREE;
+    Object.keys(R.CLASSES).forEach((c) => {
+      const d = T.NODES.filter((n) => n.style && n.fx.element === "foudre" && T.allowed(c, n)).map((n) => (T.pathTo(c, [], n.id, null) || []).length).filter(Boolean);
+      assert.ok(d.length && Math.min(...d) <= 10, c + ": nearest Foudre style " + Math.min(...d));
+    });
+    const two = T.NODES.filter((n) => n.name === "Infusion de foudre").map((n) => n.id);
+    assert.ok(two.length >= 2, "copies near the mages and the shamans");
+    const one = T.bonus([two[0]]), both = T.bonus(two);
+    assert.strictEqual(both.element, "foudre"); assert.deepStrictEqual(both.stats, one.stats);
+  });
   await test("tree start: another start is saved, shown on the phone (view) and used for paths; locked once the tree has a node", async () => {
     const t0 = Date.parse("2027-05-01T00:00:00Z");
     const s = SV.normalize(SV.emptySave(t0), t0);

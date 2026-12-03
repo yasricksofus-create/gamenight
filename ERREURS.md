@@ -83,7 +83,20 @@ Chaque erreur signalée ou trouvée est notée ici : ce qu'on voyait, pourquoi �
 - **Police forcée partout** : `.gm *` impose la police pixel avec `!important`. Pour mettre un texte en police lisible, il faut une règle plus précise, par exemple `.gm .ma-classe{font-family:… !important}`.
 - **Règle** : préfixer les nouvelles classes (`gm-…`), vérifier avec `grep` qu'elles n'existent pas déjà, et regarder l'écran (capture) après chaque changement de style.
 
-### 13. Erreurs plus anciennes (novembre)
+### 13. Encore des noms déjà pris (v0.48)
+- `gm-up` était la petite flèche « mieux » : les cartes d'amélioration de la Mine devenaient invisibles. Renommées `gm-mup`.
+- `gm-ore` était une particule animée de la Mine : les icônes de minerai sautaient hors de leur case. Renommées `gm-oreic`.
+- `gm-tag` était l'étiquette des scènes (« Forge au repos ») : renommée `gm-itag` pour les étiquettes d'objets.
+- `data-aslot` servait déjà à équiper les armures sur la fiche héros : le choix de pièce de la Forge utilise `data-fslot`.
+- **Règle** : avant d'inventer une classe ou un `data-…`, lancer `grep -n "nom" games/gachamax/client/side.js`. Si ça existe déjà, choisir un autre nom.
+
+### 14. Build Foudre impossible pour les mages (v0.48)
+- **Ce qu'on voyait** : la famille « Chaîne / éclairs » (rebonds) ne servait à rien sans attaque de Foudre.
+- **Cause** : les mages n'avaient aucun style Foudre, et les styles de l'arbre v3 étaient éparpillés (Pointes de foudre à 25 points des archers).
+- **Correction** : nouveau style « Infusion de foudre », et chaque secteur a ses styles placés près de son départ (`STYLE_HOME` dans `lib/tree.js`). Deux copies d'un même style comptent une seule fois. Test ajouté : chaque classe a un style Foudre à 10 points ou moins.
+- **Règle** : une famille qui dépend d'un élément doit avoir une source de cet élément accessible à toutes les classes.
+
+### 15. Erreurs plus anciennes (novembre)
 - La Glace ne faisait pas vraiment rater les ennemis.
 - Les textes des éléments étaient faux.
 - On pouvait lancer une carte sans équipe.
