@@ -219,8 +219,8 @@
 .gm-thumb .gm-nb{right:-5px;top:-5px}.gm-tmark{position:absolute;left:2px;bottom:0;font-style:normal;font-size:9px!important;color:#6fe0a0}
 .gm-hhead{align-items:center;gap:10px}.gm-hname{font-size:.7rem!important;color:#ffc94a!important}
 .gm-pills{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}.gm-pill{padding:0 6px;border:1px solid;border-radius:999px;font-size:.45rem!important}
-.gm-subtabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;margin:8px 0;padding:3px;border-radius:8px;background:#14121f}
-.gm-subtabs button{font:inherit;padding:6px 2px;border:0;border-radius:6px;background:none;color:#a39fcc;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gm-subtabs{display:flex;flex-wrap:wrap;gap:3px;margin:8px 0;padding:3px;border-radius:8px;background:#14121f}
+.gm-subtabs button{flex:1 1 auto;font:inherit;padding:6px 6px;border:0;border-radius:6px;background:none;color:#a39fcc;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gm-subtabs button.on{background:#8a6bff;color:#fff}
 .gm-doll{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .gm-doll .wide{grid-column:1/-1;display:grid}
@@ -1147,7 +1147,13 @@ body.mini .gm-snd input{display:none}
           return `<div class="gm-asc-br"><b class="gm-mut">${esc(bn)}</b>${node(ns[0])}<div class="gm-asc-ar">▼</div>${node(ns[1])}<div class="gm-asc-ar">▼ l'un OU l'autre</div>${node(ns[2])}${node(ns[3])}</div>`; }).join("")}</div>
         <div class="gm-row"><button class="gm-btn alt" data-ascreset="${u.id}">Changer d'Ascendance (5000 or)</button></div>`;
     }
-    return `<details class="gm-help gm-ascd"${a.unlocked && !a.id ? " open" : ""}><summary>Ascendance${a.id ? " : " + esc((A.find((x) => x.id === a.id) || {}).name || "") : ""}</summary><div class="gm-pills" style="margin:4px 0">${trials}</div><div class="gm-mut">2 points par Épreuve réussie ; chaque notable coûte 2 points.</div>${body}</details>`;
+    return `<div class="gm-ascd"><h4 style="margin:4px 0">Ascendance${a.id ? " : " + esc((A.find((x) => x.id === a.id) || {}).name || "") : ""}</h4><div class="gm-pills" style="margin:4px 0">${trials}</div><div class="gm-mut">2 points par Épreuve réussie ; chaque notable coûte 2 points.</div>${body}</div>`;
+  }
+  // something to do in the Ascendance: Épreuve to try, Ascendance to choose, points to spend
+  function ascTodo(u) {
+    const a = u.ascInfo;
+    if (!a || !info || (u.level || 1) < info.ascLevel) return false;
+    return !a.unlocked || !a.id || a.points - a.used >= 2;
   }
   // item pictures (ui/arm-*.png, ench-*.png, jewel.png), with the emoji if the file is missing
   const itemImg = (file, emoji, px) => `<img class="gm-itm" src="${ui(file)}" alt="${emoji}" style="width:${px || 20}px;height:${px || 20}px" onerror="this.replaceWith(document.createTextNode('${emoji}'))">`;
@@ -1225,7 +1231,7 @@ body.mini .gm-snd input{display:none}
     return Object.entries(count).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([f, n]) => { const F = P.families[f]; return F ? `<span class="gm-pill" style="color:${F.color};border-color:${F.color}">${esc(F.name)} ${n}</span>` : ""; }).join("");
   }
   function heroSheet(u) {
-    const SUB = [["stats", "Stats"], ["equip", "Équip."], ["arbre", "Arbre" + (u.treeFree > 0 ? " ★" + u.treeFree : "") + (mastToPick(u) ? " ◆" : "")], ["build", "Build"]];
+    const SUB = [["stats", "Stats"], ["equip", "Équip."], ["arbre", "Arbre" + (u.treeFree > 0 ? " ★" + u.treeFree : "") + (mastToPick(u) ? " ◆" : "")], ["asc", "Ascend." + (ascTodo(u) ? " !" : "")], ["build", "Build"]];
     const rt = u.kind === "gacha" ? R.rarityOf(u.rarity) : null;
     const rline = rt ? `<div class="gm-mut">Rareté ${esc(rt.name)} : stats de base ×${String(rt.mult).replace(".", ",")} +${rt.bonus}, puis tout (arbre et équipement compris) ×${String(rt.post || 1).replace(".", ",")}. Niveau jamais sous ${Math.round((rt.catch || 0) * 100)} % de ton meilleur héros.</div>` : "";
     const head = `<div class="gm-row gm-hhead">${unitArt(u, 64)}<div style="min-width:0"><b class="gm-hname">${esc(u.name)}</b> ${elIco(unitEl(u))}<br><span class="gm-mut">${esc(u.className)}${unitEl(u) ? " · " + EL_NAME[unitEl(u)] : ""}</span><br>${lvlText(u)}${u.kind === "gacha" ? " · " + stars(u.rarity) + (u.awaken ? " · Éveil " + u.awaken : "") : ""}<div class="gm-pills">${roleTags(u.cls)}${famPills(u)}</div></div></div>
@@ -1238,7 +1244,8 @@ body.mini .gm-snd input{display:none}
     const bar = `<div class="gm-subtabs">${SUB.map(([id, l]) => `<button data-hsub="${id}" class="${heroSub === id ? "on" : ""}">${esc(l)}</button>`).join("")}</div>`;
     let body = "";
     if (heroSub === "equip") body = dollHtml(u);
-    else if (heroSub === "arbre") body = `<div class="gm-row"><button class="gm-btn ${u.treeFree > 0 ? "gold" : "alt"}" data-tree="${u.id}">Ouvrir l'arbre d'éveil${u.treeFree > 0 ? " (" + u.treeFree + " pt)" : ""}</button>${u.treeSum && u.treeSum.element && info && info.tree ? `<span class="gm-style" style="color:${info.tree.elements[u.treeSum.element].color}">Style ${esc(info.tree.elements[u.treeSum.element].name)}</span>` : `<span class="gm-mut">${u.tree.length}/${u.treePoints} pt</span>`}</div>${masteryHtml(u)}${ascHtml(u)}`;
+    else if (heroSub === "arbre") body = `<div class="gm-row"><button class="gm-btn ${u.treeFree > 0 ? "gold" : "alt"}" data-tree="${u.id}">Ouvrir l'arbre d'éveil${u.treeFree > 0 ? " (" + u.treeFree + " pt)" : ""}</button>${u.treeSum && u.treeSum.element && info && info.tree ? `<span class="gm-style" style="color:${info.tree.elements[u.treeSum.element].color}">Style ${esc(info.tree.elements[u.treeSum.element].name)}</span>` : `<span class="gm-mut">${u.tree.length}/${u.treePoints} pt</span>`}</div>${masteryHtml(u)}<div class="gm-row" style="margin-top:8px"><button class="gm-btn alt" data-hsub="asc">Ascendance${ascTodo(u) ? " !" : ""} →</button></div>`;
+    else if (heroSub === "asc") body = ascHtml(u) || `<span class="gm-mut">Chargement…</span>`;
     else if (heroSub === "build") body = buildHtml(u);
     else {
       const st = u.stats;

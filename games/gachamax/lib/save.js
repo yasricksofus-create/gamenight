@@ -279,7 +279,7 @@ function withGear(s, baseStats, tree, cls, weaponId, armorMap, rec) {
 function unitSources(s) {
   const out = [];
   s.chars.forEach((c) => { const g = withGear(s, c.stats, c.tree, c.cls, c.weaponId, c.armor, c); out.push({ id: c.id, name: c.name, cls: c.cls, stats: g.stats, perks: g.perks, tree: c.tree || [], level: c.level,
-    kind: "created", weapon: g.w, weaponId: c.weaponId, armor: c.armor || {}, attrs: c.attrs || {}, jewels: c.jewels || {}, masteries: c.masteries || {}, aff: c.aff || {}, sp: c.sp || {}, asc: c.asc || null, weaponSkill: g.weaponSkill, art: c.art || null }); });
+    kind: "created", weapon: g.w, weaponId: c.weaponId, armor: c.armor || {}, attrs: c.attrs || {}, jewels: c.jewels || {}, masteries: c.masteries || {}, aff: c.aff || {}, sp: c.sp || {}, asc: c.asc || null, treeStart: c.treeStart || null, weaponSkill: g.weaponSkill, art: c.art || null }); });
   s.gacha.forEach((ga) => {
     const e = rosterById(ga.rosterId);
     if (!e) return;
@@ -288,7 +288,7 @@ function unitSources(s) {
     const post = R.rarityOf(e.rarity).post || 1;
     if (post !== 1) R.STATS.forEach((k) => { if (typeof g.stats[k] === "number") g.stats[k] = Math.round(g.stats[k] * post); });
     out.push({ id: ga.id, name: e.name, cls: e.cls, stats: g.stats, perks: g.perks, tree: ga.tree || [], level: ga.level || 1,
-      kind: "gacha", rarity: e.rarity, awaken: ga.awaken, rosterId: e.id, weapon: g.w, weaponId: ga.weaponId, armor: ga.armor || {}, attrs: ga.attrs || {}, jewels: ga.jewels || {}, masteries: ga.masteries || {}, aff: ga.aff || {}, sp: ga.sp || {}, asc: ga.asc || null, weaponSkill: g.weaponSkill, art: e.art || null, portrait: e.portrait || null });
+      kind: "gacha", rarity: e.rarity, awaken: ga.awaken, rosterId: e.id, weapon: g.w, weaponId: ga.weaponId, armor: ga.armor || {}, attrs: ga.attrs || {}, jewels: ga.jewels || {}, masteries: ga.masteries || {}, aff: ga.aff || {}, sp: ga.sp || {}, asc: ga.asc || null, treeStart: ga.treeStart || null, weaponSkill: g.weaponSkill, art: e.art || null, portrait: e.portrait || null });
   });
   return out;
 }

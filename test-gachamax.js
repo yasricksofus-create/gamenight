@@ -545,6 +545,30 @@ const unit = (cls, lvl, extra) => R.makeUnit(Object.assign({ id: cls + lvl, name
     assert.ok(v.armors.length && v.armors[0].stext !== undefined);
   });
 
+  await test("tree start: another start is saved, shown on the phone (view) and used for paths; locked once the tree has a node", async () => {
+    const t0 = Date.parse("2027-05-01T00:00:00Z");
+    const s = SV.normalize(SV.emptySave(t0), t0);
+    SV.grantUnit(s, SV.rosterById("g457"), t0); const g = s.gacha[0]; s.team = [g.id]; g.level = 60;
+    const T = SV.TREE, cls = SV.rosterById(g.rosterId).cls, home = T.sectorOf(cls);
+    const other = T.SECTORS.find((x) => x.id !== home).id;
+    assert.strictEqual(SV.view(s, t0).units[0].treeSector, home);
+    assert.ok(!GM.ACTIONS.treeStart(s, { id: g.id, start: other }));
+    const u = SV.view(s, t0).units[0];
+    assert.strictEqual(u.treeSector, other, "the phone sees the new start");
+    assert.strictEqual(u.treeHome, home);
+    // a node next to the new start is 1 point away
+    const near = T.byId[other + "-start"].links.map((id) => T.byId[id]).find((n) => T.allowed(cls, n));
+    assert.deepStrictEqual(T.pathTo(cls, [], near.id, null, other), [near.id]);
+    assert.ok(!GM.ACTIONS.treeTake(s, { id: g.id, node: near.id }, t0));
+    assert.deepStrictEqual(g.tree, [near.id]);
+    // survives a reload (normalize) and can't change any more
+    const s2 = SV.normalize(JSON.parse(JSON.stringify(s)), t0);
+    assert.deepStrictEqual(s2.gacha[0].tree, [near.id]);
+    assert.ok(GM.ACTIONS.treeStart(s, { id: g.id, start: home }), "locked while the tree is not empty");
+    // the Ascendance part of the view
+    const a = SV.view(s, t0).units[0].ascInfo;
+    assert.strictEqual(a.group, home); assert.ok(Array.isArray(a.nodes) && typeof a.points === "number");
+  });
   await test("tree PoE+PoE2: attribute nodes, jewel sockets, Épreuve and Ascendance", async () => {
     const t0 = Date.parse("2027-05-01T00:00:00Z");
     const s = SV.normalize(SV.emptySave(t0), t0);
