@@ -93,7 +93,7 @@ function secretRoll(s, now, pct, why) {
   return null;
 }
 
-const SAVE_VERSION = 3; // 2: level cap 60 + awakening tree v2 · 3: level 100 (150 with fragments), tree v3 labyrinth (all trees and ascendances reset)
+const SAVE_VERSION = 4; // 4: tree styles are new nodes again (append only), their style given back · 2: level cap 60 + awakening tree v2 · 3: level 100 (150 with fragments), tree v3 labyrinth (all trees and ascendances reset)
 
 function emptySave(now) {
   return {
@@ -171,6 +171,19 @@ function normalize(s, now) {
   if ((s.v || 1) < 3) {
     s.chars.concat(s.gacha).forEach((u) => { u.tree = []; u.attrs = {}; u.jewels = {}; u.masteries = {}; u.aff = {}; u.sp = {}; u.asc = { trial: false, id: null, nodes: [] }; });
     addLog(s, "Nouvel arbre d'éveil (labyrinthe, ponts, maîtrises par famille) et nouvelles ascendances : tous tes points sont rendus. Niveau max 100, jusqu'à 150 avec les fragments !", now || Date.now());
+  }
+  // ---- version 4 (APPEND ONLY): from v0.45 to v0.47, 3 attribute nodes had become styles. They are
+  // attribute nodes again (stat chosen kept) and each style is a NEW node next to them. A hero who took one
+  // of them as a style (no stat chosen) gets the new style node too, if he has a point left. Nothing removed.
+  if ((s.v || 1) < 4) {
+    const GIVE = { v1g: "xs-mages-1", vs7: "xs-mages-2", v1c: "xs-soigneurs-1" };
+    s.chars.map((c) => [c, c.cls, "created"]).concat(s.gacha.map((g) => [g, (rosterById(g.rosterId) || {}).cls, "gacha"])).forEach(([u, cls, kind]) => {
+      if (!cls || !Array.isArray(u.tree)) return;
+      Object.entries(GIVE).forEach(([anchor, leaf]) => {
+        const pts = TREE.points({ cls, level: u.level, kind, awaken: u.awaken });
+        if (u.tree.includes(anchor) && !(u.attrs && u.attrs[anchor]) && !u.tree.includes(leaf) && TREE.byId[leaf] && TREE.allowed(cls, TREE.byId[leaf]) && u.tree.length < pts) u.tree.push(leaf);
+      });
+    });
   }
   s.chars.forEach((c) => fixTree(c, c.cls, "created"));
   s.gacha.forEach((g) => { const e = rosterById(g.rosterId); if (e) fixTree(g, e.cls, "gacha"); });

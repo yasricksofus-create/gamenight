@@ -10,7 +10,7 @@
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.GMNews = api;
 })(typeof self !== "undefined" ? self : this, function () {
-  const VERSION = "0.48";
+  const VERSION = "0.49";
 
   const TAGS = {
     new: { label: "Nouveau", color: "#6c78d6" },
@@ -22,6 +22,15 @@
   };
 
   const LOG = [
+    {
+      v: "0.49", date: "2026-12-03", title: "Arbre : rien ne t'est enlevé",
+      items: [
+        { tag: "fix", text: "Les nœuds d'**attribut** qui étaient devenus des styles redeviennent des attributs, avec **la stat que tu avais choisie**." },
+        { tag: "new", text: "Les styles (Infusion de foudre, Pointes de foudre…) sont maintenant de **nouveaux nœuds** accrochés à côté : rien de ce que tu as pris ne change." },
+        { tag: "fix", text: "Si tu avais pris un de ces nœuds pour son style (Infusion de feu, Arme ensorcelée, Flamme purifiante), tu **gardes le style** : le nouveau nœud t'est donné." },
+        { tag: "qol", text: "Règle à partir de maintenant : les mises à jour de l'arbre ne font qu'**ajouter** des nœuds, jamais en changer ni en retirer." },
+      ],
+    },
     {
       v: "0.48", date: "2026-12-03", title: "Forge, Enchanteur, Mine et Gacha refaits",
       items: [

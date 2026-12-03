@@ -202,14 +202,31 @@ const findPassive = (name, fams, kind) => {
   const distFrom = (sec) => { const st = sec + "-start", dist = { [st]: 0 }, q = [st];
     for (let i = 0; i < q.length; i++) byId[q[i]].links.forEach((l) => { if (!(l in dist) && byId[l].kind !== "start") { dist[l] = dist[q[i]] + 1; q.push(l); } });
     return { dist, q }; };
+  // APPEND ONLY (rule since v0.49): a change to the tree never modifies or removes a node that exists;
+  // it only ADDS nodes. Each style here is a NEW node (id "xs-<sector>-<n>", fixed forever) hung on an
+  // attribute node of the layout (the "anchor", which stays exactly as it was). Add new lines at the END
+  // of STYLE_HOME only: the order decides the anchors and the ids.
+  const avgLen = (() => { let t = 0, k = 0; NODES.slice(0, 400).forEach((n) => n.links.forEach((l) => { const m = byId[l]; t += Math.hypot(n.x - m.x, n.y - m.y); k++; })); return t / Math.max(1, k); })();
+  const usedAnchor = new Set(), perSec = {};
   STYLE_HOME.forEach(([name, sec, want]) => {
     if (!STYLE_ALL[name] || !byId[sec + "-start"]) return;
     const { dist, q } = distFrom(sec);
     if (NODES.some((n) => n.name === name && n.style && dist[n.id] != null && dist[n.id] <= STYLE_NEAR)) return;
-    const n = q.map((id) => byId[id]).find((x) => x.attr && x.sector === sec && dist[x.id] >= want);
-    if (!n) return;
-    delete n.attr;
-    Object.assign(n, { kind: "notable", style: true, name, fx: STYLE_ALL[name], weapon: STYLE_WEAPON[name] || null });
+    const a = q.map((id) => byId[id]).find((x) => x.attr && x.sector === sec && dist[x.id] >= want && !usedAnchor.has(x.id));
+    if (!a) return;
+    usedAnchor.add(a.id);
+    perSec[sec] = (perSec[sec] || 0) + 1;
+    const id = "xs-" + sec + "-" + perSec[sec];
+    // position: away from the start, in the free spot around the anchor that is farthest from other nodes
+    const st = byId[sec + "-start"], base = Math.atan2(a.y - st.y, a.x - st.x), r = avgLen * 0.75;
+    let best = null;
+    [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2, -2, 2.6, -2.6, 3.14].forEach((da) => {
+      const x = a.x + Math.cos(base + da) * r, y = a.y + Math.sin(base + da) * r;
+      const near = Math.min(...NODES.map((m) => Math.hypot(m.x - x, m.y - y)));
+      if (!best || near > best.near + 0.5) best = { x, y, near };
+    });
+    const n = { id, kind: "notable", style: true, name, fx: STYLE_ALL[name], weapon: STYLE_WEAPON[name] || null, sector: a.sector, x: Math.round(best.x * 10) / 10, y: Math.round(best.y * 10) / 10, links: [a.id], fam: null, fam2: null, added: 1 };
+    NODES.push(n); byId[id] = n; a.links.push(id);
   });
 
   // a weapon notable must never cut the labyrinth for the other weapons: when it does (nodes the

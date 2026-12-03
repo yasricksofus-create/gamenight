@@ -564,6 +564,29 @@ const unit = (cls, lvl, extra) => R.makeUnit(Object.assign({ id: cls + lvl, name
     const one = T.bonus([two[0]]), both = T.bonus(two);
     assert.strictEqual(both.element, "foudre"); assert.deepStrictEqual(both.stats, one.stats);
   });
+  await test("tree APPEND ONLY: every node of tests/tree-snapshot.json still exists, same nature, same links (more allowed)", async () => {
+    // To add nodes: add them in lib/tree.js, then refresh the snapshot (node tools/tree-snapshot.js).
+    // Never change or remove a node that is in the snapshot: players have taken it.
+    const T = SV.TREE, snap = require("./tests/tree-snapshot.json").nodes;
+    snap.forEach(([id, kind, attr, name, weapon, style, links]) => {
+      const n = T.byId[id]; assert.ok(n, "node removed: " + id);
+      assert.deepStrictEqual([n.kind, n.attr ? 1 : 0, n.name || "", n.weapon || "", n.style ? 1 : 0], [kind, attr, name, weapon, style], "node changed: " + id);
+      links.forEach((l) => assert.ok(n.links.includes(l), "link removed: " + id + "-" + l));
+    });
+  });
+  await test("save v4: the 3 attribute nodes are attributes again; who took one as a style gets the new style node; nothing removed", async () => {
+    const t0 = Date.parse("2027-05-01T00:00:00Z");
+    const s = SV.normalize(SV.emptySave(t0), t0);
+    SV.grantUnit(s, SV.rosterById("g801"), t0); SV.grantUnit(s, SV.rosterById("g502"), t0);
+    const [a, b] = s.gacha; a.level = b.level = 60;
+    const path = ["v1i", "v1j", "vt", "v1g"];
+    a.tree = path.slice(); a.attrs = {}; b.tree = path.slice(); b.attrs = { v1g: "mag" };
+    s.v = 3;
+    const s2 = SV.normalize(JSON.parse(JSON.stringify(s)), t0);
+    assert.ok(SV.TREE.byId.v1g.attr, "v1g is an attribute node again");
+    assert.deepStrictEqual(s2.gacha[0].tree, path.concat("xs-mages-1"), "took it as a style -> gets the style node");
+    assert.deepStrictEqual(s2.gacha[1].tree, path, "had chosen a stat -> keeps it, nothing added");
+  });
   await test("tree start: another start is saved, shown on the phone (view) and used for paths; locked once the tree has a node", async () => {
     const t0 = Date.parse("2027-05-01T00:00:00Z");
     const s = SV.normalize(SV.emptySave(t0), t0);

@@ -96,7 +96,14 @@ Chaque erreur signalée ou trouvée est notée ici : ce qu'on voyait, pourquoi �
 - **Correction** : nouveau style « Infusion de foudre », et chaque secteur a ses styles placés près de son départ (`STYLE_HOME` dans `lib/tree.js`). Deux copies d'un même style comptent une seule fois. Test ajouté : chaque classe a un style Foudre à 10 points ou moins.
 - **Règle** : une famille qui dépend d'un élément doit avoir une source de cet élément accessible à toutes les classes.
 
-### 15. Erreurs plus anciennes (novembre)
+### 15. Des nœuds déjà pris changeaient de nature (v0.45 → v0.48)
+- **Ce qu'on voyait** : des nœuds d'attribut déjà pris par des joueurs (ex. +PV) devenaient des styles. Le joueur perdait la stat choisie, et son élément pouvait changer sans qu'il le sache.
+- **Cause** : pour placer les styles, je transformais des nœuds existants au lieu d'en ajouter.
+- **Correction (v0.49)** : les 20 nœuds sont redevenus des attributs, et les styles sont de **nouveaux** nœuds (`xs-…`) accrochés à côté. La sauvegarde v4 donne le nouveau nœud à ceux qui avaient pris l'ancien pour son style. J'ai vérifié sur les vraies sauvegardes qu'aucun nœud n'est retiré.
+- **Règle (demandée par Diddy)** : l'arbre est en **ajout seulement**. Le test « tree APPEND ONLY » compare l'arbre à `tests/tree-snapshot.json` et échoue si un nœud est changé ou retiré. Après avoir AJOUTÉ des nœuds : `node tools/tree-snapshot.js`.
+- **Comment vérifier les joueurs** : la base Neon garde 6 h d'historique. Une branche créée à une heure passée permet de comparer les arbres avant et après.
+
+### 16. Erreurs plus anciennes (novembre)
 - La Glace ne faisait pas vraiment rater les ennemis.
 - Les textes des éléments étaient faux.
 - On pouvait lancer une carte sans équipe.

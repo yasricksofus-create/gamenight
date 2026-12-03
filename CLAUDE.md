@@ -16,6 +16,7 @@ graphify path "ultimate()" "makeReport()"
 Après une grosse modification, relancer `graphify update .` pour garder la carte à jour.
 
 ## Règles du projet
+- **Arbre de Gacha MAX : ajout seulement.** Ne jamais modifier ni retirer un nœud existant (les joueurs l'ont pris). Ajouter de nouveaux nœuds, puis `node tools/tree-snapshot.js`. Le test « tree APPEND ONLY » le vérifie.
 - **Lire `ERREURS.md` avant de modifier le code** : erreurs déjà rencontrées, leurs causes et la liste de vérification avant chaque envoi. Y ajouter chaque nouveau bug corrigé.
 - Moteur générique (server.js, engine/, public/js/) séparé des jeux (games/<jeu>/). Un jeu = server.js avec handle() + écrans client avec render().
 - Tests : `node test-gachamax.js`, `node test-games.js`, `node test-engine.js` avant chaque envoi.
