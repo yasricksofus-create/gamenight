@@ -113,5 +113,150 @@ window.ARN = (function () {
     lk.rel = "stylesheet"; lk.href = "https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap";
     document.head.appendChild(lk);
   }
-  return { esc, art, miss, family, upgrade, play };
+  // ======================================================================
+  // BATTLE VIEW, shared by the TV and the phones (each phone shows the whole fight, in landscape).
+  //   const B = ARN.battle(el, { mySide, me, compact })   el = an empty box
+  //   B.set(battle)                       draw the field (units, HP)
+  //   B.push(events, battle)              animate the events of one action, then update
+  //   B.aim(uids, onPick) / B.aim(null)   make these units tappable (choose a target)
+  //   B.turn(uid)                         highlight the unit whose turn it is
+  // My side (mySide) is drawn on the LEFT, facing right. Effects stay inside the field.
+  // ======================================================================
+  const ELC = { feu: "#ff7a2f", glace: "#7fe0ff", foudre: "#ffe14a", poison: "#8de04f", sacre: "#fff3b0", ombre: "#b06bff" };
+  const STN = { burn: "🔥", poison: "☠", bleed: "🩸", freeze: "❄", chill: "🧊", shock: "⚡", curse: "☾", stun: "💫", taunt: "🛡", rage: "💢", mark: "◎", weak: "↓", brittle: "✦", slow: "🐌", fort: "🛡" };
+  const HIT = { sword: "hit-sword", dagger: "hit-sword", lance: "hit-lance", axe: "hit-axe", bow: "hit-bow", tome: "hit-magic", staff: "hit-magic", dark: "hit-magic" };
+  const cssId = (s) => String(s).replace(/[^a-zA-Z0-9_-]/g, "_");
+  function battle(el, o) {
+    o = o || {};
+    const mySide = o.mySide == null ? 0 : o.mySide;
+    let units = {}, B = null, queue = [], busy = false, aimCb = null, aimSet = null, turnUid = null;
+    const size = o.compact ? 46 : 84, bossSize = o.compact ? 64 : 110;
+    el.classList.add("arn-field-wrap");
+    el.innerHTML = `<div class="arn-field ${o.compact ? "compact" : ""}"><div class="arn-sidebox l"></div><div class="arn-mid"><b class="arn-round">Tour 1</b><span class="arn-log"></span></div><div class="arn-sidebox r"></div></div>`;
+    const field = el.querySelector(".arn-field"), log = el.querySelector(".arn-log"), roundEl = el.querySelector(".arn-round");
+    const box = (uid) => el.querySelector("#bu-" + cssId(uid));
+    const FX = (fn, ...a) => { if (window.GMFX) GMFX[fn](field, ...a); };
+    function card(u) {
+      const boss = !!u.boss, left = u.side === mySide;
+      const pct = Math.max(0, Math.round((u.hp / u.maxHp) * 100));
+      return `<button class="arn-bu ${u.alive ? "" : "ko"} ${boss ? "boss" : ""} ${left ? "mine" : "foe"}" id="bu-${cssId(u.uid)}" data-uid="${esc(u.uid)}" tabindex="-1">
+        ${art(u, boss ? bossSize : size, boss, { flip: left })}
+        <span class="arn-bi"><b>${esc(u.name)}</b><small class="arn-mut">${boss ? "Phase " + (u.boss.phase || 1) : esc(u.ownerName || u.className || "")}</small>
+        <span class="arn-bar ${boss ? "boss" : ""}"><i style="width:${pct}%"></i></span><small class="arn-hp">${u.hp} / ${u.maxHp}</small><span class="arn-st">${(u.st || []).map((k) => STN[k] || "").join("")}</span></span></button>`;
+    }
+    function side(list, cls) {
+      const front = list.filter((u) => u.row !== "back"), back = list.filter((u) => u.row === "back");
+      // front row toward the middle of the screen
+      const col = (arr) => `<div class="arn-col">${arr.map(card).join("")}</div>`;
+      return cls === "l" ? (back.length ? col(back) : "") + col(front) : col(front) + (back.length ? col(back) : "");
+    }
+    function draw() {
+      if (!B) return;
+      const all = B.units;
+      el.querySelector(".arn-sidebox.l").innerHTML = side(all.filter((u) => u.side === mySide), "l");
+      el.querySelector(".arn-sidebox.r").innerHTML = side(all.filter((u) => u.side !== mySide), "r");
+      roundEl.textContent = "Tour " + B.round;
+      upgrade(el); paintAim(); paintTurn();
+      el.querySelectorAll(".arn-bu").forEach((b) => { b.onclick = () => { if (aimCb && aimSet && aimSet.includes(b.dataset.uid)) aimCb(b.dataset.uid); }; });
+    }
+    function paintAim() { el.querySelectorAll(".arn-bu").forEach((b) => b.classList.toggle("aim", !!(aimSet && aimSet.includes(b.dataset.uid)))); field.classList.toggle("aiming", !!aimSet); }
+    function paintTurn() { el.querySelectorAll(".arn-bu").forEach((b) => b.classList.toggle("turn", b.dataset.uid === turnUid)); }
+    function refresh(uid) {
+      const u = units[uid], b = box(uid); if (!u || !b) return;
+      b.querySelector(".arn-bar>i").style.width = Math.max(0, Math.round((u.hp / u.maxHp) * 100)) + "%";
+      b.querySelector(".arn-hp").textContent = u.hp + " / " + u.maxHp;
+      b.classList.toggle("ko", !u.alive);
+    }
+    const pop = (uid, text, color, big) => { const b = box(uid); if (!b) return; const p = document.createElement("span"); p.className = "arn-pop" + (big ? " crit" : ""); p.textContent = text; if (color) p.style.color = color; b.appendChild(p); setTimeout(() => p.remove(), 900); };
+    const name = (uid) => (units[uid] ? units[uid].name : "?");
+    function banner(text) { if (!text) return; const b = document.createElement("div"); b.className = "arn-fban"; b.textContent = text; field.appendChild(b); setTimeout(() => b.remove(), 1600); }
+    function sound(e) {
+      if (!window.GMSfx || o.mute) return;
+      const p = (n, x) => GMSfx.play(n, x);
+      if (e.t === "attack") { if (e.chain) return p("el-foudre", { vol: 0.6 }); if (e.thorns) return; if (!e.hit) return p("miss", { vol: 0.6 }); if (e.crit) p("crit", { vol: 0.9 });
+        if (e.el && ELC[e.el]) return p("el-" + e.el, { vol: 0.8 }); const a = units[e.a] || {}; return p(a.boss || a.cls === "monster" ? "hit-monster" : HIT[a.weaponType] || "hit-sword", { vol: 0.8 }); }
+      if (e.t === "heal" && !e.leech) return p("heal", { vol: 0.7 });
+      if (e.t === "ko") return p((units[e.u] || {}).side === mySide ? "ko-hero" : "ko-monster");
+      if (e.t === "skill") return p(e.sid ? "sk-" + e.sid : "skill", { vol: 0.85, fallback: "skill" });
+      if (e.t === "combo") return p("combo");
+      if (e.t === "phase") return p("boss-phase", { exact: true });
+      if (e.t === "end") return p(e.winner === mySide ? "victory" : "defeat", { exact: true });
+    }
+    function step() {
+      if (busy) return;
+      const e = queue.shift();
+      if (!e) { if (B) { B.units.forEach((u) => { const x = units[u.uid]; if (x) { x.hp = u.hp; x.alive = u.alive; x.st = u.st; } }); B.units.forEach((u) => { const b = box(u.uid); if (b) { b.querySelector(".arn-st").textContent = (u.st || []).map((k) => STN[k] || "").join(""); refresh(u.uid); } }); } return; }
+      busy = true; let wait = 40;
+      sound(e);
+      if (e.t === "round") roundEl.textContent = "Tour " + e.n;
+      else if (e.t === "attack") {
+        const a = box(e.a), d = box(e.d);
+        if (a) { a.classList.add("act"); setTimeout(() => a.classList.remove("act"), 260); play(a, "attack"); }
+        if (units[e.d]) units[e.d].hp = e.hp;
+        if (d && e.hit) { d.classList.add("hit"); setTimeout(() => d.classList.remove("hit"), 300); play(d, "hurt"); }
+        pop(e.d, e.hit ? (e.crit ? "CRIT " : "") + "-" + e.dmg : "Raté", e.hit ? ELC[e.el] : "#a39fcc", e.crit);
+        if (e.hit && e.dmg > 0) { if (e.chain) FX("bolt", a, d); else FX("hit", d, e.thorns ? "phys" : e.el, e.crit || e.weak > 1); if (e.crit) FX("shake", false); }
+        refresh(e.d);
+        log.textContent = `${name(e.a)} → ${name(e.d)}${e.hit ? " : " + e.dmg + (e.crit ? " (critique !)" : "") : " : raté"}`;
+        wait = 140;
+      } else if (e.t === "heal") { if (units[e.d]) units[e.d].hp = e.hp; play(box(e.a), "cast"); pop(e.d, "+" + e.amount, "#5fd36a"); refresh(e.d); FX("heal", box(e.d)); if (!e.leech) log.textContent = `${name(e.a)} soigne ${name(e.d)} (+${e.amount})`; wait = 110; }
+      else if (e.t === "ko") { FX("ko", box(e.u)); if (units[e.u]) units[e.u].alive = false; play(box(e.u), "death"); refresh(e.u); log.textContent = `${name(e.u)} est K.O. !`; wait = 200; }
+      else if (e.t === "skill") { FX("ring", box(e.a), "#ffe14a", 40, 3); play(box(e.a), "cast"); banner(e.name + " !"); log.textContent = `${name(e.a)} : ${e.name}`; wait = 260; }
+      else if (e.t === "dot") { FX("dot", box(e.u), e.s); if (units[e.u]) units[e.u].hp = e.hp; pop(e.u, (STN[e.s] || "") + "-" + e.dmg, "#d6b0ff"); refresh(e.u); wait = 90; }
+      else if (e.t === "status") { pop(e.u, STN[e.s] || e.s, "#d6b0ff"); }
+      else if (e.t === "skip") { pop(e.u, e.s === "freeze" ? "Gelé !" : "Étourdi !", "#a39fcc"); log.textContent = `${name(e.u)} ne peut pas agir.`; wait = 120; }
+      else if (e.t === "phase") { FX("flash", "#ff2040"); FX("shake", true); banner(e.text || "Phase " + e.phase); wait = 300; }
+      else if (e.t === "special") { banner(e.text); wait = 220; }
+      else if (e.t === "combo") { FX("ring", box(e.d), "#ff8ad8", 60, 4); FX("flash", "#ff8ad8"); banner("COMBO : " + e.name + " !"); wait = 250; }
+      else if (e.t === "shield") { if (e.up) FX("ring", box(e.u), "#7fe0ff", 70, 4); else if (e.hp <= 0) FX("shake", true); }
+      else if (e.t === "summon" && e.u) { units[e.u.uid] = Object.assign({ alive: true, st: [] }, e.u); if (B) { B.units.push(units[e.u.uid]); draw(); } }
+      else if (e.t === "end") { banner(e.winner === mySide ? "Victoire !" : "Défaite…"); if (e.winner === mySide) FX("confetti"); }
+      setTimeout(() => { busy = false; step(); }, o.fast ? 20 : wait);
+    }
+    return {
+      set(b) { B = b; units = {}; b.units.forEach((u) => { units[u.uid] = Object.assign({}, u); }); draw(); },
+      push(events, b) { if (!B) this.set(b); else { B = b; b.units.forEach((u) => { if (!units[u.uid]) { units[u.uid] = Object.assign({}, u); draw(); } }); } events.forEach((e) => queue.push(e)); step(); },
+      aim(list, cb) { aimSet = list && list.length ? list.slice() : null; aimCb = cb || null; paintAim(); },
+      turn(uid) { turnUid = uid || null; paintTurn(); },
+      busy: () => busy || queue.length > 0,
+      units: () => units,
+    };
+  }
+  if (!document.getElementById("arn-css2")) {
+    const st2 = document.createElement("style"); st2.id = "arn-css2";
+    st2.textContent = `
+.arn-field-wrap{position:relative}
+.arn-field{position:relative;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:240px;padding:8px;overflow:hidden;
+  background:#0b0914 url("/games/gachamax/ui/dungeon-bg.png") center bottom/auto 100% repeat-x;image-rendering:pixelated;border:2px solid #000;box-shadow:0 0 0 2px #6b4a1f}
+.arn-sidebox{display:flex;gap:6px;align-items:center;flex:1 1 0;min-width:0}
+.arn-sidebox.l{justify-content:flex-start}.arn-sidebox.r{justify-content:flex-end}
+.arn-col{display:grid;grid-template-rows:repeat(4,auto);grid-auto-flow:column;gap:5px;min-width:0;align-content:center}
+.arn-mid{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:4px;max-width:28%;text-align:center}
+.arn-round{color:#f3d58a;font-size:.65rem}
+.arn-log{font-size:.5rem;color:#d8d4ff;min-height:2.4em;line-height:1.5}
+.arn-bu{position:relative;display:flex;align-items:center;gap:6px;padding:4px 6px;background:rgba(10,8,20,.82);border:2px solid #2c2850;color:#eeeaff;text-align:left;cursor:default;font:inherit;min-width:0;max-width:240px;transition:transform .15s,opacity .4s,filter .4s}
+.arn-bu.foe{flex-direction:row-reverse;text-align:right}
+.arn-bu .arn-bi{display:flex;flex-direction:column;min-width:0;width:110px}
+.arn-bu b{font-size:.55rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.arn-bu small{font-size:.45rem}
+.arn-bu .arn-bar{width:100%}
+.arn-bu .arn-st{font-size:.6rem;min-height:.9em}
+.arn-bu.boss .arn-bi{width:160px}
+.arn-bu.ko{opacity:.3;filter:grayscale(1)}
+.arn-bu.act{transform:scale(1.06);border-color:#e0b04a}
+.arn-bu.hit{animation:arnShake .3s}
+.arn-bu.turn{border-color:#5fd36a;box-shadow:0 0 0 2px #1d5a2a,0 0 16px rgba(95,211,106,.55)}
+.arn-field.aiming .arn-bu{opacity:.45}
+.arn-field.aiming .arn-bu.turn{opacity:1}
+.arn-field.aiming .arn-bu.aim{opacity:1;cursor:pointer;border-color:#ffd24a;box-shadow:0 0 0 2px #6b4a1f,0 0 14px rgba(255,210,74,.7);animation:arnAim 1s ease-in-out infinite}
+@keyframes arnAim{50%{transform:translateY(-3px)}}
+.arn-fban{position:absolute;left:50%;top:10%;transform:translateX(-50%);z-index:20;padding:6px 14px;background:#2a1030;border:2px solid #e0b04a;color:#fff;font-size:.7rem;white-space:nowrap;animation:arnBan 1.6s ease forwards;pointer-events:none}
+.arn-field.compact .arn-bu .arn-bi{width:78px}
+.arn-field.compact .arn-bu b{font-size:.45rem}
+.arn-field.compact .arn-bu small{font-size:.38rem}
+.arn-field.compact{min-height:0;height:100%}
+.arn-field .gmfx-cut,.arn-field .gmfx-flash{position:absolute}`;
+    document.head.appendChild(st2);
+  }
+  return { esc, art, miss, family, upgrade, play, battle };
 })();

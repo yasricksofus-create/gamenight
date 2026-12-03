@@ -269,6 +269,10 @@
 .gm-portov{display:flex;align-items:center;justify-content:center;cursor:zoom-out}.gm-portov img{width:min(92vw,92vh,768px);image-rendering:pixelated;border:3px solid #fff;border-radius:6px;box-shadow:0 0 30px rgba(190,140,255,.7)}
 .gm-rv-roles{display:flex;gap:6px;justify-content:center;margin-top:8px}.gm-rv-roles .gm-role{font-size:.55rem!important}
 .gm-role{padding:1px 6px;border:1px solid;border-radius:5px;font-size:.45rem!important}
+.gm-num{color:#ffe08a;font-weight:700;white-space:nowrap}
+.gm-trig{color:#9fd0ff}
+.gm-con{color:#ff9a9a}
+.gm-skills b,.gm-asc-n>b,.gm-cxrow>b{color:#f3d58a}
 .gm-sp .gm-sprow{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px;margin-top:6px}
 .gm-sp .gm-sprow span{display:flex;align-items:center;gap:4px;padding:2px 4px 2px 8px;border:1px solid var(--line);border-radius:10px;font-size:.55rem}
 .gm-sp .gm-sprow span b{margin-right:auto}
@@ -1084,7 +1088,7 @@ body.mini .gm-snd input{display:none}
     const list = (R.SKILLS && R.SKILLS[R.familyOf(u.cls)]) || [];
     if (!list.length) return "";
     const open = R.skillsFor(u.cls, u.level).map((x) => x.i);
-    return `<div class="gm-skills">${list.map((sk, i) => `<div class="${open.includes(i) ? "" : "locked"}">${sk.icon ? `<img class="gm-skico" src="${ui(sk.icon)}" alt="">` : ""}<b>${esc(sk.name)}</b>${open.includes(i) ? "" : ` <span class="gm-mut">(niveau ${sk.lvl})</span>`}<br><span class="gm-mut">${esc(R.skillText(sk, u.stats, u.might))}</span></div>`).join("")}</div>`;
+    return `<div class="gm-skills">${list.map((sk, i) => `<div class="${open.includes(i) ? "" : "locked"}">${sk.icon ? `<img class="gm-skico" src="${ui(sk.icon)}" alt="">` : ""}<b>${esc(sk.name)}</b>${open.includes(i) ? "" : ` <span class="gm-mut">(niveau ${sk.lvl})</span>`}<br><span class="gm-mut">${rich(R.skillText(sk, u.stats, u.might))}</span></div>`).join("")}</div>`;
   }
   // ASCENDANCE v2 (data/ascend.js): Épreuve, choice between the 2 of the group, then 4 branches
   // (notable -> notable -> one of two), 2 points per notable, 2 points per Épreuve (8 max)
@@ -1102,7 +1106,7 @@ body.mini .gm-snd input{display:none}
       const cur = A.find((x) => x.id === a.id), took = (id) => a.nodes.includes(id), has = (b, sl) => took(`${cur.id}-${b}-${sl}`);
       const can = (n) => !took(n.id) && a.used + n.cost <= a.points && (n.slot === 0 || (n.slot === 1 ? has(n.branch, 0) : has(n.branch, 1) && !has(n.branch, n.slot === 2 ? 3 : 2)));
       const node = (n) => { const p = pas(n.passive), t = took(n.id), c = can(n);
-        return `<div class="gm-asc-n ${t ? "on" : ""}"><b>${esc(p.name)}</b> <span class="gm-mut">(${n.cost} pt)</span><br><span class="gm-mut">${esc(p.text)}</span>${t ? "" : `<div class="gm-row"><button class="gm-btn ${c ? "gold" : "alt"}" data-asctake="${u.id}" data-node="${n.id}" ${c ? "" : "disabled"}>Prendre</button></div>`}</div>`; };
+        return `<div class="gm-asc-n ${t ? "on" : ""}"><b>${esc(p.name)}</b> <span class="gm-mut">(${n.cost} pt)</span><br><span class="gm-mut">${rich(p.text)}</span>${t ? "" : `<div class="gm-row"><button class="gm-btn ${c ? "gold" : "alt"}" data-asctake="${u.id}" data-node="${n.id}" ${c ? "" : "disabled"}>Prendre</button></div>`}</div>`; };
       body = `<b>${esc(cur.name)}</b> <span class="gm-mut">· ${esc(cur.role)} · ${a.used}/${a.points} point(s)</span>
         <div class="gm-asc-b">${cur.branches.map((bn, b) => { const ns = cur.nodes.filter((n) => n.branch === b).sort((x, y) => x.slot - y.slot);
           return `<div class="gm-asc-br"><b class="gm-mut">${esc(bn)}</b>${node(ns[0])}<div class="gm-asc-ar">▼</div>${node(ns[1])}<div class="gm-asc-ar">▼ l'un OU l'autre</div>${node(ns[2])}${node(ns[3])}</div>`; }).join("")}</div>
@@ -1142,7 +1146,7 @@ body.mini .gm-snd input{display:none}
         ${D.parts.slice(0, 8).map(([k, v]) => `<div class="gm-dr"><span>${esc(k)}</span><i style="width:${Math.max(2, Math.round((v / dTotal) * 100))}%"></i><span class="num">${Math.round((v / dTotal) * 100)} %</span></div>`).join("")}</div>` : ""}`;
     return `<div class="gm-build"><b>Build</b> ${window.GMTuto ? `<button class="gm-sndbtn" data-tutob="build" title="Comment marchent les builds ?">❔</button>` : ""} <span class="gm-mut">· ${Object.keys(power).length} passif(s) · ${Object.entries(bySrc).map(([k, n]) => (SRC[k] || k) + " " + n).join(" · ")}</span>
       <div class="fams">${fams.map(([f, n]) => { const F = P.families[f]; return F ? `<span class="fam"><img class="gm-elico" src="${ui(F.icon)}" alt="" onerror="this.remove()"><b style="color:${F.color}">${esc(F.name)}</b>${pip(n, F.color)}</span>` : ""; }).join("")}</div>
-      <details><summary class="gm-mut">Voir les passifs</summary>${Object.entries(power).map(([id, k]) => { const p = P.list[id]; const F = P.families[p.fam[0]] || {}; return `<div>${pLink(id, p.name, F.color)}${k > 1.05 ? ` <span class="gm-pw">×${String(Math.round(k * 10) / 10).replace(".", ",")}</span>` : ""} : <span class="gm-mut">${k > 1.05 ? scaleText(p.text, k) : kw(p.text)}</span></div>`; }).join("")}</details>
+      <details><summary class="gm-mut">Voir les passifs</summary>${Object.entries(power).map(([id, k]) => { const p = P.list[id]; const F = P.families[p.fam[0]] || {}; return `<div>${pLink(id, p.name, F.color)}${k > 1.05 ? ` <span class="gm-pw">×${String(Math.round(k * 10) / 10).replace(".", ",")}</span>` : ""} : <span class="gm-mut">${k > 1.05 ? scaleText(p.text, k) : rich(p.text)}</span></div>`; }).join("")}</details>
       ${combosHtml(u)}
       ${dummyHtml}</div>`;
   }
@@ -1176,7 +1180,7 @@ body.mini .gm-snd input{display:none}
     if (!secs.length) return `<div class="gm-mast"><b>Maîtrises</b> <span class="gm-mut">· prends ${M.at[0]} notables d'une même famille pour en ouvrir une (les ponts comptent pour leurs 2 familles).</span></div>`;
     return `<div class="gm-mast"><b>Maîtrises</b>${secs.map((sec) => `<div class="gm-masts"><b style="color:${famOf(sec).color}">${esc(M.names[sec])}</b> <span class="gm-mut">${cnt[sec]} notable(s) · paliers à ${M.at.join(" / ")}</span>
       ${M.list[sec].map((opts, t) => { const key = sec + "-" + t, isOpen = open.includes(key), pick = (u.masteries || {})[key];
-        return `<div class="gm-mrow ${isOpen ? "" : "lock"}"><span class="gm-mut">${isOpen ? "Palier " + (t + 1) : "🔒 " + M.at[t]}</span>${opts.map((txt, i) => `<button class="gm-mopt ${pick === i ? "on" : ""}" ${isOpen ? `data-mast="${key}" data-u="${u.id}" data-c="${i}"` : "disabled"}>${esc(txt)}</button>`).join("")}</div>`; }).join("")}</div>`).join("")}</div>`;
+        return `<div class="gm-mrow ${isOpen ? "" : "lock"}"><span class="gm-mut">${isOpen ? "Palier " + (t + 1) : "🔒 " + M.at[t]}</span>${opts.map((txt, i) => `<button class="gm-mopt ${pick === i ? "on" : ""}" ${isOpen ? `data-mast="${key}" data-u="${u.id}" data-c="${i}"` : "disabled"}>${rich(txt)}</button>`).join("")}</div>`; }).join("")}</div>`).join("")}</div>`;
   }
   const mastToPick = (u) => (u.mastery && u.mastery.open || []).filter((k) => !((u.masteries || {})[k] >= 0)).length;
   // the 2 main families of a hero's build, as little pills
@@ -1205,7 +1209,7 @@ body.mini .gm-snd input{display:none}
       const st = u.stats;
       body = `<div class="gm-stats">${R.STATS.map((k) => `<span title="${esc(STAT_HELP[k])}">${R.STAT_NAMES[k].slice(0, 3)} <b>${st[k]}</b></span>`).join("")}</div>
         ${skillsHtml(u)}
-        ${u.wskill ? `<div class="gm-skills"><div class="wsk">${u.wskill.icon ? `<img class="gm-skico" src="${ui(u.wskill.icon)}" alt="">` : ""}<b>${esc(u.wskill.name)}</b> <span class="gm-mut">(arme)</span><br><span class="gm-mut">${esc(u.wskill.text)}</span></div></div>` : ""}
+        ${u.wskill ? `<div class="gm-skills"><div class="wsk">${u.wskill.icon ? `<img class="gm-skico" src="${ui(u.wskill.icon)}" alt="">` : ""}<b>${esc(u.wskill.name)}</b> <span class="gm-mut">(arme)</span><br><span class="gm-mut">${rich(u.wskill.text)}</span></div></div>` : ""}
         <details class="gm-help"><summary>À quoi servent les stats ?</summary>${R.STATS.map((k) => `<div>${esc(STAT_HELP[k])}</div>`).join("")}</details>
         ${u.canPromote ? `<div class="gm-row">${u.promos.map((p) => `<button class="gm-btn gold" data-promote="${u.id}" data-to="${p}">→ ${esc(R.classInfo(p).name)}</button>`).join("")}</div>` : ""}
         ${u.statPoints > 0 ? `<div class="gm-card gm-sp"><b>Points de stats</b> <span class="gm-mut">${u.spFree} libre(s) / ${u.statPoints} · 1 par niveau après 100 · +2 (PV +5) par point</span>
@@ -1407,7 +1411,7 @@ body.mini .gm-snd input{display:none}
     const onPath = new Set(path || []);
     ov.querySelector(".gm-tname").innerHTML = `<b>${esc(u.name)}</b><br><span class="gm-mut">${u.treeFree} point(s) libre(s) / ${u.treePoints}</span>`;
     // the drawing is rebuilt only when something changed (it is big)
-    const key = u.tree.join(",") + "|" + u.treeFree + "|" + treeSel + "|" + treeSearch + "|" + JSON.stringify(u.aff || {});
+    const key = u.treeSector + "|" + u.tree.join(",") + "|" + u.treeFree + "|" + treeSel + "|" + treeSearch + "|" + JSON.stringify(u.aff || {});
     if (key !== treeKey) {
       treeKey = key;
       let dim = "", gold = "", wpath = "";
@@ -1472,20 +1476,22 @@ body.mini .gm-snd input{display:none}
     else if (sel) {
       const n = path ? path.length : 0;
       const fams = sel.fam ? ` · <span style="color:${sel.fam.color}">${esc(sel.fam.name)}</span>${sel.fam2 ? ` + <span style="color:${sel.fam2.color}">${esc(sel.fam2.name)}</span> (pont : compte pour les 2)` : ""}` : "";
-      html = `<b style="color:${col(sel)}">${esc(sel.kind === "small" ? (sel.attr ? "Attribut" : sel.fam ? sel.fam.name : "Petit nœud") : sel.kind === "start" ? D.sectors[sel.sec].name : sel.name)}</b> <span class="gm-mut">· ${kindName[sel.kind]}${sel.style ? " · change ton style" : ""}</span>${fams}<br>${esc(sel.text || (sel.i === start ? "Ton point de départ." : "Départ d'une autre classe."))}
+      html = `<b style="color:${col(sel)}">${esc(sel.kind === "small" ? (sel.attr ? "Attribut" : sel.fam ? sel.fam.name : "Petit nœud") : sel.kind === "start" ? D.sectors[sel.sec].name : sel.name)}</b> <span class="gm-mut">· ${kindName[sel.kind]}${sel.style ? " · change ton style" : ""}</span>${fams}<br>${sel.kind === "start" ? esc(sel.i === start ? "Ton point de départ." : "Un autre point de départ : tu peux commencer ton arbre d'ici.") : rich(sel.text)}
         ${owned.has(sel.i) && sel.attr ? `<br><span class="gm-mut">Choisi : <b>${esc(STAT_LABEL[(u.attrs || {})[sel.id] || "hp"])}</b> ${((u.attrs || {})[sel.id] || "hp") === "hp" ? "+15" : "+8"}</span>` : ""}
         ${owned.has(sel.i) && sel.socket ? jewelPicker(u, sel) + `<div class="gm-row"><span class="gm-mut">Affinité :</span><select class="gm-sel" id="gm-taff"><option value="">— aucune —</option>${D.families.map((f) => `<option value="${f.id}" ${(u.aff || {})[sel.id] === f.id ? "selected" : ""}>${esc(f.name)}</option>`).join("")}</select><span class="gm-mut">ses ${D.affinity.max} notables pris les plus proches comptent aussi pour cette famille (maîtrises)</span></div>` : ""}
         ${!owned.has(sel.i) && path && path.some((i) => D.nodes[i].attr) ? `<div class="gm-row"><span class="gm-mut">${path.filter((i) => D.nodes[i].attr).length} nœud(s) d'attribut sur le chemin :</span><select class="gm-sel" id="gm-tstat">${R.STATS.map((k) => `<option value="${k}" ${k === treeStat ? "selected" : ""}>${esc(STAT_LABEL[k])} ${k === "hp" ? "+15" : "+8"}</option>`).join("")}</select></div>` : ""}
         <div class="gm-row">${owned.has(sel.i) ? `<span class="gm-mut">${sel.i === start ? "Départ" : "✓ Pris"}</span>`
           : path ? `<button class="gm-btn gold" id="gm-ttake" ${n <= u.treeFree ? "" : "disabled"}>Prendre (${n} point${n > 1 ? "s" : ""})</button>${n > u.treeFree ? `<span class="gm-mut">Il te manque ${n - u.treeFree} point(s).</span>` : ""}`
+          : sel.kind === "start" ? (u.tree.length ? `<span class="gm-mut">Pour partir d'ici : réinitialise d'abord ton arbre (bouton en bas de la fiche).</span>` : `<button class="gm-btn gold" id="gm-tstart">Commencer mon arbre ici</button>`)
           : !nodeAllowed(sel) ? `<span style="color:var(--bad)">Réservé : ${esc(D.weapons[sel.weapon] || sel.weapon)}. Ton arme : ${esc(D.weapons[treeWeapon] || "?")}.</span>`
           : `<span class="gm-mut">On ne peut pas le prendre.</span>`}</div>`;
-    } else html = `<span class="gm-mut">Glisse pour te déplacer, pince ou +/− pour zoomer. Touche un nœud : le chemin s'affiche. Chaque zone est une famille de passifs ; les PONTS (anneau de 2 couleurs) comptent pour 2 familles. 1 point par niveau, ${D.pointCap} max.${treeSearch ? ` · ${hits} résultat(s)` : ""}</span>
+    } else html = `<span class="gm-mut">Glisse pour te déplacer, pince ou +/− pour zoomer. Touche un nœud : le chemin s'affiche. Chaque zone est une famille de passifs ; les PONTS (anneau de 2 couleurs) comptent pour 2 familles. 1 point par niveau, ${D.pointCap} max. Tant que ton arbre est vide, touche un autre point de départ (cercle) pour commencer ailleurs.${treeSearch ? ` · ${hits} résultat(s)` : ""}</span>
         <div class="gm-tleg">${D.families.map((f) => `<span style="color:${f.color}">■ ${esc(f.name)}</span>`).join("")}<span>◐ pont : 2 familles</span><span>◆ clé de voûte</span><span>○ cerclé : +8 au choix</span><span>💎 Joyau : joyau + affinité</span><span>Nœuds d'arme : ${esc(D.weapons[treeWeapon] || "?")} seulement (les autres sont grisés)</span></div>`;
     const inf = ov.querySelector(".gm-tinfo");
     inf.innerHTML = html;
     const ts = inf.querySelector("#gm-tstat"); if (ts) ts.onchange = () => { treeStat = ts.value; };
     const tk = inf.querySelector("#gm-ttake"); if (tk) tk.onclick = () => send("treeTake", { id: u.id, node: sel.id, stat: treeStat });
+    const tst = inf.querySelector("#gm-tstart"); if (tst) tst.onclick = () => send("treeStart", { id: u.id, start: sel.id.replace(/-start$/, "") });
     const jp = inf.querySelector("#gm-tjewel"); if (jp) jp.onchange = () => send("socketJewel", { unitId: u.id, socket: sel.id, id: jp.value || null });
     const af = inf.querySelector("#gm-taff"); if (af) af.onchange = () => send("treeAff", { id: u.id, socket: sel.id, fam: af.value || null });
     const rs = inf.querySelector("#gm-treset");
@@ -1564,6 +1570,21 @@ body.mini .gm-snd input{display:none}
     const re = new RegExp("(^|[^\\wÀ-ÿ])(" + words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")(s|x)?(?![\\wÀ-ÿ])", "gi");
     return h.replace(re, (m, pre, w, pl) => { const key = words.find((x) => x.toLowerCase() === w.toLowerCase()); return `${pre}<u class="gm-kw" data-kw="${esc(key)}">${w}${pl || ""}</u>`; });
   }
+  // RICH TEXT: a passive / skill / node text with its important parts stand out:
+  // the trigger ("Au 1er tour :") in blue, numbers in gold, elements in their colour, the price
+  // ("mais ...") in red, keywords underlined (glossary). Works on already-escaped text.
+  const EL_COL = { "Feu": "#ff7a2f", "Glace": "#7fe0ff", "Foudre": "#ffe14a", "Poison": "#8de04f", "Sacré": "#fff3b0", "Sacrés": "#fff3b0", "Ombre": "#c9a0ff" };
+  function rich(text) {
+    let h = kw(text || "");
+    // trigger at the start, up to the first " :" (short clauses only)
+    h = h.replace(/^((?:NŒUD CLÉ|Au |Aux |Quand |Tous les |Toutes les |Chaque |Après |Avant |Sous |Avec |Une fois|Tuer |Frappé|À |Si |Tant que |Contre |Une élimination|Une compétence)[^:<]{0,70}) :/, '<span class="gm-trig">$1</span> :');
+    // the price of the effect
+    h = h.replace(/(,? mais )([^.<]*)/, '$1<span class="gm-con">$2</span>');
+    // numbers and elements, only outside of the tags
+    return h.split(/(<[^>]+>)/).map((part) => part.startsWith("<") ? part : part
+      .replace(/((?:[+−-]\s?)?\d+(?:[,.]\d+)?\s?%|×\s?\d+(?:,\d+)?|\d+(?:,\d+)?\s?×\s?(?:Force|Magie|Défense|Résistance|Vitesse|Technique|Chance|ta Défense|ta Résistance)|[+−]\s?\d+(?:,\d+)?(?=\s[A-Za-zÉéèêà])|\d+\s(?:tours?|charges?|doses?|cumuls?|fois|spectres?|PV)(?![\wÀ-ÿ]))/g, '<b class="gm-num">$1</b>')
+      .replace(/(^|[^\wÀ-ÿ])(Feu|Glace|Foudre|Poison|Sacrés?|Ombre)(?![\wÀ-ÿ])/g, (m, pre, w) => `${pre}<b style="color:${EL_COL[w]}">${w}</b>`)).join("");
+  }
   function kwBubble(el) {
     document.querySelectorAll(".gm-kwb").forEach((x) => x.remove());
     const G = CX() && CX().glossary; const t = G && G[el.dataset.kw]; if (!t) return;
@@ -1583,7 +1604,8 @@ body.mini .gm-snd input{display:none}
   // a passive name that opens its codex page
   const pLink = (id, label, color) => `<span class="gm-cxl" data-cx="${esc(id)}" style="${color ? "color:" + color : ""}">${esc(label)}</span>`;
   // numbers in % of a text, for a power k (the text is written for power 1)
-  const scaleText = (text, k) => esc(text).replace(/(\d+(?:[.,]\d+)?)(\s?%)/g, (m, n, pc) => { const v = parseFloat(n.replace(",", ".")); return `<b class="gm-scaled">${String(Math.round(v * k * 10) / 10).replace(".", ",")}${pc}</b>`; });
+  // a passive text with its % multiplied by the power k (gold = scaled)
+  const scaleText = (text, k) => rich(text).replace(/<b class="gm-num">([+−-]?\s?)(\d+(?:[.,]\d+)?)(\s?%)<\/b>/g, (m, sg, n, pc) => { const v = parseFloat(n.replace(",", ".")); return `<b class="gm-scaled">${sg}${String(Math.round(v * k * 10) / 10).replace(".", ",")}${pc}</b>`; });
   // every hero that has this passive: total power and the part of each source
   function holders(id) {
     const SRC = { arbre: "arbre", arme: "arme", armure: "armure", enchant: "enchant.", joyau: "joyau", ascendance: "ascendance", kit: "kit" };
@@ -1604,7 +1626,7 @@ body.mini .gm-snd input{display:none}
     return `<div class="gm-sheet gm-cx" style="border-color:${F.color || "#ffc94a"}"><i class="gm-grip"></i>
       <div class="gm-row" style="justify-content:space-between"><b class="gm-cxn" style="color:${F.color || "#fff"}">${esc(p.name)}</b>${sheet.prev ? '<button class="gm-sndbtn" data-cxback="1">← Retour</button>' : ""}</div>
       <div class="gm-ctags">${p.fam.map(famTag).join("")}<span class="gm-ctag t2">${esc(WHEN_TAG[c.when] || c.when || "")}</span><span class="gm-ctag t3">${esc(c.kind || "")}</span></div>
-      <div class="gm-cxbox">${kw(p.text)}</div>
+      <div class="gm-cxbox">${rich(p.text)}</div>
       <h4>Formule exacte</h4><ul class="gm-cxf">${c.formula.map((l) => `<li>${kw(l)}</li>`).join("")}</ul>
       ${H.length ? `<h4>Chez tes héros</h4>${H.map((h) => `<div class="gm-cxh"><b>${esc(h.u.name)}</b> <span class="gm-pw">×${String(Math.round(h.k * 10) / 10).replace(".", ",")}</span> <span class="gm-mut">(${esc(h.parts.join(" + "))})</span><br>${scaleText(p.text, h.k)}</div>`).join("")}` : '<p class="gm-mut">Aucun de tes héros ne l\'a encore.</p>'}
       <h4>Notes</h4><ul class="gm-cxf gm-mut">${(C.notes || []).map((n) => `<li>${kw(n)}</li>`).join("")}</ul>
@@ -1639,7 +1661,7 @@ body.mini .gm-snd input{display:none}
     const L = V.links || []; if (!L.length) return "";
     const n = L.filter((l) => l.id).length;
     return `<details class="gm-help gm-links"><summary>Liens d'équipe (${n}/${L.length} découverts)</summary>
-      ${L.map((l) => l.id ? `<div class="gm-link on">✨ <b>${esc(l.name)}</b><br><span class="gm-mut">${esc(l.text)}</span></div>` : `<div class="gm-link">❔ <b>???</b><br><span class="gm-mut">« ${esc(l.hint)} »</span></div>`).join("")}
+      ${L.map((l) => l.id ? `<div class="gm-link on">✨ <b>${esc(l.name)}</b><br><span class="gm-mut">${rich(l.text)}</span></div>` : `<div class="gm-link">❔ <b>???</b><br><span class="gm-mut">« ${esc(l.hint)} »</span></div>`).join("")}
       <p class="gm-mut">Certaines équipes s'accordent mieux que d'autres. À toi de trouver lesquelles.</p></details>`;
   }
   // BUILD COMBOS: which passive feeds which one, and what waits for something nobody gives

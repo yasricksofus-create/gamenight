@@ -243,24 +243,25 @@ function masteryFx(taken, chosen, aff) {
 
 // ---------- rules ----------
 const sectorOf = (cls) => CLASS_SECTOR[R.familyOf(cls)] || "guerriers";
-const startOf = (cls) => sectorOf(cls) + "-start";
+// the player may start from ANY of the 6 starts (u.treeStart, chosen while the tree is empty)
+const startOf = (cls, start) => (start && SECTORS.some((x) => x.id === start) ? start : sectorOf(cls)) + "-start";
 // 1 point per level, at most 100 (levels 101-150 give stat points instead, lib/save.js)
 function points(unit) { return Math.min(POINT_CAP, unit.level || 1); }
 // stat points: 1 per level above 100 (levels unlocked with fragments)
 function statPoints(unit) { return Math.max(0, (unit.level || 1) - POINT_CAP); }
-function canTake(cls, taken, id) {
+function canTake(cls, taken, id, start0) {
   const n = byId[id];
   if (!n || n.kind === "start" || taken.includes(id) || !allowed(cls, n)) return false;
-  const start = startOf(cls);
+  const start = startOf(cls, start0);
   return n.links.some((l) => l === start || taken.includes(l));
 }
 // shortest list of nodes to take to reach `id` (like PoE: click far away, the path is taken)
 // free: node ids that need no link (radius jewel "Fil d'espoir", lib/armor.js)
-function pathTo(cls, taken, id, free) {
+function pathTo(cls, taken, id, free, start) {
   const n = byId[id];
   if (!n || n.kind === "start" || taken.includes(id) || !allowed(cls, n)) return null;
   if (free && free.has(id)) return [id];
-  const owned = new Set(taken.concat([startOf(cls)]));
+  const owned = new Set(taken.concat([startOf(cls, start)]));
   // search from the target back toward what the unit owns; other classes' starts are walls
   const next = { [id]: null }, q = [id];
   while (q.length) {
@@ -275,9 +276,9 @@ function pathTo(cls, taken, id, free) {
   return null;
 }
 // keep only nodes that form a path from the start (old save, changed tree...)
-function clean(cls, taken, free) {
+function clean(cls, taken, free, start) {
   const want = new Set((taken || []).filter((id) => byId[id] && byId[id].kind !== "start" && allowed(cls, byId[id])));
-  const out = [], seen = new Set([startOf(cls)]), queue = [startOf(cls)];
+  const out = [], seen = new Set([startOf(cls, start)]), queue = [startOf(cls, start)];
   // free nodes (Fil d'espoir) count as linked; the tree can grow from them
   if (free) free.forEach((id) => { if (want.has(id) && !seen.has(id)) { seen.add(id); out.push(id); queue.push(id); } });
   while (queue.length) {

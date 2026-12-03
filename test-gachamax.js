@@ -851,6 +851,38 @@ const unit = (cls, lvl, extra) => R.makeUnit(Object.assign({ id: cls + lvl, name
     [h, p, side].forEach((s) => s.close());
   });
 
+  await test("arena v2: the fight is on the phone, played turn by turn (await -> act), the chef starts from the phone", async () => {
+    const h = client();
+    h.emit("host:createRoom", { gameId: "gachamax-arene" });
+    const { code } = await once(h, "room:created");
+    const p = client();
+    p.emit("player:join", { code, name: "Diddy" });
+    await once(p, "join:success");
+    p.emit("profile:login", { code: code1 }); await once(p, "profile:ok");
+    await wait(150);
+    h.emit("host:startGame");
+    let you = await once(p, "arene:you");
+    for (let i = 0; i < 5 && (!you.units.length); i++) you = await once(p, "arene:you");
+    assert.ok(you.leader, "the first player is the chef");
+    p.emit("game:action", { type: "pick", payload: { ids: [you.units[0].id] } });
+    p.emit("game:action", { type: "ready", payload: { ready: true } });
+    await wait(150);
+    p.emit("game:action", { type: "start" }); // from the phone
+    let ev, n = 0;
+    for (; n < 60; n++) { ev = await once(p, "arene:events", 20000); if (ev.battle.await && ev.battle.await.owner === you.me) break; }
+    assert.ok(ev.battle.await && ev.battle.await.owner === you.me, "my hero waits for me");
+    assert.ok(ev.battle.await.targets.length >= 1 && Array.isArray(ev.battle.await.skills));
+    const target = ev.battle.await.targets[0], before = ev.battle.units.find((u) => u.uid === target).hp;
+    p.emit("game:action", { type: "act", payload: { skill: null, target } });
+    const next = await once(p, "arene:events", 5000);
+    assert.ok(next.events.some((e) => (e.t === "attack" || e.t === "heal") && e.a === ev.battle.await.uid), "my choice was played");
+    assert.ok(!next.battle.await || next.battle.await.uid !== ev.battle.await.uid || next.battle.round > ev.battle.round);
+    void before;
+    h.emit("host:cheat", { cheatId: "win" });
+    for (let i = 0; i < 10; i++) { const y = await once(p, "arene:you"); if (y.phase === "result") break; }
+    [h, p].forEach((s) => s.close());
+  });
+
   await test("arena: the cosmetic title shows in the room's player list", async () => {
     const h = client();
     h.emit("host:createRoom", { gameId: "undercover" });

@@ -33,7 +33,7 @@
 body>.gmfx-flash{position:fixed}
 @keyframes gmfxFlash{0%{opacity:.55}100%{opacity:0}}
 /* CUT-IN (Persona style): a diagonal band in the top-left of the fight, the hero's face, the move's name */
-.gmfx-cut{position:fixed;pointer-events:none;z-index:70;overflow:hidden;animation:gmcutOut .25s ease-in 1.2s forwards}
+.gmfx-cut{position:absolute;inset:0;pointer-events:none;z-index:70;overflow:hidden;animation:gmcutOut .25s ease-in 1.2s forwards}
 .gmfx-cut .bg{position:absolute;inset:0;background:radial-gradient(120% 90% at 20% 30%,rgba(40,10,70,.55),rgba(5,2,12,.8));animation:gmcutBg .2s ease-out both}
 .gmfx-cut .lines{position:absolute;inset:-20%;background:repeating-linear-gradient(-10deg,transparent 0 14px,rgba(255,255,255,.10) 14px 16px,transparent 16px 34px,rgba(255,210,74,.12) 34px 35px);animation:gmcutLines .35s linear infinite;transform:rotate(-10deg)}
 .gmfx-cut .band{position:absolute;left:-12%;top:6%;width:124%;height:56%;transform:rotate(-9deg) translateX(-105%);transform-origin:left center;
@@ -42,11 +42,11 @@ body>.gmfx-flash{position:fixed}
 .gmfx-cut .band2{position:absolute;right:-12%;bottom:4%;width:90%;height:16%;transform:rotate(-9deg) translateX(110%);background:repeating-linear-gradient(90deg,#b06bff 0 18px,#120622 18px 24px);border-top:2px solid #fff;animation:gmcutIn2 .2s ease-out .18s forwards}
 .gmfx-cut .face{position:absolute;right:13%;top:0;height:100%;width:44%;background-repeat:no-repeat;background-size:260% auto;background-position:50% 21%;image-rendering:pixelated;clip-path:polygon(14% 0,100% 0,86% 100%,0 100%);
   filter:drop-shadow(0 0 6px #b06bff) saturate(1.25) contrast(1.1);animation:gmcutFace 1.2s ease-out .1s both}
-.gmfx-cut .t{position:absolute;left:17%;top:22%;font:400 clamp(14px,5.2vw,30px)/1 "Press Start 2P",monospace;color:#ffd24a;letter-spacing:1px;transform:skewX(-12deg);
+.gmfx-cut .t{position:absolute;left:17%;top:22%;font:400 1em/1 "Press Start 2P",monospace;color:#ffd24a;letter-spacing:1px;transform:skewX(-12deg);
   text-shadow:3px 3px 0 #5a2a8a,-1px -1px 0 #000,1px 1px 0 #000,0 0 12px rgba(255,210,74,.7);animation:gmcutTxt .25s ease-out .16s both;white-space:nowrap}
-.gmfx-cut .s{position:absolute;left:20%;top:58%;font:400 clamp(9px,3.4vw,18px)/1 "Press Start 2P",monospace;color:#e9d4ff;transform:skewX(-12deg);
+.gmfx-cut .s{position:absolute;left:20%;top:58%;font:400 .6em/1 "Press Start 2P",monospace;color:#e9d4ff;transform:skewX(-12deg);
   text-shadow:2px 2px 0 #000,0 0 10px #b06bff;animation:gmcutTxt .25s ease-out .26s both;white-space:nowrap}
-.gmfx-cut .who{position:absolute;left:17%;top:8%;font:400 clamp(7px,2.4vw,11px)/1 "Press Start 2P",monospace;color:#fff;opacity:.85;transform:skewX(-12deg);animation:gmcutTxt .2s ease-out .12s both}
+.gmfx-cut .who{position:absolute;left:17%;top:8%;font:400 .38em/1 "Press Start 2P",monospace;color:#fff;opacity:.85;transform:skewX(-12deg);animation:gmcutTxt .2s ease-out .12s both}
 @keyframes gmcutIn{to{transform:rotate(-9deg) translateX(0)}}
 @keyframes gmcutIn2{to{transform:rotate(-9deg) translateX(0)}}
 @keyframes gmcutDrift{from{translate:0 0}to{translate:3% 0}}
@@ -252,16 +252,17 @@ body>.gmfx-flash{position:fixed}
     if (reduced() || !host) return;
     const d = document.createElement("div"); d.className = "gmfx-dim"; host.appendChild(d); setTimeout(() => d.remove(), 1050);
   }
-  // CUT-IN (Persona style) over the fight area `host`: { img, title, sub, who }
+  // CUT-IN (Persona style) INSIDE the fight area `host` (never over the rest of the page): { img, title, sub, who }
   function cutin(host, o) {
-    if (!host || !host.getBoundingClientRect) return;
+    if (!host || !host.appendChild) return;
     if (reduced()) return;
-    const r = host.getBoundingClientRect(), h = Math.max(150, r.height * 1.5);
+    if (getComputedStyle(host).position === "static") host.style.position = "relative";
     const box = document.createElement("div"); box.className = "gmfx-cut";
-    box.style.cssText = `left:${Math.max(0, r.left)}px;top:${Math.max(0, r.top + r.height / 2 - h / 2)}px;width:${Math.min(window.innerWidth, r.width)}px;height:${h}px`;
+    // text size follows the fight area (its own pixels, whatever the page zoom)
+    box.style.fontSize = Math.max(11, Math.min(30, Math.round((host.clientWidth || 320) / 14))) + "px";
     box.innerHTML = `<div class="bg"></div><div class="lines"></div><div class="band">${o.img ? `<div class="face" style="background-image:url('${o.img}')"></div>` : ""}<span class="who"></span><span class="t"></span><span class="s"></span></div><div class="band2"></div>`;
     box.querySelector(".who").textContent = o.who || ""; box.querySelector(".t").textContent = o.title || ""; box.querySelector(".s").textContent = o.sub || "";
-    document.body.appendChild(box);
+    host.appendChild(box);
     setTimeout(() => box.remove(), 1500);
   }
   window.GMFX = { hit, bolt, dot, heal, ring, burst: (h, el, color, n) => burst(h, el, color, n || 12), ko, confetti, shake, flash, COLORS, beam, feathers, slash, pillar, dim, cutin, punch,

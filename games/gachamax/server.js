@@ -319,7 +319,7 @@ const ACTIONS = {
     const free = T.points(u) - own.tree.length;
     if (free <= 0) return "Plus de point : 1 point par niveau, jusqu'au niveau 100.";
     // the whole shortest path to the node (from the start or a node already taken)
-    const path = T.pathTo(u.cls, own.tree, p.node, SV.freeNodes(s, own));
+    const path = T.pathTo(u.cls, own.tree, p.node, SV.freeNodes(s, own), own.treeStart);
     if (!path) return "Ce nœud ne peut pas être pris.";
     if (path.length > free) return `Il faut ${path.length} points pour y aller (tu en as ${free}).`;
     path.forEach((id) => own.tree.push(id));
@@ -349,6 +349,14 @@ const ACTIONS = {
     s.gold -= cost;
     own.tree = []; own.attrs = {}; own.jewels = {}; own.masteries = {}; own.aff = {};
     s.dungeon.recheck = true;
+  },
+  // STARTING POINT: any of the 6 starts, chosen while the tree is empty (reset the tree to change)
+  treeStart(s, p) {
+    const own = s.chars.find((c) => c.id === p.id) || s.gacha.find((g) => g.id === p.id);
+    if (!own) return "Personnage inconnu.";
+    if (!SV.TREE.SECTORS.some((x) => x.id === p.start)) return "Départ inconnu.";
+    if ((own.tree || []).length) return "Réinitialise d'abord l'arbre pour changer de point de départ.";
+    own.treeStart = p.start;
   },
   // AFFINITY (tree v3): a family on a taken jewel socket; its 3 closest taken notables count for it too
   treeAff(s, p) {

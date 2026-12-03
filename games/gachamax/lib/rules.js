@@ -867,6 +867,16 @@
     // bosses get angry after 20 rounds
     if (b.round === (b.enrageAt || 21)) b.units.filter((u) => u.alive && u.boss && !u.enraged).forEach((u) => { u.enraged = true; ev.push({ t: "special", a: u.uid, text: `${u.name} entre en rage ! (dégâts x2)` }); });
   }
+  // the enemies `a` can hit now (rows: melee hits the front row first; a taunt pulls every blow)
+  function reachOf(b, a, kind) {
+    const foes = aliveOf(b, 1 - a.side);
+    if (!foes.length) return [];
+    const front = foes.filter((u) => u.row === "front");
+    const reach = kind === "back" ? (foes.filter((u) => u.row === "back").length ? foes.filter((u) => u.row === "back") : foes)
+      : WEAPONS[a.weaponType].ranged || !front.length ? foes : front;
+    const taunt = reach.filter((u) => u.st && u.st.taunt);
+    return taunt.length ? taunt : reach;
+  }
   function chooseTarget(b, a, r, kind) {
     const foes = aliveOf(b, 1 - a.side);
     if (!foes.length) return null;
@@ -875,6 +885,8 @@
       : WEAPONS[a.weaponType].ranged || !front.length ? foes : front;
     const taunt = reach.filter((u) => u.st && u.st.taunt);
     if (taunt.length) return taunt[0];
+    // manual control (arena): the target the player chose, when it can be reached
+    if (a._aim && a._aim.alive && reach.includes(a._aim)) return a._aim;
     if (a.tactic === "faiblesse") return reach.slice().sort((x, y) => expectedDamage(a, y) - expectedDamage(a, x))[0];
     if (a.boss || a.cls === "monster") return r.pick(reach);
     return reach.slice().sort((x, y) => x.hp - y.hp)[0]; // focus the weakest
@@ -1137,11 +1149,21 @@
   // One action of the next unit in the queue. Returns the events of that action.
   // the random generator of the current action, for the passives (not saved: functions are not data)
   const setR = (b, r) => Object.defineProperty(b, "_r", { value: r, enumerable: false, writable: true, configurable: true });
-  function step(b) {
+  // MANUAL control (arena): b.manual = [sides]. When a unit of a manual side with an owner (and not
+  // "auto") must act, step() stops with an { t: "await" } event and b.pending = its uid; the next
+  // step(b, choice) plays the choice: { skill: index in a.skills | null, target: uid } ({ auto: true } = the AI plays).
+  function needsChoice(b, a) { return !!(b.manual && b.manual.includes(a.side) && a.owner && !a.auto && !a.boss && !a.spectre); }
+  function step(b, choice) {
     const r = rng(b.rng);
     setR(b, r);
     const ev = [];
     if (b.over) return ev;
+    if (b.pending) {
+      const a = b.units.find((u) => u.uid === b.pending); b.pending = null;
+      if (!a || !a.alive) { endStep(b, ev); b.rng = r.state(); return ev; }
+      if (choice && !choice.auto && manualAct(b, a, r, ev, choice)) { endStep(b, ev); b.rng = r.state(); return ev; }
+      return act(b, a, r, ev);
+    }
     while (!b.queue.length) {
       if (b.round >= b.maxRounds) { finish(b, ev, true); b.rng = r.state(); return ev; }
       startRound(b, r, ev);
@@ -1155,9 +1177,45 @@
     if (a.dummy) { endStep(b, ev); b.rng = r.state(); return ev; } // the training dummy (server.js "dummy") never acts
     fire(b, a, "turn", {}, ev);
     if (!a.alive || b.over) { endStep(b, ev); b.rng = r.state(); return ev; }
-    const allies = aliveOf(b, a.side);
     if (a.tactic === "defense") a.guarding = true;
     summon(b, a, ev);
+    if (needsChoice(b, a)) { b.pending = a.uid; ev.push({ t: "await", a: a.uid }); b.rng = r.state(); return ev; }
+    return act(b, a, r, ev);
+  }
+  // what the player chose; false = not possible (the AI plays instead)
+  function manualAct(b, a, r, ev, c) {
+    const tgt = c.target ? b.units.find((u) => u.uid === c.target && u.alive) : null;
+    if (c.skill != null) {
+      const slot = (a.skills || [])[c.skill];
+      if (slot && !(slot.cd > 0)) { a._aim = tgt && tgt.side !== a.side ? tgt : null; const ok = useSkill(b, a, r, ev, 1, slot); a._aim = null; if (ok) return true; }
+    }
+    if (isHealer(a) && tgt && tgt.side === a.side) { healOne(b, a, tgt, ev); return true; }
+    if (!tgt || tgt.side === a.side) return false;
+    if (isHealer(a)) { lightStrike(b, a, r, ev, tgt); return true; }
+    a._aim = tgt; const t = chooseTarget(b, a, r); a._aim = null;
+    if (!t) return false;
+    strike(b, a, t, r, ev);
+    return true;
+  }
+  function healOne(b, a, d, ev) {
+    const full = Math.round((a.stats.mag + a.weapon.might) * (1 + ((a.perks || {}).heal || 0) / 100) * (1 + ((a.rule || {}).healPct || 0) / 100));
+    const amount = d.rule && d.rule.noHeal ? 0 : Math.min(d.maxHp - d.hp, full);
+    d.hp += amount;
+    ev.push({ t: "heal", a: a.uid, d: d.uid, amount, hp: d.hp });
+    fire(b, a, "heal", { d, amount, over: Math.max(0, full - amount) }, ev);
+  }
+  // a healer hits with light magic (weaker, unless "Châtiment")
+  function lightStrike(b, a, r, ev, aim) {
+    const smite = (a.perks || {}).smite, wt = a.weaponType, wp = a.weapon;
+    a.weaponType = "tome";
+    a._aim = aim || null; const t = chooseTarget(b, a, r); a._aim = null;
+    a.weapon = { might: Math.round(wp.might / (smite ? 1 : 2)), hit: 90, crit: 0 };
+    if (t) strike(b, a, t, r, ev);
+    a.weaponType = wt; a.weapon = wp;
+  }
+  // the AI's action (also for a manual unit whose player did not choose in time)
+  function act(b, a, r, ev) {
+    const allies = aliveOf(b, a.side);
     // a class skill when one is ready and useful (lib: pickSkill)
     const slot = pickSkill(b, a, false);
     if (slot && useSkill(b, a, r, ev, 1, slot)) { endStep(b, ev); b.rng = r.state(); return ev; }
@@ -1166,23 +1224,14 @@
       const limit = a.tactic === "soin" ? 0.9 : 0.7;
       const hurtAlly = allies.filter((u) => u.hp < u.maxHp * limit).sort((x, y) => x.hp / x.maxHp - y.hp / y.maxHp)[0];
       if (hurtAlly) {
-        const full = Math.round((a.stats.mag + a.weapon.might) * (1 + ((a.perks || {}).heal || 0) / 100) * (1 + ((a.rule || {}).healPct || 0) / 100));
-        const amount = hurtAlly.rule && hurtAlly.rule.noHeal ? 0 : Math.min(hurtAlly.maxHp - hurtAlly.hp, full);
-        hurtAlly.hp += amount;
-        ev.push({ t: "heal", a: a.uid, d: hurtAlly.uid, amount, hp: hurtAlly.hp });
-        fire(b, a, "heal", { d: hurtAlly, amount, over: Math.max(0, full - amount) }, ev);
+        healOne(b, a, hurtAlly, ev);
         endStep(b, ev);
         b.rng = r.state(); return ev;
       }
       const smite = (a.perks || {}).smite;
       if (!a.tags.includes("battleHealer") && !smite) { ev.push({ t: "wait", a: a.uid }); b.rng = r.state(); return ev; }
       // battle healers (Valkyrie, Séraphin, or "Châtiment" from the tree) hit with light magic when nobody is hurt
-      const wt = a.weaponType, wp = a.weapon;
-      a.weaponType = "tome";
-      const t = chooseTarget(b, a, r);
-      a.weapon = { might: Math.round(wp.might / (smite ? 1 : 2)), hit: 90, crit: 0 };
-      if (t) strike(b, a, t, r, ev);
-      a.weaponType = wt; a.weapon = wp;
+      lightStrike(b, a, r, ev);
     } else if (a.boss && a.boss.phase >= 3 && r() < 0.5) {
       // phase 3: sweeping attack on the whole front row (everyone if no front row)
       const foes = aliveOf(b, 1 - a.side);
@@ -1406,7 +1455,7 @@
     classInfo, familyOf, classColor, xpToNext, newCharacter, levelUp, giveXp, canPromote, promote,
     ELEMENT_GUIDE, COMBOS, SKILLS, skillDef, skillIcon, skillsFor, skillText, skillCd, skillFlat, AFFIXES, ELEMENT_NAMES, STATUS_NAMES, elementMult, ultimate, RARITY, RARITIES, rarityOf, gachaMaxLevel, giveXpGacha, AWAKEN_COST, AWAKEN_MAX, averageStats, gachaStats,
     TIERS, QUALITIES, MAX_PLUS, UNIQUE_MULT, UNIQUE_DROP, FORGE_TYPES, forgeTypeOf, weaponStats, craftCost, upgradeCost, rollQuality,
-    setPassives, initPassives, BAD_ST, makeUnit, attackPreview, expectedDamage, isHealer, createBattle, step, runBattle, aliveOf,
+    setPassives, initPassives, BAD_ST, makeUnit, attackPreview, expectedDamage, isHealer, createBattle, step, runBattle, aliveOf, reachOf, needsChoice,
     DUNGEON, monster, killRewards, teamDps, bossCheck, teamSustain, isHealerClass,
     MATERIALS, MINE_MAX, mineRates, mineCap, mineUpgradeCost,
     GACHA, rollRarity, isPityTier, DAILY_POOL, DAILY_REWARD, DAILY_BONUS, dayKey, dailyFor, CREATE_UNLOCK, TEAM_MAX, OFFLINE_MAX_MS,

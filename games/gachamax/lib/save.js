@@ -154,9 +154,10 @@ function normalize(s, now) {
   // awakening tree: a list of node ids, always a connected path within the unit's points
   const fixTree = (u, cls, kind) => {
     const free = freeNodes(s, u);
-    u.tree = TREE.clean(cls, Array.isArray(u.tree) ? u.tree : [], free);
+    if (u.treeStart && !TREE.SECTORS.some((x) => x.id === u.treeStart)) u.treeStart = null;
+    u.tree = TREE.clean(cls, Array.isArray(u.tree) ? u.tree : [], free, u.treeStart);
     const pts = TREE.points({ cls, level: u.level, kind, awaken: u.awaken });
-    if (u.tree.length > pts) u.tree = TREE.clean(cls, u.tree.slice(0, pts), free);
+    if (u.tree.length > pts) u.tree = TREE.clean(cls, u.tree.slice(0, pts), free, u.treeStart);
   };
   // ---- version 2: promoted heroes used to restart at level 1 -> they keep 20 + that level;
   // the awakening tree was rebuilt: every tree is emptied (points back, jewels back in the bag)
@@ -437,7 +438,7 @@ function view(s, now) {
       canPromote: ch ? R.canPromote(ch) : false, promos: ch && R.canPromote(ch) ? R.CLASSES[ch.cls].promo : [],
       inTeam: s.team.includes(u.id), mining: s.mine.miners.includes(u.id),
       fragments: u.rosterId ? (s.fragments[u.rosterId] || 0) : 0,
-      treePoints: TREE.points(u), treeFree: TREE.points(u) - u.tree.length, treeSector: TREE.sectorOf(u.cls), treeReset: TREE.resetCost(u.tree.length),
+      treePoints: TREE.points(u), treeFree: TREE.points(u) - u.tree.length, treeSector: TREE.startOf(u.cls, u.treeStart).replace(/-start$/, ""), treeHome: TREE.sectorOf(u.cls), treeReset: TREE.resetCost(u.tree.length),
       treeSum: TREE.summary(u.tree, u.masteries, u.aff), masteries: u.masteries || {}, mastery: TREE.masteryOpen(u.tree, u.aff), aff: u.aff || {},
       statPoints: TREE.statPoints(u), sp: u.sp || {}, spFree: TREE.statPoints(u) - Object.values(u.sp || {}).reduce((t, v) => t + v, 0),
       ascInfo: (() => { const grp = TREE.sectorOf(u.cls), a = u.asc || {}; const pts = ASC.points(a, s.dungeon.best);

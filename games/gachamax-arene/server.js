@@ -1,5 +1,10 @@
 // server.js -- Gacha MAX — Arène (room game on the TV): RAIDS and PvP.
 //
+// v2 (déc. 2026): the fight is shown on EVERY phone (landscape) and played TURN BY TURN like
+// Summoners War: when one of my heroes must act, my phone shows its skills and the targets I can
+// tap (25 s, then the AI plays for me; an "Auto" switch lets the AI play all my turns). The TV is
+// optional: the first player ("chef") can also pick the mode / boss and start from their phone.
+//
 // Phases:  setup  ->  battle  ->  result  -> (setup again)
 //  setup : the host picks the mode (Raid / Duel 1v1 / 2v2) and the boss; each phone
 //          logs into its profile, picks its units (how many depends on the number
@@ -17,7 +22,9 @@ const REWARDS = require("../gachamax/data/rewards");
 
 const SAVE_GAME = "gachamax";
 const MAX_FIELD = 12;          // at most 12 units on the field (all players together)
-const TARGET_MS = 150000;      // a fight should last ~2-3 minutes on the TV
+const STEP_MS = 650;           // time between two actions (every phone animates them)
+const TURN_MS = 25000;         // a player has 25 s to choose; then the AI plays for them
+const ST_SHOWN = ["burn", "poison", "bleed", "freeze", "chill", "shock", "curse", "stun", "taunt", "rage", "mark", "weak", "brittle", "slow", "fort"];
 const TACTICS = { attaque: "Attaque", defense: "Défense", soin: "Soin d'abord", faiblesse: "Viser la faiblesse" };
 
 // How many units each player brings, by number of players (doc § 6).
@@ -29,7 +36,7 @@ function quota(nPlayers) {
 
 // ---------- state helpers ----------
 function seat(st, id) {
-  if (!st.seats[id]) st.seats[id] = { units: [], loading: false, pick: [], rows: {}, tactic: "attaque", ready: false, profile: null, noSave: false };
+  if (!st.seats[id]) st.seats[id] = { units: [], loading: false, pick: [], rows: {}, tactic: "attaque", ready: false, profile: null, noSave: false, auto: false };
   return st.seats[id];
 }
 function playersList(api) { return api.players(); }
@@ -55,7 +62,7 @@ function loadSeat(api, room, seatId) {
   const st = room.gameState;
   const s = seat(st, seatId);
   const p = api.players().find((x) => x.id === seatId);
-  if (p && p.isBot) { s.units = botUnits(seatId); s.profile = { id: null, pseudo: p.name }; s.pick = s.units.map((u) => u.id); s.ready = true; return; }
+  if (p && p.isBot) { s.units = botUnits(seatId); s.profile = { id: null, pseudo: p.name }; s.pick = s.units.map((u) => u.id); s.ready = true; s.auto = true; return; }
   const prof = api.profiles && api.profiles.of(seatId);
   s.profile = prof || null;
   s.units = []; s.noSave = false;
@@ -123,23 +130,43 @@ function battleView(st) {
   const b = st.battle;
   return {
     round: b.round, over: b.over, winner: b.winner, bonus: b.bonus, stepMs: st.stepMs,
-    units: b.units.map((u) => ({ uid: u.uid, owner: u.owner, ownerName: u.ownerName, name: u.name, cls: u.cls, className: u.className,
-      side: u.side, row: u.row, hp: u.hp, maxHp: u.maxHp, alive: u.alive, boss: u.boss ? { phase: u.boss.phase } : null, art: u.art })),
+    units: b.units.map((u) => ({ uid: u.uid, owner: u.owner, ownerName: u.ownerName, name: u.name, cls: u.cls, className: u.className, weaponType: u.weaponType,
+      side: u.side, row: u.row, hp: u.hp, maxHp: u.maxHp, alive: u.alive, boss: u.boss ? { phase: u.boss.phase } : null, art: u.art,
+      st: ST_SHOWN.filter((k) => u.st && u.st[k]) })),
+    await: awaitInfo(st),
   };
+}
+// the unit waiting for its player: its skills and the units it may target
+const AREA = ["all", "front", "heal", "cleanse", "buff", "ward", "taunt"];
+function awaitInfo(st) {
+  const b = st.battle;
+  if (!b || !b.pending) return null;
+  const a = b.units.find((u) => u.uid === b.pending);
+  if (!a) return null;
+  const healer = R.isHealer(a);
+  return { uid: a.uid, owner: a.owner, name: a.name, until: st.awaitUntil || null, healer,
+    targets: R.reachOf(b, a).map((u) => u.uid), allies: R.aliveOf(b, a.side).filter((u) => !u.spectre).map((u) => u.uid),
+    skills: (a.skills || []).map((sl, i) => { const sk = R.skillDef(sl); if (!sk) return null;
+      return { i, name: sk.name, icon: sk.icon || null, cd: sl.cd || 0, kind: sk.kind, aim: !AREA.includes(sk.kind), text: R.skillText(sk, a.stats, a.weapon.might), targets: AREA.includes(sk.kind) ? [] : R.reachOf(b, a, sk.kind).map((u) => u.uid) }; }).filter(Boolean) };
 }
 function playerView(api, st, seatId) {
   const s = seat(st, seatId);
   const rl = roles(api, st)[seatId] || { role: "spectator", max: 0 };
   return {
-    phase: st.phase, mode: st.mode, role: rl.role, max: rl.max, side: rl.side,
+    phase: st.phase, mode: st.mode, role: rl.role, max: rl.max, side: rl.side, me: seatId,
     profile: s.profile ? s.profile.pseudo : null, profilesOn: !!(api.profiles && api.profiles.enabled()),
     loading: s.loading, noSave: s.noSave, units: s.units.map(summary), pick: s.pick, rows: s.rows, tactic: s.tactic, ready: s.ready,
     tactics: TACTICS, boss: st.mode === "raid" ? (BOSSES.find((b) => b.id === st.bossId) || {}).name : null,
     mine: st.battle ? battleView(st).units.filter((u) => u.owner === seatId) : [],
+    battle: st.battle && st.phase === "battle" ? battleView(st) : null, auto: !!s.auto,
+    // the "chef" (first player) runs the setup from their phone: no TV needed
+    leader: leaderOf(api) === seatId, bosses: BOSSES.map((x) => ({ id: x.id, name: x.name, level: x.level })), bossId: st.bossId, equalize: st.equalize,
+    canStart: canStart(api, st), players: playersList(api).map((p) => ({ id: p.id, name: p.name, ready: seat(st, p.id).ready, role: (roles(api, st)[p.id] || {}).role, side: (roles(api, st)[p.id] || {}).side })),
     bonus: st.battle ? st.battle.bonus[0] : 0,
     result: st.result ? (st.result.perPlayer[seatId] || null) : null, winnerText: st.result ? st.result.text : null,
   };
 }
+const leaderOf = (api) => { const p = playersList(api).find((x) => !x.isBot); return p ? p.id : null; };
 function pushAll(api, room) {
   const st = room.gameState;
   if (!st) return;
@@ -158,7 +185,8 @@ function buildUnits(api, st) {
     s.units.filter((u) => s.pick.includes(u.id)).slice(0, r.max).forEach((u) => {
       let unit = R.makeUnit(Object.assign({}, u, { uid: p.id + ":" + u.id, owner: p.id, row: s.rows[u.id] || "front", tactic: s.tactic }));
       if (st.mode !== "raid" && st.equalize) unit = R.equalized(unit);
-      unit.ownerName = p.name;
+      unit.owner = p.id; unit.ownerName = p.name; // (equalized() rebuilds the unit)
+      if (p.isBot) unit.auto = true;
       sides[r.side || 0].push(unit);
     });
   });
@@ -193,27 +221,54 @@ function startBattle(api, room) {
   if (!sides[0].length || !sides[1].length) return;
   const seed = (Math.random() * 4294967296) >>> 0;
   const opts = { seed, maxRounds: st.mode === "raid" ? 30 : 25, timeoutWinner: st.mode === "raid" ? 1 : null };
-  // dry run on a copy to know how many actions there will be -> pace for ~2-3 min
-  const dry = R.createBattle(JSON.parse(JSON.stringify(sides)), opts);
-  let steps = 0;
-  while (!dry.over && steps < 5000) { R.step(dry); steps++; }
-  st.stepMs = Math.max(250, Math.min(1100, Math.round(TARGET_MS / Math.max(1, steps))));
+  st.stepMs = STEP_MS;
   st.battle = R.createBattle(sides, opts);
+  // turn by turn: the players' sides wait for their choice (the raid boss is played by the AI)
+  st.battle.manual = st.mode === "raid" ? [0] : [0, 1];
   st.phase = "battle";
   st.result = null;
   st.supportTaps = {};
+  st.awaitUntil = null;
   pushAll(api, room);
-  tick(api, room);
+  st.timer = setTimeout(() => tick(api, room), 1200);
+}
+// send one action to every screen (TV + phones)
+function emit(api, st, ev) {
+  const view = battleView(st);
+  api.toAll("arene:events", { events: ev, battle: view });
 }
 function tick(api, room) {
   const st = room.gameState;
-  if (!st || st.phase !== "battle") return;
+  if (!st || st.phase !== "battle" || !st.battle) return;
   if (api.paused && api.paused()) { st.timer = setTimeout(() => tick(api, room), 500); return; }
-  const ev = R.step(st.battle);
-  if (ev.length) api.toHost("arene:events", { events: ev, battle: battleView(st) });
-  // phones of fighters: their units' HP
-  playersList(api).forEach((p) => api.toPlayer(p.id, "arene:hp", { mine: battleView(st).units.filter((u) => u.owner === p.id), bonus: st.battle.bonus[0] }));
-  if (st.battle.over) { finishBattle(api, room); return; }
+  const b = st.battle;
+  if (b.pending) return waitFor(api, room);
+  const ev = R.step(b);
+  if (b.over) { emit(api, st, ev); return finishBattle(api, room); }
+  if (b.pending) return waitFor(api, room, ev);
+  if (ev.length) emit(api, st, ev);
+  st.timer = setTimeout(() => tick(api, room), st.fast ? 120 : st.stepMs);
+}
+// a player's hero must act: wait for its owner (the AI plays if they are away, on "Auto", or too slow)
+function waitFor(api, room, ev) {
+  const st = room.gameState, b = st.battle;
+  const a = b.units.find((u) => u.uid === b.pending);
+  const s = a && a.owner ? st.seats[a.owner] : null;
+  if (!a || !s || s.auto || !api.connected(a.owner)) { if (ev && ev.length) emit(api, st, ev); return play(api, room, { auto: true }); }
+  st.awaitUntil = api.now() + TURN_MS;
+  emit(api, st, ev || []);
+  clearTimeout(st.timer);
+  st.timer = setTimeout(() => play(api, room, { auto: true }), TURN_MS + 300);
+}
+// play the waiting hero's action (the player's choice, or { auto: true })
+function play(api, room, choice) {
+  const st = room.gameState, b = st && st.battle;
+  if (!b || !b.pending || st.phase !== "battle") return;
+  clearTimeout(st.timer);
+  st.awaitUntil = null;
+  const ev = R.step(b, choice);
+  emit(api, st, ev);
+  if (b.over) return finishBattle(api, room);
   st.timer = setTimeout(() => tick(api, room), st.fast ? 120 : st.stepMs);
 }
 
@@ -375,6 +430,31 @@ module.exports = {
     // ----- players (phones) -----
     const sid = actor.seatId;
     const s = seat(st, sid);
+    // the chef runs the setup from their phone (same actions as the TV)
+    if (leaderOf(api) === sid && ["mode", "boss", "equalize", "start", "again"].includes(type)) {
+      if (st.phase === "setup") {
+        if (type === "mode" && ["raid", "pvp1", "pvp2"].includes(payload.mode)) { st.mode = payload.mode; unready(api, st); }
+        else if (type === "boss" && BOSSES.some((b) => b.id === payload.id)) st.bossId = payload.id;
+        else if (type === "equalize") st.equalize = !!payload.on;
+        else if (type === "start") { const why = canStart(api, st); if (why) return api.toPlayer(sid, "game:error", { message: why }); return startBattle(api, room); }
+      } else if (st.phase === "result" && type === "again") {
+        st.phase = "setup"; st.battle = null; st.result = null; unready(api, st);
+        playersList(api).forEach((p) => loadSeat(api, room, p.id));
+      }
+      return pushAll(api, room);
+    }
+    if (st.phase === "battle" && type === "act") {
+      const b = st.battle, a = b && b.pending && b.units.find((u) => u.uid === b.pending);
+      if (!a || a.owner !== sid) return;
+      return play(api, room, { skill: Number.isInteger(payload.skill) ? payload.skill : null, target: typeof payload.target === "string" ? payload.target : null });
+    }
+    if (type === "auto") {
+      s.auto = !!payload.on;
+      api.toPlayer(sid, "arene:you", playerView(api, st, sid));
+      const b = st.battle, a = b && b.pending && b.units.find((u) => u.uid === b.pending);
+      if (s.auto && a && a.owner === sid) play(api, room, { auto: true });
+      return;
+    }
     if (st.phase === "setup") {
       const r = roles(api, st)[sid] || { max: 0 };
       if (type === "pick") {
@@ -415,8 +495,8 @@ module.exports = {
     else if (cheatId === "boss-half") b.units.filter((u) => u.side === 1 && u.alive).forEach((u) => { u.hp = Math.max(1, Math.round(u.hp / 2)); });
     else if (cheatId === "speed") st.fast = true;
     else if (cheatId === "win") b.units.filter((u) => u.side === 1).forEach((u) => { u.hp = 0; u.alive = false; });
-    if (cheatId === "win") { const ev = []; b.over = true; b.winner = 0; ev.push({ t: "end", winner: 0 }); api.toHost("arene:events", { events: ev, battle: battleView(st) }); clearTimeout(st.timer); finishBattle(api, room); return; }
-    api.toHost("arene:events", { events: [], battle: battleView(st) });
+    if (cheatId === "win") { const ev = []; b.over = true; b.winner = 0; b.pending = null; ev.push({ t: "end", winner: 0 }); clearTimeout(st.timer); emit(api, st, ev); finishBattle(api, room); return; }
+    emit(api, st, []);
   },
 
   // exposed for the tests
