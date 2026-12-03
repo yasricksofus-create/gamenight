@@ -16,6 +16,7 @@ graphify path "ultimate()" "makeReport()"
 Après une grosse modification, relancer `graphify update .` pour garder la carte à jour.
 
 ## Règles du projet
+- **Lire `ERREURS.md` avant de modifier le code** : erreurs déjà rencontrées, leurs causes et la liste de vérification avant chaque envoi. Y ajouter chaque nouveau bug corrigé.
 - Moteur générique (server.js, engine/, public/js/) séparé des jeux (games/<jeu>/). Un jeu = server.js avec handle() + écrans client avec render().
 - Tests : `node test-gachamax.js`, `node test-games.js`, `node test-engine.js` avant chaque envoi.
 - Gacha MAX : `games/gachamax/lib/rules.js` est partagé serveur + téléphone. Effets : lib/fx.js (maison) et lib/pfx.js + lib/pixelfx.bundle.js (pixelfx, MIT, voir pixelfx.LICENSE.txt).

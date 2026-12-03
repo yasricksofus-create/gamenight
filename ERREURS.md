@@ -1,0 +1,108 @@
+# Journal des erreurs — Game Night / Gacha MAX
+
+Chaque erreur signalée ou trouvée est notée ici : ce qu'on voyait, pourquoi ça arrivait, comment c'est réparé, et **la règle qui évite que ça recommence**.
+À relire avant de toucher au code, et à compléter à chaque nouveau bug.
+
+---
+
+## Liste de vérification avant chaque envoi
+
+1. `node test-gachamax.js`, `node test-games.js` et `node test-engine.js` : la dernière ligne ne doit **pas** contenir « ÉCHEC ».
+2. Une donnée ajoutée côté serveur (dans la sauvegarde) doit aussi arriver au téléphone : vérifier `unitSources()` et `view()` dans `games/gachamax/lib/save.js`.
+3. Si on change une mise en page « de prototype » (fichier JSON de l'arbre, liste de nœuds…), vérifier que **rien n'a disparu** par rapport à l'ancienne version (noms, styles, nœuds spéciaux).
+4. Les scripts de test qui prennent des captures d'écran les enregistrent dans le dossier de travail, **jamais** à la racine du dépôt.
+5. Regarder l'écran pour de vrai (téléphone **et** TV) après un changement visuel : un test qui passe ne veut pas dire que c'est lisible.
+6. Ajouter une ligne dans les Nouveautés du jeu (`games/gachamax/data/changelog.js`) pour tout changement visible par les joueurs.
+
+---
+
+## Erreurs corrigées
+
+### 1. Le point de départ choisi dans l'arbre ne s'affichait pas (v0.45)
+- **Ce qu'on voyait** : après « Commencer mon arbre ici », l'arbre revenait au départ de la classe.
+- **Cause** : le serveur enregistrait bien `treeStart`, mais `unitSources()` ne le recopiait pas dans les données envoyées au téléphone.
+- **Correction** : `treeStart` ajouté dans `unitSources()` (héros créés et gacha). Test « tree start » ajouté.
+- **Règle** : tout nouveau champ d'un héros doit être recopié dans `unitSources()`. Écrire un test qui lit `SV.view()` (ce que voit le téléphone), pas seulement la sauvegarde.
+
+### 2. Le mage élémentaire ne pouvait pas monter ses compétences de feu (v0.45)
+- **Ce qu'on voyait** : aucun nœud de style Feu atteignable près du départ des mages (le premier était à 23 points).
+- **Cause** : en passant à l'arbre v3 (mise en page venue du prototype), 3 styles de dégâts ont disparu : **Infusion de feu**, **Arme ensorcelée** (mages) et **Flamme purifiante** (soigneurs).
+- **Correction** : ils sont replacés automatiquement sur un nœud d'attribut, à 4–6 points du départ de leur secteur (`STYLE_HOME` dans `lib/tree.js`). Test « every damage style exists » ajouté.
+- **Règle** : quand on remplace une mise en page, comparer la liste des noms avant/après.
+
+### 3. L'Ascendance « n'apparaissait pas » (v0.45)
+- **Ce qu'on voyait** : impossible de trouver l'Ascendance.
+- **Cause** : elle était cachée tout en bas de l'onglet Arbre, dans un menu replié.
+- **Correction** : un onglet « Ascend. » dans la fiche du héros, avec un **!** quand il y a quelque chose à faire.
+- **Règle** : une fonction importante ne se cache pas dans un menu replié.
+
+### 4. Les nœuds d'arme bloquaient le labyrinthe (arbre v3)
+- **Ce qu'on voyait** : certaines classes ne pouvaient pas atteindre des zones entières de l'arbre.
+- **Cause** : un nœud réservé à une autre arme faisait mur sur le seul passage.
+- **Correction** : boucle qui « ouvre » ces nœuds à toutes les armes quand ils coupent le chemin (`lib/tree.js`). Test : chaque classe atteint tous ses nœuds depuis chaque départ.
+- **Règle** : après tout changement de l'arbre, relancer le test d'accessibilité.
+
+### 5. Le PvP à niveaux égalisés jouait tout seul (arène v2)
+- **Ce qu'on voyait** : en duel, les joueurs ne pouvaient pas choisir leurs actions.
+- **Cause** : `R.equalized()` recrée les unités et perdait le champ `owner` (à qui est l'unité).
+- **Correction** : `owner` et `auto` remis après l'égalisation (`games/gachamax-arene/server.js`).
+- **Règle** : une fonction qui recopie des unités doit garder **tous** les champs, ou on les remet juste après.
+
+### 6. Boutons qui se chevauchaient pendant le combat de l'arène
+- **Cause** : le bouton flottant Gacha MAX et le bouton Feedback recouvraient la barre d'actions.
+- **Correction** : ils sont cachés pendant le combat.
+- **Règle** : tester l'écran en paysage sur téléphone avec tous les boutons de la plateforme.
+
+### 7. L'animation spéciale d'Ophélia couvrait toute la page
+- **Cause** : l'animation était posée sur toute la fenêtre.
+- **Correction** : `GMFX.cutin` s'ajoute dans la zone de combat (`position:absolute`).
+- **Règle** : les effets visuels restent dans leur zone de jeu.
+
+### 8. La fenêtre « Nouveautés » était trop étroite et peu lisible
+- **Cause** : la fenêtre est posée hors du jeu, donc sans les couleurs du jeu (les variables CSS sont définies sur `.gm`).
+- **Correction** : largeur et couleurs écrites directement.
+- **Règle** : une fenêtre ajoutée à `document.body` ne reçoit pas les styles de `.gm`.
+
+### 9. Cartes de boss illisibles sur la TV
+- **Cause** : le style « bouton pixel » violet clair était utilisé pour de grandes cartes de texte.
+- **Correction** : classe `arn-bossc`, fond sombre, contour doré pour le boss choisi.
+- **Règle** : les gros blocs de texte n'utilisent pas le style des petits boutons.
+
+### 10. Captures d'écran de test envoyées sur le site
+- **Cause** : un script de test enregistrait ses images dans le dossier courant (la racine du dépôt).
+- **Correction** : fichiers supprimés, `/*.png` ajouté au `.gitignore`.
+- **Règle** : voir la liste de vérification, point 4.
+
+### 11. Les tests affichaient « OK » même quand un test échouait
+- **Cause** : le résumé de `test-gachamax.js` ne comptait que les réussites.
+- **Correction** : il affiche maintenant « N ÉCHEC(S) » avec leurs noms.
+- **Règle** : lire la **dernière ligne** des tests, pas seulement le nombre.
+
+### 12. Erreurs plus anciennes (novembre)
+- La Glace ne faisait pas vraiment rater les ennemis.
+- Les textes des éléments étaient faux.
+- On pouvait lancer une carte sans équipe.
+- Il n'y avait pas de butin pendant les longues absences.
+- Le test du gardien échouait parfois au hasard (corrigé avec un dé fixe).
+- **Règle** : un test qui dépend du hasard utilise un dé fixe (`R.rng(graine)`).
+
+---
+
+## À surveiller (pas une erreur de code, mais un problème de rythme)
+
+### Monter au niveau 100 est très long
+Mesuré avec une simulation (`scratchpad/xpsim.js`) : un héros créé seul, jeu ouvert en continu.
+
+| Niveau | Temps de jeu (en continu) |
+|---|---|
+| 20 | ~2 h |
+| 40 | ~8 h |
+| 60 | ~1 jour |
+| 75 | ~3 jours |
+| 95 | ~7 jours |
+| 100 | ~8 jours |
+
+- XP demandée par niveau : `25 × niveau^1,8` (`xpToNext` dans `lib/rules.js`). Du 1 au 100 : **3,5 millions** d'XP, dont 2,7 millions entre 60 et 100.
+- L'XP d'un monstre dépend de l'étage. Si l'équipe bloque sur un gardien (ex. étage 40), elle gagne toujours la même petite XP, et les niveaux 75→100 deviennent très lents.
+- L'absence est comptée **12 h au maximum** : un joueur qui ouvre le jeu une fois par jour met environ deux fois plus de temps.
+- Un héros créé **non promu** reste bloqué au niveau 20 : toute son XP est perdue jusqu'à la promotion.
