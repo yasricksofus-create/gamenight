@@ -59,6 +59,7 @@ const GUARDIANS = [
 const PER_FLOOR = 3;             // packs to beat on a normal floor
 const MAX_SIM = 250;             // encounters simulated per update (the rest is averaged)
 const ULT_MAX = 100;
+const GUARD_SMALL = { 1: 0.65, 2: 0.85 }; // guardian HP with a team of 1 / 2 heroes
 const FARM_SECS = 90;            // after losing to a guardian, train this long before trying again
 
 // ---------- map modifiers ----------
@@ -173,10 +174,15 @@ function stamp(ev, at, k, events) {
   return stepMs(ev) + off;
 }
 // ults: step indexes where the player triggered the ultimate
-function simulate(setup, seed, ults) {
-  // deep guardians enrage sooner (never said: a team that bursts them down wins, a slow one loses)
+// the fight's clock: after maxRounds the monsters win; from enrageAt they hit harder
+// (deep guardians enrage sooner: a team that bursts them down wins, a slow one loses)
+function limits(setup) {
   const enrageAt = setup.guardian && setup.floor >= 30 ? Math.max(10, 18 - Math.floor((setup.floor - 30) / 20)) : 21;
-  const b = R.createBattle([clone(setup.team), clone(setup.foes)], { seed, maxRounds: setup.guardian ? 30 : 25, timeoutWinner: 1, enrageAt });
+  return { maxRounds: setup.guardian ? 30 : 25, enrageAt };
+}
+function simulate(setup, seed, ults) {
+  const L = limits(setup);
+  const b = R.createBattle([clone(setup.team), clone(setup.foes)], { seed, maxRounds: L.maxRounds, timeoutWinner: 1, enrageAt: L.enrageAt });
   const events = [];
   let at = 0, k = 0;
   while (!b.over && k < 3000) {
@@ -210,6 +216,12 @@ function newEncounter(s, H) {
   });
   const { r, done } = H.rngOf(s);
   const foes = makePack(floor, r, { guardian, mods: map ? map.mods : null, map: !!map });
+  // a guardian faced by 1 or 2 heroes has less HP (v0.50): solo players were lost on time
+  // at the 1st guardians (30 rounds) although their hero had nothing left to learn
+  if (guardian && team.length < 3) {
+    const m = GUARD_SMALL[team.length] || 1;
+    foes.forEach((f) => { if (!f.boss) return; f.maxHp = Math.max(1, Math.round(f.maxHp * m)); f.hp = f.maxHp; if (f.boss.shield && f.boss.shield.hp) { f.boss.shield.hp = Math.round(f.boss.shield.hp * m); if (f.boss.shield.max) f.boss.shield.max = f.boss.shield.hp; } });
+  }
   const seed = (r() * 4294967296) >>> 0;
   done();
   const setup = { team, foes, guardian, floor };
@@ -477,9 +489,11 @@ function encView(s, now) {
   const unit = (u) => ({ uid: u.uid, name: u.name, hp: u.hp, maxHp: u.maxHp, row: u.row, cls: u.cls, art: u.art || null, img: u.img || null,
     rare: !!u.rare, boss: !!u.boss, affixes: (u.affixes || []).map((a) => R.AFFIXES[a].name), weakEl: u.weakEl || [], resistEl: u.resistEl || [], immune: u.immune || [],
     shield: u.boss && u.boss.shield ? u.boss.shield : null });
+  const L = limits(E.setup);
   return { id: E.id, floor: E.floor, guardian: E.guardian, map: E.map, dur: E.dur, elapsed: E.dur - E.left, win: E.win,
+    maxRounds: L.maxRounds, enrageAt: L.enrageAt,
     team: E.setup.team.map(unit), foes: E.setup.foes.map(unit), events: E.events };
 }
 
 module.exports = { guardianOf, ZONES, zoneOf, MAP_MODS, MAP_UNLOCK, MAP_PACKS, mapFloor, mapCost, mapLoot, PER_FLOOR, ULT_MAX,
-  makeFoe, makePack, simulate, newEncounter, fight, triggerUlt, startMap, encView };
+  makeFoe, makePack, simulate, limits, newEncounter, fight, triggerUlt, startMap, encView };

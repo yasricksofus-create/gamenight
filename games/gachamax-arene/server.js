@@ -175,6 +175,7 @@ function pushAll(api, room) {
 }
 
 // ---------- building the battle ----------
+const PVP_HP = { pvp1: 2.5, pvp2: 2 }; // PvP HP multiplier
 function buildUnits(api, st) {
   const rl = roles(api, st);
   const sides = [[], []];
@@ -188,6 +189,8 @@ function buildUnits(api, st) {
       unit.owner = p.id; unit.ownerName = p.name; // (equalized() rebuilds the unit)
       unit.rarity = u.rarity || null; // for the rarity frame on the phones and the TV
       if (p.isBot) unit.auto = true;
+      // PvP (v0.50): more HP, so a duel is not won by whoever hits first (less luck, more choices)
+      if (st.mode !== "raid") { const m = PVP_HP[st.mode] || 1; unit.maxHp = Math.round(unit.maxHp * m); unit.hp = unit.maxHp; }
       sides[r.side || 0].push(unit);
     });
   });

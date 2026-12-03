@@ -793,9 +793,29 @@ body.gm-read .gm .gm-mut,body.gm-read .gm .gm-mut *,body.gm-read .gm .gm-sheet,b
   // ----- dungeon scene (kept between redraws so the animations don't restart) -----
   const sst = document.createElement("style");
   sst.textContent = `
-.gm-stage{height:150px!important;background-size:auto 100%!important}
-.gm-mini .gm-stage{height:128px!important}
-.gm-heroes{position:absolute;left:4px;bottom:10px;display:flex;align-items:flex-end;gap:0;max-width:47%}
+.gm-stage{height:200px!important;background-size:auto 100%!important}
+.gm-mini .gm-stage{height:150px!important}
+.gm-hud{position:absolute;left:0;right:0;top:0;height:20px;display:flex;align-items:center;gap:6px;padding:0 4px;background:linear-gradient(#05040acc,#05040a00);z-index:5;pointer-events:none}
+.gm-hud .gm-round{position:static;font:400 8px "Press Start 2P",monospace;color:#fff;text-shadow:0 1px 0 #000}
+.gm-round.late{color:#ff6b6b;animation:gmUltBtn .8s infinite}
+.gm-rage{font:800 9px system-ui,sans-serif!important;color:#fff;background:#b3202f;border:1px solid #000;padding:0 4px}
+.gm-fsb{margin-left:auto;pointer-events:auto;background:#14121f;border:1px solid #6b4a1f;color:#f3d58a;font:12px/1 system-ui,sans-serif!important;width:20px;height:16px;padding:0;cursor:pointer}
+.gm-stage.enraged{box-shadow:0 0 0 1px #6b4a1f,inset 0 0 22px rgba(255,40,60,.35)}
+.gm-flog{position:absolute;left:0;right:0;bottom:0;height:27px;padding:1px 4px;background:linear-gradient(#05040a00,#05040ae6 40%);z-index:4;pointer-events:none;overflow:hidden}
+.gm .gm-flog div{font:700 8px/9px Nunito,system-ui,sans-serif!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 0 #000}
+.gm .gm-nm{display:block;max-width:58px;margin-top:1px;font:800 7px/8px Nunito,system-ui,sans-serif!important;color:#fff;text-shadow:0 1px 0 #000,1px 0 0 #000,-1px 0 0 #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+.gm-ft.foe .gm-nm{color:#ffd0d0}.gm-ft.boss .gm-nm{max-width:96px;color:#ffb43a}
+.gm-nm img{width:8px;height:8px;image-rendering:pixelated;vertical-align:-1px;margin-right:1px}
+.gm-ft.now .gm-spr{filter:drop-shadow(0 0 3px #ffe14a)}
+.gm-stage.fs{position:fixed!important;left:0;top:0;margin:0!important;zoom:var(--fz,1)!important;width:calc(100vw / var(--fz,1));height:calc(100vh / var(--fz,1))!important;z-index:400;border:0}
+body.gm-fsmode{overflow:hidden}
+body.gm-fsmode .sd-fab,body.gm-fsmode .gn-fb-btn{display:none!important}
+.gm-ultbar{position:relative;width:110px!important;height:16px!important;background:#3a2a10!important;border:2px solid #f3d58a!important}
+.gm-ultbar>b{position:absolute;inset:0;font:400 7px/12px "Press Start 2P",monospace;color:#fff;text-shadow:0 1px 0 #000;text-align:center}
+.gm-tap#gm-tap:not(.ult){flex-direction:column;gap:6px}
+.gm .gm-ultl{font-size:.85rem!important;line-height:1.3;text-align:center}.gm .gm-ultl small{display:block;font:700 .62rem Nunito,system-ui,sans-serif!important;opacity:.9}
+.gm-tap .gm-ultbar{width:min(140px,90%)!important}
+.gm-heroes{position:absolute;left:4px;bottom:28px;display:flex;align-items:flex-end;gap:2px;max-width:47%}
 .gm-ft.barrier .gm-hb{box-shadow:0 0 0 2px #6fe0a0,0 0 6px #6fe0a0}
 .gm-ch{font-size:9px;color:#b8a0ff;font-weight:800}
 .gm-ft.spectre img{opacity:.55;filter:hue-rotate(220deg) brightness(1.3) drop-shadow(0 0 4px #b8a0ff)}
@@ -818,7 +838,7 @@ body.gm-read .gm .gm-mut,body.gm-read .gm .gm-mut *,body.gm-read .gm .gm-sheet,b
 .gm-build .fam{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:.72rem;max-width:100%}
 .gm-build .pips{display:inline-flex;gap:2px}.gm-build .pips i{width:7px;height:7px;border-radius:2px;background:#2a2540}
 .gm-build details div{font-size:.75rem;margin:3px 0}
-.gm-foes{position:absolute;right:4px;bottom:10px;display:flex;align-items:flex-end;flex-direction:row-reverse;flex-wrap:wrap-reverse;gap:2px 2px;max-width:50%}
+.gm-foes{position:absolute;right:4px;bottom:28px;display:flex;align-items:flex-end;flex-direction:row-reverse;flex-wrap:wrap-reverse;gap:2px 2px;max-width:50%}
 /* many monsters: smaller, on two rows, never over the heroes */
 .gm-stage.many .gm-ft.foe .gm-spr,.gm-stage.many .gm-ft.foe .gm-spr img{width:32px;height:32px}
 .gm-stage.many .gm-ft.foe.back{margin-bottom:0}
@@ -828,20 +848,20 @@ body.gm-read .gm .gm-mut,body.gm-read .gm .gm-mut *,body.gm-read .gm .gm-sheet,b
 .gm-stage.many .gm-ft.foe.boss .gm-spr,.gm-stage.many .gm-ft.foe.boss .gm-spr img{width:56px;height:56px}
 .gm-stage.many .gm-ft.foe.boss .gm-hb,.gm-stage.many .gm-ft.foe.boss .gm-shb{width:50px}
 .gm-ft{position:relative;display:flex;flex-direction:column;align-items:center;transition:transform .12s ease-out,opacity .4s}
-.gm-ft.hero{width:42px}
-.gm-ft .gm-spr{position:relative;display:block;width:44px;height:44px}
-.gm-ft .gm-spr img,.gm-ft .gm-spr .gms{position:absolute;left:0;bottom:0;width:44px;height:44px;image-rendering:pixelated}
-.gm-ft .gm-ph{position:absolute;left:7px;bottom:0;width:30px;height:36px;border-radius:4px;display:flex;align-items:center;justify-content:center;font:700 11px system-ui;color:#0d0b18}
-.gm-ft.foe .gm-spr{width:40px;height:40px}.gm-ft.foe .gm-spr img{width:40px;height:40px;object-fit:contain}
+.gm-ft.hero{width:50px}
+.gm-ft .gm-spr{position:relative;display:block;width:52px;height:52px}
+.gm-ft .gm-spr img,.gm-ft .gm-spr .gms{position:absolute;left:0;bottom:0;width:52px;height:52px;image-rendering:pixelated}
+.gm-ft .gm-ph{position:absolute;left:9px;bottom:0;width:34px;height:42px;border-radius:4px;display:flex;align-items:center;justify-content:center;font:700 11px system-ui;color:#0d0b18}
+.gm-ft.foe .gm-spr{width:48px;height:48px}.gm-ft.foe .gm-spr img{width:48px;height:48px;object-fit:contain}
 .gm-ft.foe.back{margin-bottom:16px}
-.gm-ft.foe.boss .gm-spr{width:72px;height:72px}.gm-ft.foe.boss .gm-spr img{width:72px;height:72px}
+.gm-ft.foe.boss .gm-spr{width:84px;height:84px}.gm-ft.foe.boss .gm-spr img{width:84px;height:84px}
 .gm-ft.foe.rare .gm-spr img{filter:drop-shadow(0 0 3px #ffb43a) drop-shadow(0 0 2px #ffb43a)}
-.gm-hb,.gm-shb{display:block;width:34px;height:4px;background:#2a0f16;border:1px solid #000;margin-top:2px}
+.gm-hb,.gm-shb{display:block;width:42px;height:6px;background:#2a0f16;border:1px solid #000;margin-top:2px}
 .gm-hb>i,.gm-shb>i{display:block;height:100%;background:#5fd36a;transition:width .2s}
 .gm-ft.foe .gm-hb>i{background:#e0464f}
-.gm-ft.boss .gm-hb,.gm-ft.boss .gm-shb{width:64px}
+.gm-ft.boss .gm-hb,.gm-ft.boss .gm-shb{width:80px}
 .gm-shb{display:none;height:3px;border-color:#fff}
-.gm-sts{position:absolute;top:-12px;left:0;right:0;text-align:center;font-size:9px!important;line-height:1;white-space:nowrap;font-family:system-ui,"Apple Color Emoji","Segoe UI Emoji",sans-serif!important}
+.gm-sts{position:absolute;top:-14px;left:-6px;right:-6px;text-align:center;font-size:11px!important;line-height:1;white-space:nowrap;font-family:system-ui,"Apple Color Emoji","Segoe UI Emoji",sans-serif!important}
 .gm-skills{margin:6px 0;display:flex;flex-direction:column;gap:5px}
 .gm-skills>div{border-left:3px solid var(--gold);padding-left:6px}
 .gm-skills>div.wsk{border-color:#4fa8ff}
@@ -867,7 +887,7 @@ body.gm-read .gm .gm-mut,body.gm-read .gm .gm-mut *,body.gm-read .gm .gm-sheet,b
 .gm-snd input[type=range]{width:70px;accent-color:#ffb43a}
 body.mini .gm-snd input{display:none}
 .gm-sts span{font-family:inherit!important;display:inline-flex;align-items:center}
-.gm-sts img{width:11px;height:11px;image-rendering:pixelated}
+.gm-sts img{width:13px;height:13px;image-rendering:pixelated}
 .gm-ft.act{transform:translateX(10px)}.gm-ft.foe.act{transform:translateX(-10px)}
 .gm-ft.hit .gm-spr{animation:gmFoeHit .22s}
 .gm-ft .gm-spr{transform-origin:50% 100%}
@@ -879,7 +899,7 @@ body.mini .gm-snd input{display:none}
 @keyframes gmHop{0%,100%{transform:none}40%{transform:translateY(-7px) scale(1.05)}70%{transform:translateY(0) scale(.97,1.03)}}
 .gm-ft.ko{opacity:.25;filter:grayscale(1)}
 .gm-round{position:absolute;left:6px;top:4px;font:400 8px "Press Start 2P",monospace;color:#fff;text-shadow:0 1px 0 #000}
-.gm-banner{position:absolute;left:0;right:0;top:22px;text-align:center;font:400 11px/1.4 "Press Start 2P",monospace;text-shadow:0 2px 0 #000,1px 0 0 #000,-1px 0 0 #000;opacity:0;transform:scale(.8);transition:opacity .15s,transform .15s;pointer-events:none;z-index:4}
+.gm-banner{position:absolute;left:60px;right:28px;top:2px;text-align:center;font:400 11px/1.4 "Press Start 2P",monospace;text-shadow:0 2px 0 #000,1px 0 0 #000,-1px 0 0 #000;opacity:0;transform:scale(.8);transition:opacity .15s,transform .15s;pointer-events:none;z-index:4}
 .gm-banner.on{opacity:1;transform:scale(1)}
 .gm-pop.big{font-size:13px}
 .gm-stage.ultfx{animation:gmUlt .9s}
@@ -939,10 +959,10 @@ body.mini .gm-snd input{display:none}
       const initials = (R.classInfo(u.cls) ? R.classInfo(u.cls).name : "?").split(/[\s-]+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
       const ph = `<span class="gm-ph" style="background:${R.classColor(u.cls)}">${esc(initials)}</span>`;
       return `<span class="gm-ft hero" data-uid="${esc(u.uid)}" data-cls="${esc(u.cls)}" title="${esc(u.name)}"><span class="gm-sts"></span><span class="gm-spr"><img src="/games/gachamax/sprites/${encodeURIComponent(file)}" alt="" style="transform:scaleX(-1)"
-        data-gms="${esc(file)}" data-size="44" data-flip="1" onerror="this.outerHTML=this.dataset.ph" data-ph='${ph.replace(/'/g, "&#39;")}'></span><span class="gm-hb"><i></i></span></span>`;
+        data-gms="${esc(file)}" data-size="52" data-flip="1" onerror="this.outerHTML=this.dataset.ph" data-ph='${ph.replace(/'/g, "&#39;")}'></span><span class="gm-hb"><i></i></span><span class="gm-nm">${esc(u.name)}</span></span>`;
     }
     return `<span class="gm-ft foe ${u.boss ? "boss" : ""} ${u.rare ? "rare" : ""} ${u.row === "back" ? "back" : ""}" data-uid="${esc(u.uid)}" title="${esc(u.name)}"><span class="gm-sts"></span>
-      <span class="gm-spr"><img src="${ui(u.img || "monster-goule.png")}" alt=""></span>${u.boss ? '<span class="gm-shb"><i></i></span>' : ""}<span class="gm-hb"><i></i></span></span>`;
+      <span class="gm-spr"><img src="${ui(u.img || "monster-goule.png")}" alt=""></span>${u.boss ? '<span class="gm-shb"><i></i></span>' : ""}<span class="gm-hb"><i></i></span><span class="gm-nm">${(u.weakEl || []).slice(0, 2).map((w) => `<img src="${ui("el-" + w + ".png")}" alt="" title="Faible : ${EL_NAME[w] || w}">`).join("")}${esc(u.name)}</span></span>`;
   }
   function sceneEl() {
     const E = V.dungeon.enc;
@@ -968,8 +988,13 @@ body.mini .gm-snd input{display:none}
     scene.events = E.events; scene.dur = E.dur; scene.t0 = Date.now() - E.elapsed / spd();
     scene.units = {};
     E.team.concat(E.foes).forEach((u, i) => { scene.units[u.uid] = { hp: u.hp, max: u.maxHp, alive: true, st: {}, side: i < E.team.length ? 0 : 1, name: u.name, boss: u.boss, shield: u.shield, cls: u.cls }; });
-    scene.el.innerHTML = `<span class="gm-round"></span><div class="gm-heroes">${E.team.map((u) => fighterHtml(u, 0)).join("")}</div>
-      <div class="gm-foes">${E.foes.map((u) => fighterHtml(u, 1)).join("")}</div><div class="gm-banner"></div>`;
+    scene.logLines = [];
+    // top band (rounds, rage, banners, full screen) and bottom band (last 3 actions): never over the fighters
+    scene.el.innerHTML = `<div class="gm-hud"><span class="gm-round">Tour 1/${E.maxRounds || 25}</span><span class="gm-rage" hidden>😡 Rage</span><button class="gm-fsb" type="button" title="Plein écran (paysage)">⛶</button></div>
+      <div class="gm-heroes">${E.team.map((u) => fighterHtml(u, 0)).join("")}</div>
+      <div class="gm-foes">${E.foes.map((u) => fighterHtml(u, 1)).join("")}</div><div class="gm-banner"></div><div class="gm-flog"></div>`;
+    scene.el.classList.remove("enraged");
+    const fsb = scene.el.querySelector(".gm-fsb"); if (fsb) fsb.onclick = (ev) => { ev.stopPropagation(); fullStage(!scene.el.classList.contains("fs")); };
     if (window.GMSprite) GMSprite.upgrade(scene.el);
     crowd();
     // jump to "now" without animations (the phone was away)
@@ -1104,20 +1129,58 @@ body.mini .gm-snd input{display:none}
     }
     return false;
   }
+  // ---------- readable fight: names, rounds left, rage, last actions, full screen ----------
+  const nm = (uid) => (scene.units[uid] && scene.units[uid].name) || "?";
+  const side = (uid) => (scene.units[uid] ? scene.units[uid].side : 1);
+  function flog(text, color) {
+    scene.logLines = (scene.logLines || []).concat([[text, color]]).slice(-3);
+    const box = scene.el && scene.el.querySelector(".gm-flog"); if (!box) return;
+    box.innerHTML = scene.logLines.map(([t, c]) => `<div style="color:${c}">${esc(t)}</div>`).join("");
+  }
+  function roundHud(n) {
+    const E = scene.encData || {}, max = E.maxRounds || 25, rage = E.enrageAt || 21;
+    const r = scene.el && scene.el.querySelector(".gm-round"); if (!r) return;
+    r.textContent = `Tour ${n}/${max}`;
+    r.classList.toggle("late", max - n < 4);
+    r.title = `Au tour ${max}, les monstres gagnent. Rage au tour ${rage} : ils frappent plus fort.`;
+    const g = scene.el.querySelector(".gm-rage"); if (g) g.hidden = n < rage;
+    scene.el.classList.toggle("enraged", n >= rage);
+  }
+  // full screen, in landscape when the phone allows it (the fight only, bigger)
+  function fitStage() {
+    if (!scene.el || !scene.el.classList.contains("fs")) return;
+    const z = Math.max(1, Math.min(window.innerWidth / 380, window.innerHeight / 200));
+    scene.el.style.setProperty("--fz", z.toFixed(3));
+  }
+  function fullStage(on) {
+    if (!scene.el) return;
+    scene.el.classList.toggle("fs", on);
+    document.body.classList.toggle("gm-fsmode", on);
+    const b = scene.el.querySelector(".gm-fsb"); if (b) { b.textContent = on ? "✕" : "⛶"; b.title = on ? "Quitter le plein écran" : "Plein écran (paysage)"; }
+    try {
+      if (on && document.documentElement.requestFullscreen && !document.fullscreenElement) {
+        document.documentElement.requestFullscreen().then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock("landscape").catch(() => {})).catch(() => {});
+      } else if (!on && document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+    } catch (e) {}
+    fitStage(); setTimeout(fitStage, 300); crowd();
+  }
+  window.addEventListener("resize", fitStage);
+  document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && scene.el && scene.el.classList.contains("fs")) fullStage(false); });
   function applyEvent(e, silent) {
     const U = scene.units;
     const setHp = (uid, hp) => { if (U[uid] && hp != null) U[uid].hp = hp; };
     switch (e.t) {
       case "round": scene.round = e.n; Object.values(U).forEach((u) => Object.keys(u.st).forEach((k) => { if (k !== "poison" && --u.st[k].left <= 0) delete u.st[k]; else if (k === "poison" && --u.st[k].left <= 0) delete u.st[k]; }));
-        Object.keys(U).forEach(refreshUnit); { const r = scene.el.querySelector(".gm-round"); if (r) r.textContent = "Tour " + e.n; } break;
+        Object.keys(U).forEach(refreshUnit); roundHud(e.n); break;
       case "attack": {
         setHp(e.d, e.hp); refreshUnit(e.d);
         if (silent) break;
-        if (!e.thorns && !e.chain && !e.combo) { anim(e.a, "act", 260); playOr(e.a, "attack"); }
+        if (!e.thorns && !e.chain && !e.combo) { anim(e.a, "act", 260); anim(e.a, "now", 700); playOr(e.a, "attack"); }
         if (e.hit) { anim(e.d, "hit", 260); if (window.GMSprite) GMSprite.play(ftEl(e.d), "hurt"); }
         const tag = e.thorns ? "Épines " : e.chain ? "⚡" : "";
         const txt = !e.hit ? "Raté" : e.weak === 0 ? "Immunisé" : tag + (e.crit ? "CRIT " : "") + "-" + fmt(e.dmg) + (e.weak > 1 ? "!" : e.weak && e.weak < 1 ? "↓" : "");
         popAt(e.d, txt, e.hit ? EL_COLOR[e.el] || "#fff" : "#a39fcc", e.crit || e.weak > 1);
+        if (!e.thorns && !e.chain) flog(`${nm(e.a)} → ${nm(e.d)} : ${txt}`, side(e.a) === 0 ? "#9fd0ff" : "#ff9a9a");
         if (e.chain) sfx("el-foudre", { vol: 0.6 }); else if (!e.thorns) hitSound(e);
         if (e.hit && e.dmg > 0 && sigHit(e)) { /* signature move: its own visuals */ }
         else if (e.hit && e.dmg > 0) {
@@ -1128,7 +1191,7 @@ body.mini .gm-snd input{display:none}
         } else if (e.hit && e.weak === 0) FX("ring", ftEl(e.d), "#ffffff", 18);
         break;
       }
-      case "heal": setHp(e.d, e.hp); refreshUnit(e.d); if (!silent) { if (!e.leech) playOr(e.a, "cast"); popAt(e.d, "+" + fmt(e.amount), "#7dff8a"); FX("heal", ftEl(e.d)); if (!e.leech) { sfx("heal", { vol: 0.7 }); PX("heal", e.d, { palette: "soin" }); } } break;
+      case "heal": setHp(e.d, e.hp); refreshUnit(e.d); if (!silent && !e.leech) flog(`${nm(e.a)} soigne ${nm(e.d)} : +${fmt(e.amount)}`, "#7dff8a"); if (!silent) { if (!e.leech) playOr(e.a, "cast"); popAt(e.d, "+" + fmt(e.amount), "#7dff8a"); FX("heal", ftEl(e.d)); if (!e.leech) { sfx("heal", { vol: 0.7 }); PX("heal", e.d, { palette: "soin" }); } } break;
       case "dot": setHp(e.u, e.hp); refreshUnit(e.u); if (!silent) FX("dot", ftEl(e.u), e.s); if (!silent) popAt(e.u, "-" + fmt(e.dmg), e.s === "burn" ? EL_COLOR.feu : e.s === "poison" ? EL_COLOR.poison : "#ff6b6b"); break;
       case "status": if (!silent && PX_ST[e.s]) { const [n, pal] = PX_ST[e.s]; PX(n, e.u, { palette: pal, dur: 1.4 }); }
         if (!silent && e.s === "freeze") { FX("burst", ftEl(e.u), ["#7fe0ff", "#ffffff"], 14); sfx("el-glace", { vol: 0.5, rate: 1.2 }); }
@@ -1137,8 +1200,8 @@ body.mini .gm-snd input{display:none}
         if (U[e.u] && ST_ICON[e.s]) { U[e.u].st[e.s] = { left: ST_ICON[e.s][1], n: e.n || 1 }; refreshUnit(e.u); } break;
       case "cleanse": if (U[e.u]) { ["burn", "poison", "bleed", "freeze", "chill", "stun", "curse", "shock", "mark", "weak", "slow", "brittle"].forEach((k) => delete U[e.u].st[k]); refreshUnit(e.u); } if (!silent) popAt(e.u, "Purifié", "#fff3b0"); break;
       case "skip": if (U[e.u]) { delete U[e.u].st[e.s]; refreshUnit(e.u); } if (!silent) popAt(e.u, e.s === "freeze" ? "Gelé !" : "Étourdi !", "#7fe0ff"); break;
-      case "ko": if (U[e.u]) { U[e.u].alive = false; U[e.u].st = {}; refreshUnit(e.u); } if (!silent) { sfx(U[e.u] && U[e.u].side === 0 ? "ko-hero" : "ko-monster"); if (window.GMSprite) GMSprite.play(ftEl(e.u), "death"); FX("ko", ftEl(e.u)); PX(U[e.u] && U[e.u].side === 0 ? "soulRise" : "poof", e.u, U[e.u] && U[e.u].side === 0 ? { palette: "sacre" } : {}); if (U[e.u] && U[e.u].boss) FX("shake", true); } break;
-      case "skill": if (!silent && sigSkill(e)) break;
+      case "ko": if (U[e.u]) { U[e.u].alive = false; U[e.u].st = {}; refreshUnit(e.u); } if (!silent) flog(`💀 ${nm(e.u)} est K.O.`, "#ffb0b0"); if (!silent) { sfx(U[e.u] && U[e.u].side === 0 ? "ko-hero" : "ko-monster"); if (window.GMSprite) GMSprite.play(ftEl(e.u), "death"); FX("ko", ftEl(e.u)); PX(U[e.u] && U[e.u].side === 0 ? "soulRise" : "poof", e.u, U[e.u] && U[e.u].side === 0 ? { palette: "sacre" } : {}); if (U[e.u] && U[e.u].boss) FX("shake", true); } break;
+      case "skill": if (!silent) flog(`✦ ${nm(e.a)} : ${e.name}`, "#ffe14a"); if (!silent && sigSkill(e)) break;
         if (!silent) { anim(e.a, "act", 400); playOr(e.a, "cast"); FX("ring", ftEl(e.a), "#ffe14a", 24); sfx(e.sid ? "sk-" + e.sid : "skill", { vol: 0.85, fallback: "skill" }); banner(e.name + " !", "#fff", false, e.icon); } break;
       case "combo": if (!silent && e.pas) { sfx("explode", { vol: 0.7, gap: 150 }); popAt(e.d, e.name + " !", "#ff6b6b", true); FX("burst", ftEl(e.d), ["#ff4d5e", "#ffb43a", "#ffffff"], 16); break; } // a passive explosion (Curée, Cendres…): smaller than a real combo
         if (!silent) { sfx("combo"); banner("COMBO : " + e.name + " !", "#ff8ad8", true); PX("plasmaExplosion", e.d, { palette: ["#2a0a20", "#5a1448", "#a02a80", "#ff4fd8", "#ff8ad8", "#ffc8f0", "#ffffff", "#ffffff"], skip: 0.1 }); FX("ring", ftEl(e.d), "#ff8ad8", 40, 3); FX("burst", ftEl(e.d), ["#ff8ad8", "#ffffff", "#ffe14a"], 20); FX("flash", "#ff8ad8"); FX("shake", false); } break;
@@ -1164,7 +1227,7 @@ body.mini .gm-snd input{display:none}
       case "passive": if (!silent && !(passSeen[e.u + e.name] > Date.now() - 1200) && (passSeen[e.u + e.name] = Date.now())) { sfx("passive", { vol: 0.35, gap: 220 }); const P = info && info.passives; const f = P && P.families[e.fam]; popAt(e.u, e.name, f ? f.color : "#ffc94a"); } break;
       case "charge": if (U[e.u]) { U[e.u].ch = e.n; refreshUnit(e.u); } if (!silent && e.spent) { popAt(e.u, "Décharge ×" + e.spent, "#8a6bff", true); sfx("charge", { vol: 0.7 }); } break;
       case "barrier": if (U[e.u]) { if (!silent && e.v > (U[e.u].barrier || 0)) { sfx("barrier", { vol: 0.4, gap: 400 }); if (!(U[e.u].barrier > 0)) PX("divineShield", e.u, { palette: "glace", dur: 1.2 }); } U[e.u].barrier = e.v; refreshUnit(e.u); } break;
-      case "end": scene.ended = true; if (!silent) { banner(e.winner === 0 ? "Victoire !" : "Défaite…", e.winner === 0 ? "#7dff8a" : "#ff6b6b", true); if (e.winner === 0) FX("confetti"); else FX("flash", "#400010"); sfx(e.winner === 0 ? "victory" : "defeat", { vol: 0.7, exact: true }); } break;
+      case "end": scene.ended = true; if (!silent) { banner(e.winner === 0 ? "Victoire !" : e.timeout ? "Temps écoulé…" : "Défaite…", e.winner === 0 ? "#7dff8a" : "#ff6b6b", true); if (e.winner === 0) FX("confetti"); else FX("flash", "#400010"); sfx(e.winner === 0 ? "victory" : "defeat", { vol: 0.7, exact: true }); } break;
       default: break;
     }
   }
@@ -1274,7 +1337,8 @@ body.mini .gm-snd input{display:none}
   const unitEl = (u) => (u.perks && u.perks.element) || null;
   function ultButton(d) {
     const full = d.ult >= d.ultMax;
-    return `<button class="gm-tap ${full ? "ult" : ""}" id="gm-tap">${full ? "★ ULTIME ! ★" : `${ic("donjon")} Charger <span class="gm-ultbar"><i style="width:${Math.round((d.ult / d.ultMax) * 100)}%"></i></span>`}</button>`;
+    const pc = Math.round((d.ult / d.ultMax) * 100);
+    return `<button class="gm-tap ${full ? "ult" : ""}" id="gm-tap" title="Tape pour remplir la jauge (les victoires aussi). Pleine : touche pour l'ULTIME, tous tes héros lancent leurs compétences.">${full ? "★ ULTIME ! Touche ! ★" : `${ic("donjon")} <span class="gm-ultl">Ultime<small>tape pour charger</small></span> <span class="gm-ultbar"><i style="width:${pc}%"></i><b>${pc} %</b></span>`}</button>`;
   }
   // end game: maps with modifiers
   let mapTier = 1; const mapMods = new Set();
@@ -2543,6 +2607,7 @@ body.mini .gm-snd input{display:none}
       sfx("tap", { vol: 0.5, gap: 30 });
       V.dungeon.ult = Math.min(V.dungeon.ultMax, V.dungeon.ult + 1.5);
       const bar = tapBtn.querySelector(".gm-ultbar>i"); if (bar) bar.style.width = Math.round((V.dungeon.ult / V.dungeon.ultMax) * 100) + "%";
+      const bpc = tapBtn.querySelector(".gm-ultbar>b"); if (bpc) bpc.textContent = Math.round((V.dungeon.ult / V.dungeon.ultMax) * 100) + " %";
       if (V.dungeon.ult >= V.dungeon.ultMax) { tapBtn.outerHTML = ultButton(V.dungeon); bind(); return; }
       tapBtn.style.filter = "brightness(1.3)"; setTimeout(() => { tapBtn.style.filter = ""; }, 80);
     });

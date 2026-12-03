@@ -10,7 +10,7 @@
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.GMNews = api;
 })(typeof self !== "undefined" ? self : this, function () {
-  const VERSION = "0.49";
+  const VERSION = "0.50";
 
   const TAGS = {
     new: { label: "Nouveau", color: "#6c78d6" },
@@ -22,6 +22,19 @@
   };
 
   const LOG = [
+    {
+      v: "0.50", date: "2026-12-03", title: "Combats plus lisibles, l'host joue à l'Arène",
+      items: [
+        { tag: "new", text: "**Arène** : l'écran host peut **jouer aussi** (« Je joue aussi sur cet écran ») : il se connecte à ton profil, tu choisis tes héros et tu joues tes tours **à la souris sur la TV**, en Raid comme en PvP." },
+        { tag: "new", text: "**Donjon** : scène de combat **plus grande**, bouton **⛶ plein écran** (en paysage sur téléphone)." },
+        { tag: "qol", text: "**Noms** sous chaque combattant, barres de vie plus grosses, statuts plus visibles, et l'icône du **point faible** à côté du nom des monstres." },
+        { tag: "qol", text: "**Tour 7/25** affiché : tu vois combien de tours il reste avant la défaite au temps, et le **😡 Rage** quand les monstres frappent plus fort." },
+        { tag: "qol", text: "Les **3 dernières actions** s'écrivent en bas de la scène. Les annonces passent en haut, elles ne cachent plus les combattants." },
+        { tag: "qol", text: "Bouton **Ultime** plus clair : la jauge affiche son **%**." },
+        { tag: "buff", text: "Les **gardiens** ont moins de PV face à une équipe de **1 héros (-35 %)** ou **2 héros (-15 %)**." },
+        { tag: "buff", text: "**PvP** : les héros ont plus de PV (**x2,5** en duel, **x2** en 2 contre 2). Les duels durent plus longtemps et dépendent moins de qui frappe en premier." },
+      ],
+    },
     {
       v: "0.49", date: "2026-12-03", title: "Arbre : rien ne t'est enlevé",
       items: [

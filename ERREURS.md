@@ -111,6 +111,16 @@ Chaque erreur signalée ou trouvée est notée ici : ce qu'on voyait, pourquoi �
 - Le test du gardien échouait parfois au hasard (corrigé avec un dé fixe).
 - **Règle** : un test qui dépend du hasard utilise un dé fixe (`R.rng(graine)`).
 
+### 17. L'écran host « assis » à la table (v0.50)
+- **Nouveau moteur** : `host:sit` crée une place (`hostSeat`) liée à la connexion de l'écran host, pour les jeux qui ont `hostSeat: true` dans `meta.js`. Le jeu lui parle avec `toPlayer` (ça arrive sur l'écran host) et ses actions arrivent avec `actor.isHost = true` **et** `actor.seatId`.
+- **Piège** : un jeu qui fait `if (actor.isHost) { … return; }` avale les actions de joueur de l'host. L'Arène trie par type d'action (`HOST_TYPES`).
+- **Piège** : exclure (✕) la place de l'host ne doit pas envoyer « tu as été exclu » à l'écran host (c'est sa propre connexion).
+- **Règle** : un nouveau jeu qui veut l'host joueur met `hostSeat: true` et vérifie ces deux points.
+
+### 18. Test du donjon qui échoue parfois
+- `dungeon: the ultimate replays the fight…` a échoué une fois sur plusieurs lancements, puis est passé : il dépend du hasard de `SV.advance`.
+- **À faire** : lui donner un dé fixe (règle du point 16).
+
 ---
 
 ## À surveiller (pas une erreur de code, mais un problème de rythme)
@@ -118,6 +128,12 @@ Chaque erreur signalée ou trouvée est notée ici : ce qu'on voyait, pourquoi �
 ### Monter au niveau 100 était très long → corrigé en v0.46
 - **Correction** : courbe d'XP passée de `25 × niveau^1,8` à `25 × niveau^1,6`. Même simulation : niveau 100 en **~3 jours** de jeu continu (au lieu de ~8). Il faut environ deux fois plus de temps si on ouvre le jeu une fois par jour.
 - **Règle** : après tout changement d'XP, de monstres ou de récompenses, relancer la simulation et noter le résultat ici.
+
+### Combats perdus au temps → simulation v0.50
+`node tools/gachamax-fight-sim.js mage,epeiste,soigneur 5` : % de combats perdus au temps, étage par étage (héros sans forge : c'est le pire cas).
+- Gardiens : sans équipement, ils sont presque tous perdus **au temps** (30 tours) à partir de l'étage 30. Les vrais joueurs (forge, gacha) passent l'étage 100 : ce n'est pas un mur pour eux.
+- Les joueurs bloqués au gardien 10 jouent avec **1 ou 2 héros** (souvent créés et pas promus, donc bloqués au niveau 20). Correction v0.50 : PV du gardien −35 % avec 1 héros, −15 % avec 2.
+- PvP 1 contre 1 (3 héros chacun, niveau 40) : **2,6 tours** en moyenne avant, **5,6** avec PV x2,5.
 
 Mesures **avant** la correction (v0.45) :
 Mesuré avec une simulation (`node tools/gachamax-xp-sim.js mage`) : un héros créé seul, jeu ouvert en continu.
