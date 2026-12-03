@@ -135,6 +135,12 @@ Chaque erreur signalée ou trouvée est notée ici : ce qu'on voyait, pourquoi �
 - Les joueurs bloqués au gardien 10 jouent avec **1 ou 2 héros** (souvent créés et pas promus, donc bloqués au niveau 20). Correction v0.50 : PV du gardien −35 % avec 1 héros, −15 % avec 2.
 - PvP 1 contre 1 (3 héros chacun, niveau 40) : **2,6 tours** en moyenne avant, **5,6** avec PV x2,5.
 
+### Combats ralentis (v0.51)
+- Les étapes de combat durent `PACE` = 2,2 fois plus longtemps, et chaque coup d'un même tour (rebonds, zone) attend `HIT_GAP` = 260 ms de plus.
+- **Piège évité** : le temps d'un combat = la vitesse de progression. Chaque combat garde donc aussi sa durée « ancienne » (`base`) et le temps d'**absence** avance avec elle (`fight(..., away)`). Simulation : niveau 100 en ~2,5 j (avant : ~2,3 j, le hasard compte).
+- Jeu ouvert : ×1 = 2,2 fois plus lent qu'avant (on gagne moins en regardant), ×2 ≈ l'ancienne vitesse, ×4 et ×6 plus vite.
+- **Règle** : si on change la durée des combats, garder la progression d'absence identique et relancer `tools/gachamax-xp-sim.js`.
+
 Mesures **avant** la correction (v0.45) :
 Mesuré avec une simulation (`node tools/gachamax-xp-sim.js mage`) : un héros créé seul, jeu ouvert en continu.
 

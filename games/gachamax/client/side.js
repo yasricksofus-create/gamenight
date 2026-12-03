@@ -340,9 +340,13 @@ body.gm-read .gm .gm-mut,body.gm-read .gm .gm-mut *,body.gm-read .gm .gm-sheet,b
 .gm-thp>span{position:absolute;left:0;right:0;top:-17px;white-space:nowrap;font:400 8px "Press Start 2P",monospace;color:#fff;text-shadow:0 1px 0 #000}
 .gm-pop.hurt{color:#ff7a7a}.gm-pop.heal{color:#7dff8a}
 @keyframes gmFoeHit{0%{transform:none}35%{transform:translateX(5px);filter:brightness(2.2)}100%{transform:none}}
-.gm-pop{position:absolute;font:400 11px "Press Start 2P",monospace;color:#fff;text-shadow:0 2px 0 #000,1px 0 0 #000,-1px 0 0 #000;animation:gmPop .8s ease-out forwards;pointer-events:none;z-index:3}
+.gm-pop{position:absolute;font:400 11px "Press Start 2P",monospace;color:#fff;text-shadow:0 2px 0 #000,1px 0 0 #000,-1px 0 0 #000;animation:gmPop 1.3s ease-out forwards;pointer-events:none;z-index:3}
+.gm .gm-atkl{position:absolute;transform:translateX(-50%);white-space:nowrap;font:800 8px/1 Nunito,system-ui,sans-serif!important;padding:2px 4px;background:rgba(5,4,10,.8);border:1px solid #6b4a1f;pointer-events:none;z-index:4;animation:gmAtkl 1.3s ease-out forwards}
+@keyframes gmAtkl{0%{opacity:0;margin-bottom:-4px}12%{opacity:1;margin-bottom:0}75%{opacity:1}100%{opacity:0;margin-bottom:6px}}
+.gm-spdb{pointer-events:auto;background:#14121f;border:1px solid #6b4a1f;color:#f3d58a;font:400 7px/14px "Press Start 2P",monospace!important;height:16px;padding:0 4px;cursor:pointer;margin-left:auto}
+.gm-spdb+.gm-fsb{margin-left:4px}
 .gm-pop.tap{color:#ffd54a;font-size:13px}
-@keyframes gmPop{from{transform:translateY(0);opacity:1}to{transform:translateY(-28px);opacity:0}}
+@keyframes gmPop{0%{transform:translateY(0) scale(.6);opacity:1}15%{transform:translateY(-6px) scale(1.15)}70%{opacity:1}100%{transform:translateY(-30px);opacity:0}}
 /* ================= v0.47 UI: pixel art, colour codes, readable text ================= */
 .gm{--a-ok:#5fd36a;--a-buy:#ffc94a;--a-danger:#ff5a5a;--a-info:#5aa9ff}
 .r-commun{--rc:#b9bdc9;--rf:url("${ui("rframe-commun.png")}")}.r-peu{--rc:#5fd36a;--rf:url("${ui("rframe-peu.png")}")}.r-rare{--rc:#4fa8ff;--rf:url("${ui("rframe-rare.png")}")}.r-epique{--rc:#b067ff;--rf:url("${ui("rframe-epique.png")}")}.r-leg{--rc:#ffb43a;--rf:url("${ui("rframe-leg.png")}")}.r-myth{--rc:#ff4f6d;--rf:url("${ui("rframe-myth.png")}")}.r-cel{--rc:#7ff3ff;--rf:url("${ui("rframe-cel.png")}")}.r-secret{--rc:#ffffff;--rf:url("${ui("rframe-secret.png")}")}
@@ -801,7 +805,7 @@ body.gm-read .gm .gm-mut,body.gm-read .gm .gm-mut *,body.gm-read .gm .gm-sheet,b
 .gm-rage{font:800 9px system-ui,sans-serif!important;color:#fff;background:#b3202f;border:1px solid #000;padding:0 4px}
 .gm-fsb{margin-left:auto;pointer-events:auto;background:#14121f;border:1px solid #6b4a1f;color:#f3d58a;font:12px/1 system-ui,sans-serif!important;width:20px;height:16px;padding:0;cursor:pointer}
 .gm-stage.enraged{box-shadow:0 0 0 1px #6b4a1f,inset 0 0 22px rgba(255,40,60,.35)}
-.gm-flog{position:absolute;left:0;right:0;bottom:0;height:27px;padding:1px 4px;background:linear-gradient(#05040a00,#05040ae6 40%);z-index:4;pointer-events:none;overflow:hidden}
+.gm-flog{position:absolute;left:0;right:0;bottom:0;height:30px;padding:1px 4px 2px;background:linear-gradient(#05040a00,#05040ae6 40%);z-index:4;pointer-events:none;overflow:hidden}
 .gm .gm-flog div{font:700 8px/9px Nunito,system-ui,sans-serif!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 0 #000}
 .gm .gm-nm{display:block;max-width:58px;margin-top:1px;font:800 7px/8px Nunito,system-ui,sans-serif!important;color:#fff;text-shadow:0 1px 0 #000,1px 0 0 #000,-1px 0 0 #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
 .gm-ft.foe .gm-nm{color:#ffd0d0}.gm-ft.boss .gm-nm{max-width:96px;color:#ffb43a}
@@ -815,7 +819,7 @@ body.gm-fsmode .sd-fab,body.gm-fsmode .gn-fb-btn{display:none!important}
 .gm-tap#gm-tap:not(.ult){flex-direction:column;gap:6px}
 .gm .gm-ultl{font-size:.85rem!important;line-height:1.3;text-align:center}.gm .gm-ultl small{display:block;font:700 .62rem Nunito,system-ui,sans-serif!important;opacity:.9}
 .gm-tap .gm-ultbar{width:min(140px,90%)!important}
-.gm-heroes{position:absolute;left:4px;bottom:28px;display:flex;align-items:flex-end;gap:2px;max-width:47%}
+.gm-heroes{position:absolute;left:4px;bottom:31px;display:flex;align-items:flex-end;gap:2px;max-width:47%}
 .gm-ft.barrier .gm-hb{box-shadow:0 0 0 2px #6fe0a0,0 0 6px #6fe0a0}
 .gm-ch{font-size:9px;color:#b8a0ff;font-weight:800}
 .gm-ft.spectre img{opacity:.55;filter:hue-rotate(220deg) brightness(1.3) drop-shadow(0 0 4px #b8a0ff)}
@@ -838,7 +842,7 @@ body.gm-fsmode .sd-fab,body.gm-fsmode .gn-fb-btn{display:none!important}
 .gm-build .fam{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:.72rem;max-width:100%}
 .gm-build .pips{display:inline-flex;gap:2px}.gm-build .pips i{width:7px;height:7px;border-radius:2px;background:#2a2540}
 .gm-build details div{font-size:.75rem;margin:3px 0}
-.gm-foes{position:absolute;right:4px;bottom:28px;display:flex;align-items:flex-end;flex-direction:row-reverse;flex-wrap:wrap-reverse;gap:2px 2px;max-width:50%}
+.gm-foes{position:absolute;right:4px;bottom:31px;display:flex;align-items:flex-end;flex-direction:row-reverse;flex-wrap:wrap-reverse;gap:2px 2px;max-width:50%}
 /* many monsters: smaller, on two rows, never over the heroes */
 .gm-stage.many .gm-ft.foe .gm-spr,.gm-stage.many .gm-ft.foe .gm-spr img{width:32px;height:32px}
 .gm-stage.many .gm-ft.foe.back{margin-bottom:0}
@@ -981,6 +985,14 @@ body.mini .gm-snd input{display:none}
   }
   // fight speed (x1..x3, server side too): the scene clock runs that much faster
   const spd = () => (V && V.dungeon && V.dungeon.speed) || 1;
+  const SPEEDS = [1, 2, 4, 6];
+  // change speed without a jump: the scene clock keeps the same place in the fight
+  function setSpeed(v) {
+    if (!V) return;
+    const el = (Date.now() - scene.t0) * spd();
+    V.dungeon.speed = v;
+    scene.t0 = Date.now() - el / v;
+  }
   function newScene(E) {
     if (scene.encId != null) makeReport(); // the previous fight, for the "last fight" report
     scene.encData = E;
@@ -990,10 +1002,11 @@ body.mini .gm-snd input{display:none}
     E.team.concat(E.foes).forEach((u, i) => { scene.units[u.uid] = { hp: u.hp, max: u.maxHp, alive: true, st: {}, side: i < E.team.length ? 0 : 1, name: u.name, boss: u.boss, shield: u.shield, cls: u.cls }; });
     scene.logLines = [];
     // top band (rounds, rage, banners, full screen) and bottom band (last 3 actions): never over the fighters
-    scene.el.innerHTML = `<div class="gm-hud"><span class="gm-round">Tour 1/${E.maxRounds || 25}</span><span class="gm-rage" hidden>😡 Rage</span><button class="gm-fsb" type="button" title="Plein écran (paysage)">⛶</button></div>
+    scene.el.innerHTML = `<div class="gm-hud"><span class="gm-round">Tour 1/${E.maxRounds || 25}</span><span class="gm-rage" hidden>😡 Rage</span><button class="gm-spdb" type="button" title="Vitesse des combats">×${spd()}</button><button class="gm-fsb" type="button" title="Plein écran (paysage)">⛶</button></div>
       <div class="gm-heroes">${E.team.map((u) => fighterHtml(u, 0)).join("")}</div>
       <div class="gm-foes">${E.foes.map((u) => fighterHtml(u, 1)).join("")}</div><div class="gm-banner"></div><div class="gm-flog"></div>`;
     scene.el.classList.remove("enraged");
+    const spb = scene.el.querySelector(".gm-spdb"); if (spb) spb.onclick = (ev) => { ev.stopPropagation(); const v = SPEEDS[(SPEEDS.indexOf(spd()) + 1) % SPEEDS.length] || 1; send("speed", { v }); setSpeed(v); spb.textContent = "×" + v; };
     const fsb = scene.el.querySelector(".gm-fsb"); if (fsb) fsb.onclick = (ev) => { ev.stopPropagation(); fullStage(!scene.el.classList.contains("fs")); };
     if (window.GMSprite) GMSprite.upgrade(scene.el);
     crowd();
@@ -1031,7 +1044,7 @@ body.mini .gm-snd input{display:none}
     p.style.left = (el.offsetLeft + el.offsetWidth / 2 - 10 + (Math.random() * 16 - 8)) + "px";
     p.style.bottom = (scene.el.offsetHeight - el.offsetTop - 6 + Math.random() * 10) + "px";
     scene.el.appendChild(p);
-    setTimeout(() => p.remove(), 900);
+    setTimeout(() => p.remove(), 1350);
   }
   function banner(text, color, long, icon) {
     const b = scene.el && scene.el.querySelector(".gm-banner"); if (!b) return;
@@ -1132,6 +1145,24 @@ body.mini .gm-snd input{display:none}
   // ---------- readable fight: names, rounds left, rage, last actions, full screen ----------
   const nm = (uid) => (scene.units[uid] && scene.units[uid].name) || "?";
   const side = (uid) => (scene.units[uid] ? scene.units[uid].side : 1);
+  // the name of the attack, written over the attacker and in the log
+  const WEAPON_ATK = { sword: "Coup d'épée", dagger: "Coup de dague", lance: "Coup de lance", axe: "Coup de hache", bow: "Tir", tome: "Sort", staff: "Coup de bâton", dark: "Sort sombre" };
+  function atkName(e) {
+    if (e.skill) return e.skill;
+    const u = scene.units[e.a], info = u && u.side === 0 && R.classInfo(u.cls);
+    const base = info ? WEAPON_ATK[info.weapon] || "Attaque" : "Attaque";
+    return e.el && e.el !== "phys" && e.el !== "mag" ? `${base} (${EL_NAME[e.el] || e.el})` : base;
+  }
+  function atkLabel(e) {
+    const el = ftEl(e.a); if (!el || !scene.el || !scene.el.isConnected) return;
+    const p = document.createElement("span");
+    p.className = "gm-atkl"; p.textContent = atkName(e);
+    p.style.color = EL_COLOR[e.el] && e.el !== "phys" ? EL_COLOR[e.el] : "#ffffff";
+    p.style.left = (el.offsetLeft + el.offsetWidth / 2) + "px";
+    p.style.bottom = (scene.el.offsetHeight - el.offsetTop + 4) + "px";
+    scene.el.appendChild(p);
+    setTimeout(() => p.remove(), 1300);
+  }
   function flog(text, color) {
     scene.logLines = (scene.logLines || []).concat([[text, color]]).slice(-3);
     const box = scene.el && scene.el.querySelector(".gm-flog"); if (!box) return;
@@ -1175,16 +1206,16 @@ body.mini .gm-snd input{display:none}
       case "attack": {
         setHp(e.d, e.hp); refreshUnit(e.d);
         if (silent) break;
-        if (!e.thorns && !e.chain && !e.combo) { anim(e.a, "act", 260); anim(e.a, "now", 700); playOr(e.a, "attack"); }
+        if (!e.thorns && !e.chain && !e.combo) { anim(e.a, "act", 260); anim(e.a, "now", 900); playOr(e.a, "attack"); atkLabel(e); }
         if (e.hit) { anim(e.d, "hit", 260); if (window.GMSprite) GMSprite.play(ftEl(e.d), "hurt"); }
         const tag = e.thorns ? "Épines " : e.chain ? "⚡" : "";
         const txt = !e.hit ? "Raté" : e.weak === 0 ? "Immunisé" : tag + (e.crit ? "CRIT " : "") + "-" + fmt(e.dmg) + (e.weak > 1 ? "!" : e.weak && e.weak < 1 ? "↓" : "");
         popAt(e.d, txt, e.hit ? EL_COLOR[e.el] || "#fff" : "#a39fcc", e.crit || e.weak > 1);
-        if (!e.thorns && !e.chain) flog(`${nm(e.a)} → ${nm(e.d)} : ${txt}`, side(e.a) === 0 ? "#9fd0ff" : "#ff9a9a");
+        flog(`${e.chain ? "⚡ rebond" : e.thorns ? "Épines" : nm(e.a) + " · " + atkName(e)} → ${nm(e.d)} : ${txt}`, e.chain ? "#ffe14a" : side(e.a) === 0 ? "#9fd0ff" : "#ff9a9a");
         if (e.chain) sfx("el-foudre", { vol: 0.6 }); else if (!e.thorns) hitSound(e);
         if (e.hit && e.dmg > 0 && sigHit(e)) { /* signature move: its own visuals */ }
         else if (e.hit && e.dmg > 0) {
-          if (e.chain) { FX("bolt", ftEl(e.a), ftEl(e.d)); PX("zapHit", e.d); }
+          if (e.chain) { FX("bolt", ftEl(e.a), ftEl(e.d)); FX("ring", ftEl(e.d), "#ffe14a", 20, 2); PX("zapHit", e.d, { palette: "foudre" }); }
           else FX("hit", ftEl(e.d), e.thorns ? "phys" : e.el, e.crit || e.weak > 1);
           if (e.crit) { FX("shake", false); PX("critHit", e.d, { palette: PX_EL[e.el] }); }
           else if (e.weak > 1) PX("hitSpark", e.d, { palette: PX_EL[e.el] });
@@ -2114,8 +2145,8 @@ body.mini .gm-snd input{display:none}
       ${S.needsTap && S.needsTap() ? '<p class="gm-mut">Le téléphone attend un tap pour lancer le son. Sur iPhone, vérifie aussi le bouton silencieux et le volume.</p>' : ""}` : ""}
       <div class="gm-set"><span>Vibrations</span><button class="gm-btn alt" data-opt="vib">${OPT.vib ? "Oui" : "Non"}</button></div>
       <div class="gm-set"><span>Texte lisible</span><button class="gm-btn alt" data-opt="read">${OPT.read ? "Police normale" : "Police pixel"}</button></div>
-      <div class="gm-set"><span>Vitesse des combats</span><span class="gm-seg">${[1, 2, 3].map((v) => `<button data-speed="${v}" class="${sp === v ? "on" : ""}">×${v}</button>`).join("")}</span></div>
-      <p class="gm-mut">La vitesse compte quand le jeu est ouvert (pas pendant l'absence).</p>
+      <div class="gm-set"><span>Vitesse des combats</span><span class="gm-seg">${SPEEDS.map((v) => `<button data-speed="${v}" class="${sp === v ? "on" : ""}">×${v}</button>`).join("")}</span></div>
+      <p class="gm-mut">×1 : on voit chaque attaque. Plus vite = plus de combats pendant que tu regardes. Pendant ton absence, les combats avancent toujours à la vitesse normale (×2,2).</p>
       <div class="gm-set"><span>Effets de combat</span><button class="gm-btn alt" data-opt="lite">${OPT.lite ? "Réduits" : "Complets"}</button></div>
       <div class="gm-sheet-a"><button class="gm-btn alt" data-sclose="1">Fermer</button></div></div>`;
   }
@@ -2695,7 +2726,7 @@ body.mini .gm-snd input{display:none}
     const nw = $("#gm-news"); if (nw) nw.onclick = () => showNews();
     const st = $("#gm-set"); if (st) st.onclick = () => { sheet = { kind: "settings" }; render(); };
     all("[data-opt]", (b) => { b.onclick = () => { OPT[b.dataset.opt] = !OPT[b.dataset.opt]; saveOpt(); render(); }; });
-    all("[data-speed]", (b) => { b.onclick = () => { send("speed", { v: +b.dataset.speed }); V.dungeon.speed = +b.dataset.speed; render(); }; });
+    all("[data-speed]", (b) => { b.onclick = () => { send("speed", { v: +b.dataset.speed }); setSpeed(+b.dataset.speed); const hb = scene.el && scene.el.querySelector(".gm-spdb"); if (hb) hb.textContent = "×" + b.dataset.speed; render(); }; });
     const rp = $("#gm-rep"); if (rp) rp.onclick = () => { sheet = { kind: "report" }; render(); };
     all("[data-autogear]", (b) => { b.onclick = () => { const u = V.units.find((x) => x.id === b.dataset.autogear); if (!u) return; const g = bestGear(u); sfx("equip"); send("equipSet", Object.assign({ unitId: u.id }, g)); }; });
     all("[data-presetsave]", (b) => { b.onclick = () => { const u = V.units.find((x) => x.id === heroSel); if (!u) return; const i = +b.dataset.presetsave;

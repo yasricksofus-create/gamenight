@@ -158,19 +158,40 @@ function makePack(floor, r, o) {
 
 // ---------- one encounter, simulated at once ----------
 const clone = (x) => JSON.parse(JSON.stringify(x));
-const stepMs = (ev) => {
+// PACE (v0.51): fights play 2.2x slower so every attack and its damage can be seen.
+// The time AWAY still counts at the old pace (each fight also knows its old length, `base`),
+// so idle progress is unchanged; while the game is open the player picks x1 (to watch) .. x6.
+const PACE = 2.2;
+// extra hits of the same step (lightning bounces, multi-hits, area skills) land one after the other
+const HIT_GAP = 260;
+const extraHits = (ev) => Math.max(0, ev.filter((e) => e.t === "attack").length - 1);
+// the step's length at the OLD pace (v0.50): the time away is counted with it
+const baseMs = (ev) => {
   if (!ev.length) return 0;
   let ms = ev.some((e) => e.t === "attack" || e.t === "heal" || e.t === "dot" || e.t === "summon" || e.t === "wait" || e.t === "skip") ? 420 : 150;
   if (ev.some((e) => e.t === "skill" || e.t === "combo" || e.t === "special" || e.t === "phase")) ms += 300;
   if (ev.some((e) => e.t === "ult")) ms += 900;
   return ms;
 };
+const stepMs = (ev) => {
+  if (!ev.length) return 0;
+  let ms = ev.some((e) => e.t === "attack" || e.t === "heal" || e.t === "dot" || e.t === "summon" || e.t === "wait" || e.t === "skip") ? 420 : 150;
+  if (ev.some((e) => e.t === "skill" || e.t === "combo" || e.t === "special" || e.t === "phase")) ms += 300;
+  if (ev.some((e) => e.t === "ult")) ms += 900;
+  return Math.round(ms * PACE) + Math.min(8, extraHits(ev)) * HIT_GAP;
+};
 // time stamps of one step's events; after a CINE skill (signature move: cut-in on the phone)
 // the hits wait CINE_MS so they land when the cut-in ends. Returns the step's duration.
 const CINE_MS = 1500;
 function stamp(ev, at, k, events) {
   let off = 0;
-  ev.forEach((e) => { e.at = at + off; e.k = k; events.push(e); if (e.t === "skill" && e.cine) off += CINE_MS; });
+  let hit = -1; // the n-th hit of the step waits n x HIT_GAP (max 8): bounces are visible
+  ev.forEach((e) => {
+    if (e.t === "attack") hit++;
+    e.at = at + off + Math.max(0, Math.min(8, hit)) * HIT_GAP; e.k = k; events.push(e);
+    if (e.t === "skill" && e.cine) off += CINE_MS;
+  });
+  stamp.base = baseMs(ev) + off;
   return stepMs(ev) + off;
 }
 // ults: step indexes where the player triggered the ultimate
@@ -184,16 +205,16 @@ function simulate(setup, seed, ults) {
   const L = limits(setup);
   const b = R.createBattle([clone(setup.team), clone(setup.foes)], { seed, maxRounds: L.maxRounds, timeoutWinner: 1, enrageAt: L.enrageAt });
   const events = [];
-  let at = 0, k = 0;
+  let at = 0, k = 0, bat = 0;
   while (!b.over && k < 3000) {
-    if (ults.includes(k)) { const ev = []; R.ultimate(b, 0, ev); at += stamp(ev, at, k, events); if (b.over) break; }
+    if (ults.includes(k)) { const ev = []; R.ultimate(b, 0, ev); at += stamp(ev, at, k, events); bat += stamp.base; if (b.over) break; }
     const ev = R.step(b);
-    at += stamp(ev, at, k, events); k++;
+    at += stamp(ev, at, k, events); bat += stamp.base; k++;
   }
   const hp = {};
   b.units.filter((u) => u.side === 0).forEach((u) => { hp[u.uid] = u.alive ? u.hp : 0; });
   const killed = b.units.filter((u) => u.side === 1 && !u.alive && !/-s\d+$/.test(u.uid));
-  return { events, dur: Math.max(600, at + 500), win: b.winner === 0, timeout: events.some((e) => e.t === "end" && e.timeout), hp,
+  return { events, dur: Math.max(600, at + 500), base: Math.max(600, bat + 500), win: b.winner === 0, timeout: events.some((e) => e.t === "end" && e.timeout), hp,
     killed: killed.map((u) => ({ rare: !!u.rare, boss: !!u.boss })) };
 }
 
@@ -391,7 +412,8 @@ function guardianOf(floor) {
   return { floor: g, name: look ? look.name : def.name, img: look ? look.img : "monster-" + def.img + ".png", weakEl: (def.weakEl || []).filter((e) => !(def.resistEl || []).includes(e)), resistEl: def.resistEl || [] };
 }
 // time passes: play the encounters one after the other
-function fight(s, secs, now, gains, H) {
+// away = the game is closed: fights count at their old length (E.base), see PACE
+function fight(s, secs, now, gains, H, away) {
   const D = s.dungeon;
   if (secs <= 0 || !s.team.length) return;
   let ms = secs * 1000, sims = 0;
@@ -409,13 +431,14 @@ function fight(s, secs, now, gains, H) {
       sims++;
     }
     const E = D.enc;
-    const take = Math.min(ms, E.left);
-    E.left -= take; ms -= take;
+    const r = away && E.base ? E.dur / E.base : 1; // fight-ms per real ms
+    const take = Math.min(ms * r, E.left);
+    E.left -= take; ms = Math.max(0, ms - take / r);
     if (D.farming && !E.map) D.farmSecs = (D.farmSecs || 0) + take / 1000;
     if (E.left > 0) break;
     const before = { gold: s.gold, kills: s.stats.kills, comps: compCount(s), weapons: s.weapons.length };
     finishEncounter(s, H, E, now, gains);
-    if (!E.map) recent.push({ dur: E.dur, gold: s.gold - before.gold, kills: s.stats.kills - before.kills, xp: E.win ? 1 : 0,
+    if (!E.map) recent.push({ dur: away && E.base ? E.base : E.dur, gold: s.gold - before.gold, kills: s.stats.kills - before.kills, xp: E.win ? 1 : 0,
       comps: compCount(s) - before.comps, weapons: s.weapons.length - before.weapons, floor: E.floor });
     if (recent.length > 40) recent.shift();
     D.enc = null;
@@ -495,5 +518,5 @@ function encView(s, now) {
     team: E.setup.team.map(unit), foes: E.setup.foes.map(unit), events: E.events };
 }
 
-module.exports = { guardianOf, ZONES, zoneOf, MAP_MODS, MAP_UNLOCK, MAP_PACKS, mapFloor, mapCost, mapLoot, PER_FLOOR, ULT_MAX,
+module.exports = { PACE, guardianOf, ZONES, zoneOf, MAP_MODS, MAP_UNLOCK, MAP_PACKS, mapFloor, mapCost, mapLoot, PER_FLOOR, ULT_MAX,
   makeFoe, makePack, simulate, limits, newEncounter, fight, triggerUlt, startMap, encView };

@@ -229,7 +229,7 @@ const ACTIONS = {
     const ok = new Set(src.map((x) => x.id));
     s.order = Object.assign({}, s.order, { [p.list]: [...new Set(p.ids.map(String))].filter((id) => ok.has(id)).slice(0, 1000) });
   },
-  speed(s, p) { s.dungeon.speed = Math.max(1, Math.min(3, Math.floor(Number(p.v) || 1))); },
+  speed(s, p) { const v = Math.floor(Number(p.v) || 1); s.dungeon.speed = [1, 2, 4, 6].includes(v) ? v : 1; },
   scrapAllArmor(s) {
     const worn = new Set(s.chars.concat(s.gacha).flatMap((u) => Object.values(u.armor || {})));
     const out = s.armors.filter((a) => !a.unique && !a.locked && !worn.has(a.id) && a.quality <= 1);

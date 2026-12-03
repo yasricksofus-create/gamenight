@@ -364,7 +364,7 @@ function bumpDaily(s, id, n, now) {
 // ---------- dungeon: real battles, one encounter after the other (lib/dungeon.js) ----------
 const H = { teamUnits: (s, discover) => teamUnits(s, discover), addLog: (...a) => addLog(...a), bumpDaily: (...a) => bumpDaily(...a),
   secretRoll: (...a) => secretRoll(...a), freePoints: (s) => freePoints(s), dropUnique: (...a) => dropUnique(...a), dropRenown: (...a) => dropRenown(...a), rosterById: (id) => rosterById(id), rngOf: (s) => rngOf(s), uid: (s, p) => uid(s, p) };
-function fight(s, secs, now, gains) { DG.fight(s, secs, now, gains, H); }
+function fight(s, secs, now, gains, away) { DG.fight(s, secs, now, gains, H, away); }
 
 // ---------- the whole world moves forward to `now` ----------
 function advance(s, now) {
@@ -425,8 +425,10 @@ function advance(s, now) {
   }
   // dungeon. The fight speed (x2, x3) counts only while the game is open (updates every few
   // seconds), never for the time away.
-  const sp = secs <= 30 ? Math.max(1, Math.min(3, s.dungeon.speed || 1)) : 1;
-  fight(s, secs * sp, now, gains);
+  // Away: fights count at their old length (dungeon.js PACE), so the slower display costs nothing offline.
+  const open = secs <= 30;
+  const sp = open ? Math.max(1, Math.min(6, s.dungeon.speed || 1)) : 1;
+  fight(s, secs * sp, now, gains, !open);
   // for the "Pendant ton absence…" summary
   gains.orbs = s.orbs - orbs0; gains.maps = (s.maps.done || 0) - maps0; gains.weapons = Math.max(0, s.weapons.length - weapons0);
   capWeapons(s, now, gains);

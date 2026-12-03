@@ -10,7 +10,7 @@
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.GMNews = api;
 })(typeof self !== "undefined" ? self : this, function () {
-  const VERSION = "0.50";
+  const VERSION = "0.51";
 
   const TAGS = {
     new: { label: "Nouveau", color: "#6c78d6" },
@@ -22,6 +22,16 @@
   };
 
   const LOG = [
+    {
+      v: "0.51", date: "2026-12-03", title: "Des combats qu'on peut suivre",
+      items: [
+        { tag: "qol", text: "Les combats du donjon vont **2,2 fois moins vite** : on voit chaque attaque et ses dégâts." },
+        { tag: "new", text: "Le **nom de l'attaque** s'affiche au-dessus du héros qui frappe (Tir, Coup d'épée, Sort de Feu, compétences…) et dans les 3 dernières actions." },
+        { tag: "qol", text: "Les **rebonds** (éclairs en chaîne) et les coups de zone tombent **l'un après l'autre**, avec un éclair bien visible." },
+        { tag: "new", text: "**Vitesse ×1, ×2, ×4 ou ×6** : bouton dans la scène ou dans ⚙️. ×2 = l'ancienne vitesse normale." },
+        { tag: "qol", text: "Pendant ton **absence**, rien ne change : les combats comptent toujours à l'ancienne vitesse." },
+      ],
+    },
     {
       v: "0.50", date: "2026-12-03", title: "Combats plus lisibles, l'host joue à l'Arène",
       items: [
