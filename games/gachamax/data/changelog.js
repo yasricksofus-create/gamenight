@@ -10,7 +10,7 @@
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.GMNews = api;
 })(typeof self !== "undefined" ? self : this, function () {
-  const VERSION = "0.51";
+  const VERSION = "0.52";
 
   const TAGS = {
     new: { label: "Nouveau", color: "#6c78d6" },
@@ -22,6 +22,13 @@
   };
 
   const LOG = [
+    {
+      v: "0.52", date: "2026-12-04", title: "Jusqu'à 150 points d'arbre",
+      items: [
+        { tag: "buff", text: "Les niveaux **101 à 150** (éveils avec fragments) donnent maintenant **1 point d'arbre par niveau**, au lieu d'un point de stat. L'arbre monte jusqu'à **150 points**." },
+        { tag: "fix", text: "Les points de stats disparaissent : s'il t'en restait, ils deviennent des points d'arbre (tes héros au-dessus du niveau 100 ont leurs points à placer tout de suite)." },
+      ],
+    },
     {
       v: "0.51", date: "2026-12-03", title: "Des combats qu'on peut suivre",
       items: [

@@ -385,7 +385,7 @@ const ACTIONS = {
     if (!R.STATS.includes(p.stat)) return "Stat inconnue.";
     own.sp = own.sp || {};
     const used = Object.values(own.sp).reduce((t, v) => t + v, 0), total = SV.TREE.statPoints(own);
-    if (Number(p.d) > 0) { if (used >= total) return "Plus de point de stat (1 par niveau après 100)."; own.sp[p.stat] = (own.sp[p.stat] || 0) + 1; }
+    if (Number(p.d) > 0) { if (used >= total) return "Les niveaux après 100 donnent maintenant des points d'arbre."; own.sp[p.stat] = (own.sp[p.stat] || 0) + 1; }
     else { if (!own.sp[p.stat]) return "Rien à retirer."; own.sp[p.stat]--; if (!own.sp[p.stat]) delete own.sp[p.stat]; }
     s.dungeon.recheck = true;
   },

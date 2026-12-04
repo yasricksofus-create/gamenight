@@ -1676,7 +1676,7 @@ body.mini .gm-snd input{display:none}
         ${u.canPromote ? `<div class="gm-row">${u.promos.map((p) => `<button class="gm-btn gold" data-promote="${u.id}" data-to="${p}">→ ${esc(R.classInfo(p).name)}</button>`).join("")}</div>` : ""}
         ${u.statPoints > 0 ? `<div class="gm-card gm-sp"><b>Points de stats</b> <span class="gm-mut">${u.spFree} libre(s) / ${u.statPoints} · 1 par niveau après 100 · +2 (PV +5) par point</span>
           <div class="gm-sprow">${R.STATS.map((k) => `<span>${R.STAT_NAMES[k].slice(0, 3)} <b>${(u.sp || {})[k] || 0}</b><button class="gm-btn alt" data-sp="${k}" data-u="${u.id}" data-d="-1" aria-label="${esc(R.STAT_NAMES[k])} moins" ${(u.sp || {})[k] ? "" : "disabled"}>−</button><button class="gm-btn ${u.spFree > 0 ? "gold" : "alt"}" data-sp="${k}" data-u="${u.id}" data-d="1" aria-label="${esc(R.STAT_NAMES[k])} plus" ${u.spFree > 0 ? "" : "disabled"}>+</button></span>`).join("")}</div></div>` : ""}
-        ${u.kind === "gacha" ? `<div class="gm-row"><span class="gm-mut">Fragments : ${u.fragments} · niveau max ${u.maxLevel}</span>${u.awaken < R.AWAKEN_MAX ? `<button class="gm-btn alt" data-awaken="${u.id}" ${u.fragments >= R.AWAKEN_COST[u.awaken] ? "" : "disabled"} title="Stats +5 % et 10 niveaux de plus (les niveaux après 100 donnent des points de stats)">★ Éveil : +5 % stats, niveau max ${u.maxLevel + 10} (${R.AWAKEN_COST[u.awaken]} frag.)</button>` : ""}</div>` : ""}`;
+        ${u.kind === "gacha" ? `<div class="gm-row"><span class="gm-mut">Fragments : ${u.fragments} · niveau max ${u.maxLevel}</span>${u.awaken < R.AWAKEN_MAX ? `<button class="gm-btn alt" data-awaken="${u.id}" ${u.fragments >= R.AWAKEN_COST[u.awaken] ? "" : "disabled"} title="Stats +5 % et 10 niveaux de plus (chaque niveau donne aussi 1 point d'arbre, jusqu'à 150)">★ Éveil : +5 % stats, niveau max ${u.maxLevel + 10} (${R.AWAKEN_COST[u.awaken]} frag.)</button>` : ""}</div>` : ""}`;
     }
     return head + bar + `<div class="gm-hbody">${body}</div>`;
   }
@@ -1736,7 +1736,7 @@ body.mini .gm-snd input{display:none}
     const famPos = FAMS.map((f) => { const ns = nodes.filter((n) => n.fam === f && n.kind === "notable"); return ns.length ? { f, x: ns.reduce((t, n) => t + n.x, 0) / ns.length, y: ns.reduce((t, n) => t + n.y, 0) / ns.length } : null; }).filter(Boolean);
     const byId = {};
     nodes.forEach((n) => { byId[n.id] = n; });
-    TD = { nodes, byId, sectors: T.sectors, families: FAMS, famPos, affinity: T.affinity || { radius: 450, max: 3 }, pointCap: T.pointCap || 100, elements: T.elements, weapons: T.weapons || {}, classWeapon: T.classWeapon || {} };
+    TD = { nodes, byId, sectors: T.sectors, families: FAMS, famPos, affinity: T.affinity || { radius: 450, max: 3 }, pointCap: T.pointCap || 150, elements: T.elements, weapons: T.weapons || {}, classWeapon: T.classWeapon || {} };
     return TD;
   }
   // same shortest path as the server (lib/tree.js pathTo), on indexes
@@ -1947,7 +1947,7 @@ body.mini .gm-snd input{display:none}
           : sel.kind === "start" ? (u.tree.length ? `<span class="gm-mut">Pour partir d'ici : réinitialise d'abord ton arbre (bouton en bas de la fiche).</span>` : `<button class="gm-btn gold" id="gm-tstart">Commencer mon arbre ici</button>`)
           : !nodeAllowed(sel) ? `<span style="color:var(--bad)">Réservé : ${esc(D.weapons[sel.weapon] || sel.weapon)}. Ton arme : ${esc(D.weapons[treeWeapon] || "?")}.</span>`
           : `<span class="gm-mut">On ne peut pas le prendre.</span>`}</div>`;
-    } else html = `<span class="gm-mut">Glisse pour te déplacer, pince ou +/− pour zoomer. Touche un nœud : le chemin s'affiche. Chaque zone est une famille de passifs ; les PONTS (anneau de 2 couleurs) comptent pour 2 familles. 1 point par niveau, ${D.pointCap} max. Tant que ton arbre est vide, touche un autre point de départ (cercle) pour commencer ailleurs.${treeSearch ? ` · ${hits} résultat(s)` : ""}</span>
+    } else html = `<span class="gm-mut">Glisse pour te déplacer, pince ou +/− pour zoomer. Touche un nœud : le chemin s'affiche. Chaque zone est une famille de passifs ; les PONTS (anneau de 2 couleurs) comptent pour 2 familles. 1 point par niveau, ${D.pointCap} max (les niveaux après 100 viennent des éveils avec fragments). Tant que ton arbre est vide, touche un autre point de départ (cercle) pour commencer ailleurs.${treeSearch ? ` · ${hits} résultat(s)` : ""}</span>
         <div class="gm-tleg">${D.families.map((f) => `<span style="color:${f.color}">■ ${esc(f.name)}</span>`).join("")}<span>◐ pont : 2 familles</span><span>◆ clé de voûte</span><span>○ cerclé : +8 au choix</span><span>💎 Joyau : joyau + affinité</span><span>Nœuds d'arme : ${esc(D.weapons[treeWeapon] || "?")} seulement (les autres sont grisés)</span></div>`;
     const inf = ov.querySelector(".gm-tinfo");
     inf.innerHTML = html;

@@ -220,10 +220,12 @@ const unit = (cls, lvl, extra) => R.makeUnit(Object.assign({ id: cls + lvl, name
     s.gold = 1000;
     assert.strictEqual(GM.ACTIONS.treeReset(s, { id: c.id }, t0), undefined);
     assert.strictEqual(s.gold, 1000 - T.resetCost(1));
-    // 1 point per level, at most 100; levels above 100 give stat points
+    // 1 point per level, at most 150 (v0.52: levels 101-150 give tree points, no stat points)
     assert.strictEqual(T.points({ cls: "mage", level: 30, kind: "gacha", awaken: 2 }), 30);
-    assert.strictEqual(T.points({ cls: "mage", level: 130, kind: "gacha", awaken: 3 }), 100);
-    assert.strictEqual(T.statPoints({ level: 130 }), 30);
+    assert.strictEqual(T.points({ cls: "mage", level: 130, kind: "gacha", awaken: 3 }), 130);
+    assert.strictEqual(T.statPoints({ level: 130 }), 0); // v0.52: tree points instead
+    assert.strictEqual(T.points({ level: 130 }), 130);
+    assert.strictEqual(T.points({ level: 150 }), 150);
     // damage styles reach the combat rules
     const base = { id: "a", name: "A", cls: "hachier", stats: R.CLASSES.hachier.base };
     const m = R.monster(5);
@@ -489,12 +491,13 @@ const unit = (cls, lvl, extra) => R.makeUnit(Object.assign({ id: cls + lvl, name
     const sock = T.NODES.find((n) => n.socket && T.NODES.filter((x) => x.kind === "notable" && !x.socket && x.fam && Math.hypot(x.x - n.x, x.y - n.y) < 450).length >= 3);
     const near = T.NODES.filter((x) => x.kind === "notable" && !x.socket && x.fam && x.fam !== "cmd" && x.fam2 !== "cmd" && Math.hypot(x.x - sock.x, x.y - sock.y) < 450).slice(0, 3);
     assert.strictEqual(T.masteryOpen([sock.id].concat(near.map((n) => n.id)), { [sock.id]: "cmd" }).cnt.cmd, near.length);
-    // stat points above level 100
+    // v0.52: no stat points any more, levels above 100 give tree points
     c.level = 105; c.cls = "sage";
-    assert.strictEqual(GM.ACTIONS.statPoint(s, { id: c.id, stat: "mag", d: 1 }), undefined);
-    for (let i = 0; i < 4; i++) GM.ACTIONS.statPoint(s, { id: c.id, stat: "spd", d: 1 });
-    assert.ok(GM.ACTIONS.statPoint(s, { id: c.id, stat: "spd", d: 1 }), "only 5 points at level 105");
-    assert.strictEqual(SV.unitSources(s)[0].stats.mag - SV.unitSources(Object.assign({}, s, { chars: [Object.assign({}, c, { sp: {} })] }))[0].stats.mag >= 2, true);
+    assert.ok(GM.ACTIONS.statPoint(s, { id: c.id, stat: "mag", d: 1 }), "no stat point at level 105");
+    assert.strictEqual(T.points(c), 105);
+    c.sp = { mag: 3 }; // an old save with stat points: cleaned on load
+    const s2 = SV.normalize(JSON.parse(JSON.stringify(s)), Date.now());
+    assert.deepStrictEqual(s2.chars.find((x) => x.id === c.id).sp, {});
   });
 
   await test("build passives in the tree (notables + family keystones) and on forged weapons", async () => {

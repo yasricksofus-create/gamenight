@@ -11,7 +11,7 @@
 //   weapon/style notables -> the old ones (WEAPON_NOTABLE / STYLE below)
 //   keystones    -> the family keystones
 // 6 starting groups (SECTORS) around the centre; a class starts where its family belongs.
-// Points: 1 per level, at most 100 (level 100). Levels 101-150 (fragments) give stat points instead.
+// Points: 1 per level, at most 150 (levels 101-150 come from the fragments' awakenings).
 // MASTERIES are per family (data/masteries.js): 3 / 6 / 10 notables -> pick 1 of 3.
 // AFFINITY: a taken socket can be given a family; its 3 closest taken notables count for it too.
 //
@@ -31,7 +31,7 @@ const MA = require("../data/masteries");
 const LAYOUT = require("../data/tree-v3.json");
 
 const SEED = 20261331; // the layout's seed (tree v3): change the layout = every save gets its points back
-const POINT_CAP = 100;
+const POINT_CAP = 150; // v0.52: levels 101-150 (fragments) give TREE points too, not stat points
 // the 6 starting groups (same order as LAYOUT.starts)
 const SECTORS = [
   { id: "mages", name: "Mages & Séraphine", color: "#6f8dff", angle: -90 },
@@ -293,7 +293,8 @@ const startOf = (cls, start) => (start && SECTORS.some((x) => x.id === start) ? 
 // 1 point per level, at most 100 (levels 101-150 give stat points instead, lib/save.js)
 function points(unit) { return Math.min(POINT_CAP, unit.level || 1); }
 // stat points: 1 per level above 100 (levels unlocked with fragments)
-function statPoints(unit) { return Math.max(0, (unit.level || 1) - POINT_CAP); }
+// v0.52: no more stat points (levels 101-150 give tree points). Kept at 0 so old saves are cleaned.
+function statPoints(unit) { return 0; }
 function canTake(cls, taken, id, start0) {
   const n = byId[id];
   if (!n || n.kind === "start" || taken.includes(id) || !allowed(cls, n)) return false;

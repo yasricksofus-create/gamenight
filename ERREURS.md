@@ -121,6 +121,12 @@ Chaque erreur signalée ou trouvée est notée ici : ce qu'on voyait, pourquoi �
 - `dungeon: the ultimate replays the fight…` a échoué une fois sur plusieurs lancements, puis est passé : il dépend du hasard de `SV.advance`.
 - **À faire** : lui donner un dé fixe (règle du point 16).
 
+### 19. Niveaux 101 à 150 : points d'arbre, pas points de stats (v0.52)
+- **Ce qu'on voyait** : au-dessus du niveau 100, chaque niveau donnait un point de **stat**, et l'arbre s'arrêtait à 100 points.
+- **Cause** : j'avais mal compris la demande. Diddy voulait des points d'**arbre** jusqu'à 150.
+- **Correction** : `POINT_CAP = 150` dans `lib/tree.js`, `statPoints()` renvoie 0. Les anciens points de stats sont effacés au chargement et deviennent des points d'arbre libres. Vérifié dans la base : seuls 2 héros dépassaient 100 (compte Wiip0Wiip), sans point de stat placé, donc personne n'a rien perdu.
+- **Règle** : quand une règle de progression est ambiguë (« des points » : stats ou arbre ?), poser la question avant de coder.
+
 ---
 
 ## À surveiller (pas une erreur de code, mais un problème de rythme)
