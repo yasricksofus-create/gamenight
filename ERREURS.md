@@ -7,7 +7,7 @@ Chaque erreur signalée ou trouvée est notée ici : ce qu'on voyait, pourquoi �
 
 ## Liste de vérification avant chaque envoi
 
-1. `node test-gachamax.js`, `node test-games.js` et `node test-engine.js` : la dernière ligne ne doit **pas** contenir « ÉCHEC ».
+1. `node test-gachamax.js`, `node test-games.js` et `node test-engine.js` (+ `node test-salon.js` si on touche au Salon ou à `engine/music.js`) : la dernière ligne ne doit **pas** contenir « ÉCHEC ».
 2. Une donnée ajoutée côté serveur (dans la sauvegarde) doit aussi arriver au téléphone : vérifier `unitSources()` et `view()` dans `games/gachamax/lib/save.js`.
 3. Si on change une mise en page « de prototype » (fichier JSON de l'arbre, liste de nœuds…), vérifier que **rien n'a disparu** par rapport à l'ancienne version (noms, styles, nœuds spéciaux).
 4. Les scripts de test qui prennent des captures d'écran les enregistrent dans le dossier de travail, **jamais** à la racine du dépôt.
@@ -126,6 +126,16 @@ Chaque erreur signalée ou trouvée est notée ici : ce qu'on voyait, pourquoi �
 - **Cause** : j'avais mal compris la demande. Diddy voulait des points d'**arbre** jusqu'à 150.
 - **Correction** : `POINT_CAP = 150` dans `lib/tree.js`, `statPoints()` renvoie 0. Les anciens points de stats sont effacés au chargement et deviennent des points d'arbre libres. Vérifié dans la base : seuls 2 héros dépassaient 100 (compte Wiip0Wiip), sans point de stat placé, donc personne n'a rien perdu.
 - **Règle** : quand une règle de progression est ambiguë (« des points » : stats ou arbre ?), poser la question avant de coder.
+
+### 20. Le titre du Salon recouvrait le surtitre (Salon, déc. 2026)
+- **Ce qu'on voyait** : le surligneur jaune du mot « SALON » cachait « GAME NIGHT · HORS JEU ».
+- **Cause** : `line-height:1` + `padding` sur `.z-word` : le fond jaune déborde au-dessus des lettres.
+- **Correction** : plus de marge au-dessus du titre (`.s-head .z-title{margin-top:16px}`).
+- **Règle** : un mot surligné dans un gros titre a besoin d'air au-dessus ; vérifier sur la capture.
+
+### 21. Test navigateur de Kietkoutsa qui échoue parfois
+- `test-kietkoutsa-browser.js` s'arrête parfois sur `TimeoutError: page.waitForFunction: Timeout 4000ms` juste après « scenario 2 » (déjà avant le Salon, réussit au lancement suivant).
+- **À faire** : trouver l'attente concernée et lui donner plus de temps ou une condition plus sûre.
 
 ---
 

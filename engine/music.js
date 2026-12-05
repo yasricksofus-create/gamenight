@@ -172,6 +172,89 @@ async function refresh(track) {
   return null;
 }
 
+// ---------- tracks by id (used by pages that rebuild a playlist from a link) ----------
+// An id is "dz:<digits>" (Deezer) or "it:<digits>" (iTunes). Anything else is
+// refused BEFORE any request leaves the server.
+const TRACK_ID = /^(dz|it):(\d{1,15})$/;
+const MAX_IDS = 40;
+// One track looked up = one request to Deezer/Apple: we keep answers 30 min
+// (unknown ids 5 min, so a typo does not hammer the catalogue).
+const trackCache = lru(600, 30 * 60 * 1000);
+const missCache = lru(300, 5 * 60 * 1000);
+const MISSING = { missing: true };
+
+// Cleans a catalogue track for the browser. Unlike sanitizeTrack(), a track
+// WITHOUT a playable preview is kept (preview = ""): it can still be opened in
+// Deezer, the page just skips it in the excerpt player.
+function cleanOut(t) {
+  const ok = (u) => (u && isAllowedUrl(u) ? u : "");
+  return Object.assign({}, t, { preview: ok(t.preview), cover: ok(t.cover), coverSmall: ok(t.coverSmall), link: ok(t.link) });
+}
+
+async function lookupFresh(id) {
+  const m = TRACK_ID.exec(id);
+  if (!m) return null;
+  if (m[1] === "dz") {
+    const j = await getJson("https://api.deezer.com/track/" + m[2], 4000);
+    if (!j || j.error || !j.id) return MISSING;
+    if (j.preview) learnHost(j.preview);
+    return cleanOut(fromDeezer(j));
+  }
+  const j = await getJson("https://itunes.apple.com/lookup?entity=song&id=" + m[2], 4000);
+  const t = ((j && j.results) || []).find((x) => x && x.trackId);
+  return t ? cleanOut(fromItunes(t)) : MISSING;
+}
+// One track by id, from memory when possible. `fresh` = ignore the memory (the
+// browser says the preview link has expired). Returns a track, MISSING (the
+// catalogue says it does not exist) or null (catalogue unreachable: retry later).
+async function lookup(id, fresh) {
+  if (!TRACK_ID.test(id)) return MISSING;
+  if (!fresh && missCache.get(id)) return MISSING;
+  const hit = fresh ? undefined : trackCache.get(id);
+  if (hit && !(hit.preview && needsRefresh(hit.preview, 5 * 60 * 1000))) return hit;
+  let t;
+  try { t = await lookupFresh(id); } catch (e) { return hit || null; }
+  if (t === MISSING) { missCache.set(id, true); return MISSING; }
+  if (t && fresh && !t.preview) { // ask once more for the preview only (same idea as refresh())
+    const u = await refresh(t);
+    if (u) t.preview = u;
+  }
+  if (t) trackCache.set(id, t);
+  return t;
+}
+
+// Parses "dz:1,it:2,..." -> clean, unique, valid ids (max 40) + how many were ignored.
+function parseIds(raw) {
+  const parts = String(raw || "").slice(0, 2000).split(",").map((x) => x.trim()).filter(Boolean);
+  const ids = [];
+  let ignored = 0;
+  for (const p of parts) {
+    if (!TRACK_ID.test(p) || ids.includes(p)) { ignored++; continue; }
+    if (ids.length >= MAX_IDS) { ignored++; continue; }
+    ids.push(p);
+  }
+  return { ids, ignored };
+}
+
+// Looks up several ids, at most 5 requests at a time (Deezer limits how fast
+// one server may ask). Keeps the order of `ids`.
+// Returns { results:[track], missing:[id], failed:[id] }.
+async function tracksByIds(ids, fresh) {
+  const out = new Array(ids.length);
+  for (let i = 0; i < ids.length; i += 5) {
+    const chunk = ids.slice(i, i + 5);
+    const got = await Promise.all(chunk.map((id) => lookup(id, fresh)));
+    got.forEach((t, k) => (out[i + k] = t));
+  }
+  const res = { results: [], missing: [], failed: [] };
+  out.forEach((t, i) => {
+    if (t === MISSING) res.missing.push(ids[i]);
+    else if (!t) res.failed.push(ids[i]);
+    else res.results.push(t);
+  });
+  return res;
+}
+
 // ---------- public playlists (Deezer) ----------
 // playlist(input, max) reads a PUBLIC Deezer playlist. `input` is what a player
 // pastes: a deezer.com link (.../playlist/123), a short share link
@@ -351,6 +434,21 @@ function mount(app) {
     res.json({ results: await search(req.query.q) });
   });
 
+  // GET /api/music/tracks?ids=dz:123,it:456[&fresh=1]
+  //   -> { results:[track...], missing:[id], failed:[id], ignored:n }
+  // Rebuilds a list of songs from their ids (e.g. a shared link). Ids are
+  // checked strictly (dz:/it: + digits, max 40, duplicates dropped) before
+  // anything is asked to Deezer / Apple. fresh=1 = the browser's preview link
+  // expired: ignore the memory and ask again (allowed for a few ids only).
+  const tracksLimit = rateLimiter(20, 1);
+  app.get("/api/music/tracks", tracksLimit, async (req, res) => {
+    const { ids, ignored } = parseIds(req.query.ids);
+    if (!ids.length) return res.status(400).json({ results: [], missing: [], failed: [], ignored, error: "Aucun morceau valide dans ce lien." });
+    const fresh = req.query.fresh === "1" && ids.length <= 3;
+    const r = await tracksByIds(ids, fresh);
+    res.json(Object.assign(r, { ignored }));
+  });
+
   // GET /api/music/charts -> { results: [track...] } (trending suggestions)
   app.get("/api/music/charts", searchLimit, async (req, res) => {
     res.json({ results: await charts() });
@@ -421,4 +519,5 @@ function mount(app) {
   });
 }
 
-module.exports = { mount, search, charts, refresh, isAllowedUrl, sanitizeTrack, warm, needsRefresh, playlist, fromSpotifyLinks };
+module.exports = { mount, search, charts, refresh, isAllowedUrl, sanitizeTrack, warm, needsRefresh, playlist, fromSpotifyLinks,
+  parseIds, tracksByIds, rateLimiter, lru };

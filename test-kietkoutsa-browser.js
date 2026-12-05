@@ -314,6 +314,11 @@ async function checkContrast(label, page) {
   await host.waitForSelector(".kkt-hist .kkt-card");
   await host.click("[data-tab='score']");
   console.log("end screen: podium + round history OK");
+  // "Ouvrir dans le Salon": same link (play order) on the host screen and the phones
+  const salonHost = await host.getAttribute('a[href^="/salon.html?t="]', "href");
+  const salonPhone = await phones[0].p.getAttribute('a[href^="/salon.html?t="]', "href").catch(() => null);
+  if (!/^\/salon\.html\?t=(dz|it):\d+(,(dz|it):\d+)*$/.test(salonHost || "") || salonHost !== salonPhone) throw new Error("Salon link: " + salonHost + " / " + salonPhone);
+  console.log("end screen: 'Ouvrir dans le Salon' OK (" + salonHost + ")");
   await host.screenshot({ path: path.join(SHOTS, "6-host-ended.png"), fullPage: true });
   await checkContrast('6-host-ended.png', host);
   await phones[0].p.screenshot({ path: path.join(SHOTS, "6-phone-ended.png"), fullPage: true });

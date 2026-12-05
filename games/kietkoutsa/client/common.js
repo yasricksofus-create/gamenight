@@ -953,6 +953,19 @@
       `</div>`;
   };
 
+  // Link to the site's "Salon" page (listen / watch, outside the game) with the
+  // evening's songs, in play order. Only real catalogue ids are kept (dz:/it:
+  // + digits, max 40). Returns "" when no song can be sent (button hidden).
+  window.kktSalonUrl = function (tracks) {
+    const ids = [];
+    (tracks || []).forEach((t) => { const id = String((t && t.id) || ""); if (/^(dz|it):\d{1,15}$/.test(id) && !ids.includes(id) && ids.length < 40) ids.push(id); });
+    return ids.length ? "/salon.html?t=" + ids.join(",") : "";
+  };
+  window.kktSalonButton = function (tracks) {
+    const url = kktSalonUrl(tracks);
+    return url ? `<a class="kkt-btn ghost" href="${kktEsc(url)}" target="_blank" rel="noopener" style="text-decoration:none;display:inline-block">🛋️ Ouvrir dans le Salon</a>` : "";
+  };
+
   // Text version of the evening's playlist (to copy / share).
   window.kktPlaylistText = function (tracks) {
     return tracks.map((t, i) => `${i + 1}. ${t.title} — ${t.artist} (mis par ${t.ownerName})${t.link ? " " + t.link : ""}`).join("\n");

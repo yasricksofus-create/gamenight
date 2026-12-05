@@ -140,6 +140,25 @@ app.get("/api/games/:id", (req, res) => {
 const music = require("./engine/music");
 music.mount(app);
 
+// ----- Generic video search (YouTube), optional -----
+// Works only if Render has YOUTUBE_API_KEY (the key never leaves the server).
+// Used today by the Salon page (public/salon.html); not tied to any game.
+require("./engine/video").mount(app);
+
+// ----- Android app link (for the Salon installed as an app / APK) -----
+// Android opens the app WITHOUT an address bar only if this site publishes,
+// at this exact address, a small JSON file proving that the app belongs to it
+// ("Digital Asset Links"). express.static never serves folders whose name
+// starts with a dot (.well-known), hence this explicit route.
+// Content: paste what PWABuilder gives you into Render -> Environment ->
+// ASSETLINKS_JSON. Without it: 404 (the app still works, with an address bar).
+app.get("/.well-known/assetlinks.json", (req, res) => {
+  const raw = String(process.env.ASSETLINKS_JSON || "").trim();
+  if (!raw) return res.status(404).json([]);
+  try { res.type("application/json").send(JSON.stringify(JSON.parse(raw))); }
+  catch (e) { res.status(500).json({ error: "ASSETLINKS_JSON n'est pas du JSON valide." }); }
+});
+
 // ----- Read the collected feedback (protected page) -----
 // Open  /admin/feedback?key=YOUR_KEY  in a browser to read every retour.
 // The key is the FEEDBACK_KEY setting in Render (Environment). There is NO

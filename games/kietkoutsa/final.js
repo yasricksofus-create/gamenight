@@ -30,6 +30,7 @@ function computeFinal(s, ratingOf) {
   pairs.sort((x, y) => y.n - x.n);
 
   const ts = s.trackScores.map((x) => ({
+    id: x.track.id || "", // "dz:123" / "it:456": lets the Salon page rebuild the playlist from a link
     title: x.track.title, artist: x.track.artist, cover: x.track.cover, link: x.track.link || "",
     ownerName: s.names[x.owner] || "?", points: x.points, found: x.found, voters: x.voters,
     rating: ratingOf(s, x.track), note: x.track.note || "",

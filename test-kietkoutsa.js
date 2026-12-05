@@ -151,6 +151,8 @@ function ownerOfRound(t, part) { return t.s().round.parts[part || 0].owner; }
     t.act(t.H, "next");
     assert.strictEqual(t.s().phase, "ended");
     assert.ok(t.s().final.tracks.length === 3);
+    // the final playlist keeps each song's catalogue id (used by the Salon link)
+    assert.ok(t.s().final.tracks.every((x) => typeof x.id === "string" && x.id.length > 0));
   });
 
   await test("bets: right x bet, wrong loses bet-1, score never below 0", async () => {

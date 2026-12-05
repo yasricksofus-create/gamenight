@@ -589,6 +589,7 @@
         ${kktStreamLinks(t)}</div>`).join("")}</div>
       <div class="kkt-row kkt-center" style="margin-top:16px">
         <button id="kkt-copy" class="kkt-btn ghost">📋 Copier la playlist</button>
+        ${kktSalonButton(s.final.tracks)}
         <button id="kkt-podium" class="kkt-btn ghost">📸 Image du podium</button>
         <button id="kkt-replay" class="kkt-btn">Rejouer (mêmes réglages)</button>
         <button id="kkt-tourney" class="kkt-btn ghost">🏆 Partie suivante du tournoi</button></div></div></div>`);

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="fr" class="zine">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Le Salon — Game Night</title>
+    <meta name="theme-color" content="#f2efe6" />
+    <meta name="description" content="Écouter la playlist de la soirée et regarder des vidéos." />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="preload" href="/fonts/anton.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/plex-mono-600.woff2" as="font" type="font/woff2" crossorigin />
+    <!-- NOT base.css / theme.js: the platform's dark theme must not leak here -->
+    <link rel="stylesheet" href="/css/zine.css" />
+    <link rel="stylesheet" href="/css/salon.css" />
+  </head>
+  <body>
+    <div class="s-page">
+      <header class="s-head">
+        <div>
+          <p class="z-eyebrow"><a class="s-back" href="/">Game Night</a> · hors jeu</p>
+          <h1 class="z-title">Le <span class="z-word">Salon</span></h1>
+        </div>
+        <button id="s-share" class="z-btn z-btn--sec z-btn--sm" type="button" aria-label="Partager la playlist">Partager</button>
+      </header>
+
+      <nav class="s-tabs" role="tablist">
+        <button class="z-tab" role="tab" id="tab-btn-listen" aria-controls="tab-listen" aria-selected="true">Écouter</button>
+        <button class="z-tab" role="tab" id="tab-btn-watch" aria-controls="tab-watch" aria-selected="false">Regarder</button>
+      </nav>
+
+      <!-- ================= ÉCOUTER ================= -->
+      <section id="tab-listen" role="tabpanel" aria-labelledby="tab-btn-listen">
+        <article class="s-now z-card" id="s-now" aria-live="polite"></article>
+        <div id="s-full"></div>
+
+        <div class="s-sources" id="s-sources"></div>
+        <form class="s-search" id="s-search" role="search">
+          <input class="z-input" id="s-q" type="search" placeholder="Cherche un titre, un artiste…" autocomplete="off" aria-label="Rechercher un morceau" />
+          <button class="z-btn z-btn--icon" type="submit" aria-label="Chercher">OK</button>
+        </form>
+        <p class="z-eyebrow s-list-title" id="s-list-title"></p>
+        <ol class="s-list z-tags" id="s-list"></ol>
+      </section>
+
+      <!-- ================= REGARDER ================= -->
+      <section id="tab-watch" role="tabpanel" aria-labelledby="tab-btn-watch" hidden>
+        <form class="s-yt" id="s-yt">
+          <label class="z-eyebrow" for="s-yt-url">Colle un lien YouTube</label>
+          <div class="s-search">
+            <input class="z-input" id="s-yt-url" type="url" inputmode="url" placeholder="https://youtu.be/…" autocomplete="off" />
+            <button class="z-btn" type="submit">Voir</button>
+          </div>
+        </form>
+        <div id="s-video"></div>
+        <div id="s-clips"></div>
+      </section>
+    </div>
+
+    <!-- player bar, fixed at the bottom -->
+    <div class="s-bar" id="s-bar">
+      <div class="z-progress" id="s-prog" role="slider" aria-label="Position dans l'extrait" aria-valuemin="0" aria-valuemax="30" aria-valuenow="0" tabindex="0"><i></i></div>
+      <div class="s-bar-row">
+        <button class="z-btn z-btn--sec z-btn--icon" id="s-prev" type="button" aria-label="Précédent">⏮</button>
+        <button class="z-btn s-play" id="s-play" type="button" aria-label="Lecture">▶ Écouter</button>
+        <button class="z-btn z-btn--sec z-btn--icon" id="s-next" type="button" aria-label="Suivant">⏭</button>
+        <div class="s-bar-info"><span id="s-bar-t"></span><span id="s-bar-time" class="z-mute"></span></div>
+      </div>
+    </div>
+
+    <div class="s-wake" id="s-wake" hidden><b>Le Salon se réveille…</b><span>Le serveur dormait, ça prend jusqu'à une minute. On réessaie tout seul.</span></div>
+    <div class="z-toast" id="s-toast" role="status"></div>
+
+    <script src="/js/salon.js"></script>
+  </body>
+</html>
