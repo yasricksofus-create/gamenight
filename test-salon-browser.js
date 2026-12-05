@@ -6,6 +6,7 @@
 // (no rounded corner, no blur/glow, no white text on paper) and contrast >= 4.5.
 
 process.env.PORT = process.env.PORT || "3998";
+process.env.GN_DB = "memory"; // shared playlists in memory
 const fs = require("fs");
 const path = require("path");
 const SHOTS = path.join(__dirname, "test-shots");
@@ -45,6 +46,10 @@ global.fetch = async (url, opts) => {
     const id = +(url.match(/id=(\d+)/) || [])[1];
     return new Response(JSON.stringify({ results: [{ trackId: id, trackName: "Ti Fleur Fanée", artistName: "Maxime Laope",
       previewUrl: "https://audio-ssl.itunes.apple.com/x/" + id + ".m4a", artworkUrl100: "https://is1-ssl.mzstatic.com/a/100x100bb.jpg", trackViewUrl: "https://music.apple.com/x/" + id }] }));
+  }
+  if (url.includes("youtube.com/oembed")) {
+    const id = decodeURIComponent(url).match(/v=([A-Za-z0-9_-]{11})/)[1];
+    return new Response(JSON.stringify({ title: "Clip " + id.slice(0, 4), author_name: "Chaîne Test", thumbnail_url: "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg" }));
   }
   if (url.includes("api.deezer.com/search")) return new Response(JSON.stringify({ data: [dzTrack(11), dzTrack(12), dzTrack(13)] }));
   if (url.includes("api.deezer.com/chart")) return new Response(JSON.stringify({ data: [1, 2, 3, 4, 5, 6].map((i) => dzTrack(100 + i)) }));
@@ -115,8 +120,20 @@ async function audit(label, page) {
     route.fulfill({ contentType: "image/svg+xml", body: coverSvg(n) });
   });
   // YouTube is not reachable here: the official API script is replaced by a tiny stand-in
-  await ctx.route(/youtube\.com\/iframe_api/, (route) => route.fulfill({ contentType: "text/javascript",
-    body: "window.YT={Player:function(id,o){var el=document.getElementById(id);var f=document.createElement('iframe');f.src='about:blank';f.title='yt';f.dataset.video=o.videoId;f.dataset.host=o.host;el.replaceWith(f);this.pauseVideo=function(){};this.destroy=function(){f.remove();};setTimeout(function(){o.events.onStateChange({data:1});},50);}};setTimeout(function(){window.onYouTubeIframeAPIReady&&window.onYouTubeIframeAPIReady();},10);" }));
+  // YouTube is not reachable here: the official API script is replaced by a stand-in
+  // that behaves like it (ready, playing, ended after 1.5 s).
+  const FAKE_YT = `window.__ytLog=[];window.YT={Player:function(id,o){var self=this,el=document.getElementById(id);var f=document.createElement('iframe');
+    f.src='about:blank';f.title='yt';f.dataset.host=o.host;f.dataset.video=o.videoId||'';el.replaceWith(f);var st=-1,t0=0,dur=1.5,timer=null;
+    function set(s){st=s;o.events&&o.events.onStateChange&&o.events.onStateChange({data:s});}
+    function start(){clearTimeout(timer);t0=Date.now();set(1);timer=setTimeout(function(){set(0);},dur*1000);}
+    self.loadVideoById=function(v){f.dataset.video=v;window.__ytLog.push(v);start();};
+    self.playVideo=function(){start();};self.pauseVideo=function(){clearTimeout(timer);if(st===1)set(2);};
+    self.getCurrentTime=function(){return st===1?(Date.now()-t0)/1000:0;};self.getDuration=function(){return dur;};self.seekTo=function(){};
+    self.destroy=function(){clearTimeout(timer);f.remove();};
+    setTimeout(function(){o.events&&o.events.onReady&&o.events.onReady({target:self});if(o.videoId)start();},30);}};
+    setTimeout(function(){window.onYouTubeIframeAPIReady&&window.onYouTubeIframeAPIReady();},10);`;
+  await ctx.route(/youtube\.com\/iframe_api/, (route) => route.fulfill({ contentType: "text/javascript", body: FAKE_YT }));
+  await ctx.route(/i\.ytimg\.com/, (route) => route.fulfill({ contentType: "image/svg+xml", body: coverSvg(2) }));
   await ctx.route(/youtube\.com\/results/, (route) => route.fulfill({ contentType: "text/html", body: "<p>YouTube</p>" }));
   await ctx.route(/youtube-nocookie\.com|widget\.deezer\.com/, (route) => route.fulfill({ contentType: "text/html", body: "<body style='background:#151515'></body>" }));
   const page = await ctx.newPage();
@@ -146,12 +163,12 @@ async function audit(label, page) {
   ok("next song", await page.evaluate(() => window.__salon.S.idx === 1));
   ok("current row highlighted", (await page.$$(".s-track.z-hl")).length === 1);
 
-  // 3. the evening is saved on this device
-  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("salon_soirees_v1") || "[]"));
-  ok("evening saved in 'Mes soirées'", saved.length === 1 && saved[0].ids.length === 6);
-  await page.click('[data-src="saved"]');
+  // 3. the evening becomes a playlist on this device
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("salon_listes_v1") || "[]"));
+  ok("evening saved as a playlist 'Soirée du …'", saved.length === 1 && saved[0].items.length === 6 && saved[0].name.startsWith("Soirée du"));
+  await page.click('[data-src="lists"]');
   await wait(200);
-  ok("'Mes soirées' lists it", (await page.$$(".s-eve")).length === 1);
+  ok("'Mes playlists' lists it", (await page.$$(".s-eve")).length === 1);
 
   // 3b. full track: the official Deezer player (light theme), the excerpt stops
   await page.click('[data-src="evening"]');
@@ -210,6 +227,97 @@ async function audit(label, page) {
   ok("retried on its own, banner gone", await p3.$eval("#s-wake", (x) => x.hidden));
   await audit("wake banner", p3);
   await p3.close();
+
+  // 6. MY PLAYLISTS: new list, add a song (+) and a video (Regarder), play through
+  await page.click('[data-src="trends"]');
+  await page.waitForFunction(() => window.__salon.S.source === "trends" && document.querySelectorAll(".s-track").length === 6);
+  await page.click('[data-add="2"]');
+  await page.waitForSelector("#s-sheet:not([hidden])");
+  await page.fill("#s-newlist-name", "Road trip");
+  await page.screenshot({ path: path.join(SHOTS, "salon-8-ajouter.png") });
+  await page.click("#s-newlist-form button[type=submit]");
+  await wait(200);
+  let lists = await page.evaluate(() => window.__salon.loadLists());
+  const road = lists.find((l) => l.name === "Road trip");
+  ok("'+' -> new playlist 'Road trip' with the song", !!road && road.items.length === 1 && /^dz:/.test(road.items[0]));
+  await page.click("#tab-btn-watch");
+  await page.fill("#s-yt-url", "https://youtu.be/aBcDeFgHiJk");
+  await page.click("#s-yt button[type=submit]");
+  await page.waitForSelector('[data-add="watch"]'); await wait(300);
+  await page.click('[data-add="watch"]');
+  await page.click(`[data-addto="${road.id}"]`); await wait(300);
+  lists = await page.evaluate(() => window.__salon.loadLists());
+  ok("video from 'Regarder' added to the same playlist", lists.find((l) => l.id === road.id).items[1] === "yt:aBcDeFgHiJk");
+  await page.click("#tab-btn-listen");
+  await page.click('[data-src="lists"]');
+  await page.click(`[data-open="${road.id}"]`);
+  await page.waitForFunction(() => window.__salon.S.source === "list" && window.__salon.S.list.length === 2);
+  ok("playlist shows a song + a VIDEO row", (await page.textContent("#s-list")).includes("VIDÉO") && (await page.textContent("#s-list")).includes("Clip aBcD"));
+  await wait(2900);
+  await page.screenshot({ path: path.join(SHOTS, "salon-9-playlist.png") });
+  await audit("playlist screen", page);
+  // play all: song (4 s tone) -> then the video by itself -> then stops
+  await page.click("[data-playall]");
+  await wait(800);
+  ok("plays the song first", await page.evaluate(() => !window.__salon.audio.paused && window.__salon.S.idx === 0));
+  await page.waitForFunction(() => window.__salon.S.idx === 1, null, { timeout: 9000 });
+  await wait(300);
+  ok("then goes on to the video by itself (official player, no-cookie)", await page.evaluate(() =>
+    !document.getElementById("s-pv").hidden && window.__ytLog.includes("aBcDeFgHiJk") && window.__salon.audio.paused));
+  await page.screenshot({ path: path.join(SHOTS, "salon-10-video-dans-playlist.png") });
+  await wait(2000);
+  ok("stops after the last item", (await page.textContent("#s-play")).includes("Regarder"));
+  // edit: move the video up, rename, remove the song
+  await page.click("[data-edit]");
+  await page.click('[data-move="1"][data-dir="-1"]'); await wait(200);
+  await page.fill("#s-rename", "Road trip 2026");
+  await page.screenshot({ path: path.join(SHOTS, "salon-11-modifier.png") });
+  await page.click('[data-remove="1"]'); await wait(200);
+  await page.click("[data-edit-done]"); await wait(200);
+  let rt = (await page.evaluate(() => window.__salon.loadLists())).find((l) => l.id === road.id);
+  ok("edit: moved, removed, renamed", rt.name === "Road trip 2026" && rt.items.join() === "yt:aBcDeFgHiJk", JSON.stringify(rt));
+
+  // 7. SHARED playlist: one link, two phones, both change it
+  await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: BASE });
+  await page.evaluate(() => { delete navigator.__proto__.share; });
+  await page.click("[data-sharelist]");
+  await page.waitForSelector("[data-share-common]");
+  await page.screenshot({ path: path.join(SHOTS, "salon-12-partager.png") });
+  await page.click("[data-share-common]");
+  await page.waitForFunction(() => window.__salon.loadLists().some((l) => l.shared));
+  await wait(300);
+  const link = await page.evaluate(() => navigator.clipboard.readText());
+  ok("common link copied (?p=…&k=…)", /\/salon\.html\?p=[a-z0-9]{10}&k=[a-z0-9]{16}$/.test(link), link);
+  const friendCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  await friendCtx.route(/youtube\.com\/iframe_api/, (route) => route.fulfill({ contentType: "text/javascript", body: FAKE_YT }));
+  await friendCtx.route(/dzcdn\.net\/images|i\.ytimg\.com/, (route) => route.fulfill({ contentType: "image/svg+xml", body: coverSvg(5) }));
+  const friend = await friendCtx.newPage();
+  await friend.goto(link);
+  await friend.waitForFunction(() => window.__salon.S.source === "list" && window.__salon.S.list.length === 1, null, { timeout: 8000 });
+  ok("friend opens the common playlist (key removed from the address bar)", !(await friend.evaluate(() => location.search)).includes("k="));
+  // friend adds a song while I add another one: both must stay
+  await friend.click('[data-src="trends"]');
+  await friend.waitForFunction(() => window.__salon.S.source === "trends" && document.querySelectorAll(".s-track").length === 6);
+  await page.click('[data-src="trends"]');
+  await page.waitForFunction(() => window.__salon.S.source === "trends" && document.querySelectorAll(".s-track").length === 6);
+  const myList = (await page.evaluate(() => window.__salon.loadLists())).find((l) => l.shared);
+  const fList = (await friend.evaluate(() => window.__salon.loadLists())).find((l) => l.shared);
+  await friend.click('[data-add="4"]'); await friend.click(`[data-addto="${fList.id}"]`);
+  await page.click('[data-add="5"]'); await page.click(`[data-addto="${myList.id}"]`);
+  await wait(1200);
+  const server = await (await fetch(BASE + "/api/playlists/" + myList.shared.id)).json();
+  ok("both additions kept on the server (no one erased the other)", server.items.length === 3 && server.items[0] === "yt:aBcDeFgHiJk", JSON.stringify(server.items));
+  await friendCtx.close();
+
+  // 8. the first version's "Mes soirées" are kept (turned into playlists)
+  const oldCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await oldCtx.addInitScript(() => { if (!sessionStorage.done) { sessionStorage.done = 1; localStorage.setItem("salon_soirees_v1", JSON.stringify([{ ids: ["dz:3", "dz:4"], at: "2026-12-05T10:00:00Z", n: 2, label: "x" }])); } });
+  const op = await oldCtx.newPage();
+  await op.goto(BASE + "/salon.html");
+  await wait(800);
+  const migrated = await op.evaluate(() => window.__salon.loadLists());
+  ok("old 'Mes soirées' become playlists", migrated.length === 1 && migrated[0].items.join() === "dz:3,dz:4" && migrated[0].name.startsWith("Soirée du"));
+  await oldCtx.close();
 
   // 4. empty / broken link
   const p2 = await ctx.newPage();

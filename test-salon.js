@@ -3,6 +3,7 @@
 // The catalogues are SIMULATED (no internet). Run: node test-salon.js
 process.env.PORT = process.env.PORT || "3997";
 process.env.YOUTUBE_API_KEY = "TEST_KEY_SECRET";
+process.env.GN_DB = "memory"; // shared playlists in memory for the tests
 process.env.YOUTUBE_DAILY_MAX = "3";
 process.env.ASSETLINKS_JSON = '[{"relation":["delegate_permission/common.handle_all_urls"],"target":{"namespace":"android_app","package_name":"x.y"}}]';
 const assert = require("assert");
@@ -23,6 +24,11 @@ global.fetch = async (url, opts) => {
   }
   if (url.includes("itunes.apple.com/lookup")) {
     return new Response(JSON.stringify({ results: [{ trackId: 55, trackName: "It", artistName: "B", previewUrl: "https://audio-ssl.itunes.apple.com/p.m4a", artworkUrl100: "https://is1-ssl.mzstatic.com/100x100bb.jpg" }] }));
+  }
+  if (url.includes("youtube.com/oembed")) {
+    const id = decodeURIComponent(url).match(/v=([A-Za-z0-9_-]{11})/)[1];
+    if (id === "gone0000000") return new Response("Not Found", { status: 404 });
+    return new Response(JSON.stringify({ title: "Vidéo " + id + " &amp; <b>", author_name: "Chaîne", thumbnail_url: "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg" }));
   }
   if (url.includes("googleapis.com/youtube/v3/search")) {
     return new Response(JSON.stringify({ items: [
@@ -115,6 +121,48 @@ async function test(name, fn) {
     const r = await get("/api/video/search?q=c"); // 4th distinct search, budget = 3
     assert.ok(r.j.error && !r.j.results.length);
     assert.strictEqual(yt(), 3);
+  });
+
+  await test("video info: titles without key, bad ids dropped, removed video flagged", async () => {
+    const { j } = await get("/api/video/info?ids=" + encodeURIComponent("yt:dQw4w9WgXcQ,yt:bad,abcdefghijk,yt:gone0000000"));
+    assert.deepStrictEqual(j.results.map((v) => v.id), ["dQw4w9WgXcQ", "abcdefghijk", "gone0000000"]);
+    assert.ok(j.results[0].title.startsWith("Vidéo dQw4w9WgXcQ"));
+    assert.ok(j.results[0].thumb.startsWith("https://i.ytimg.com/"));
+    assert.strictEqual(j.results[2].missing, true);
+  });
+
+  const send = async (method, p, body) => { const r = await realFetch(URL + p, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); return { status: r.status, j: await r.json() }; };
+  let shared = null;
+  await test("shared playlist: create (mixed songs + videos), garbage dropped, key only given once", async () => {
+    const { status, j } = await send("POST", "/api/playlists", { name: "Road <trip>", items: ["dz:3", "yt:dQw4w9WgXcQ", "dz:3", "javascript:x", "it:55", "yt:short"] });
+    assert.strictEqual(status, 200);
+    assert.ok(/^[a-z0-9]{10}$/.test(j.id) && /^[a-z0-9]{16}$/.test(j.key));
+    assert.deepStrictEqual(j.items, ["dz:3", "yt:dQw4w9WgXcQ", "it:55"]);
+    assert.strictEqual(j.name, "Road trip");
+    shared = j;
+    const r = await get("/api/playlists/" + j.id);
+    assert.deepStrictEqual(r.j.items, j.items);
+    assert.ok(!("key" in r.j) && !JSON.stringify(r.j).includes(j.key));
+  });
+
+  await test("shared playlist: edit with the key, refused without it", async () => {
+    const bad = await send("PUT", "/api/playlists/" + shared.id, { key: "aaaaaaaaaaaaaaaa", version: 1, name: "x", items: [] });
+    assert.strictEqual(bad.status, 403);
+    const ok1 = await send("PUT", "/api/playlists/" + shared.id, { key: shared.key, version: 1, name: "Road trip", items: ["dz:3", "it:55"] });
+    assert.strictEqual(ok1.status, 200);
+    assert.strictEqual(ok1.j.version, 2);
+  });
+
+  await test("shared playlist: two friends at once -> 409 with the current list (nothing erased)", async () => {
+    const late = await send("PUT", "/api/playlists/" + shared.id, { key: shared.key, version: 1, name: "Road trip", items: ["dz:4"] });
+    assert.strictEqual(late.status, 409);
+    assert.strictEqual(late.j.current.version, 2);
+    assert.deepStrictEqual(late.j.current.items, ["dz:3", "it:55"]);
+  });
+
+  await test("shared playlist: unknown or malformed id -> 404", async () => {
+    assert.strictEqual((await get("/api/playlists/zzzzzzzzzz")).status, 404);
+    assert.strictEqual((await get("/api/playlists/..%2F..%2Fetc")).status, 404);
   });
 
   await test("assetlinks.json is served from the setting", async () => {

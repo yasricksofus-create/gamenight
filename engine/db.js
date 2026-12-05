@@ -1,5 +1,6 @@
 // engine/db.js -- Where the platform keeps data that must SURVIVE a restart
-// (player profiles and each game's save). Generic: it knows nothing about any game.
+// (player profiles, each game's save, shared lists such as the Salon's shared
+// playlists). Generic: it knows nothing about any game.
 //
 // Three "backends" (places to store), chosen automatically:
 //   1. Postgres (Neon) .... when the DATABASE_URL setting exists (Render > Environment).
@@ -54,6 +55,23 @@ function makeMemory(file) {
     },
     async getSave(profileId, gameId) { return clone(data.saves[profileId + "|" + gameId] || null); },
     async putSave(profileId, gameId, value) { data.saves[profileId + "|" + gameId] = clone(value); persist(); },
+    // ----- shared lists (e.g. the Salon's shared playlists) -----
+    async createList({ id, keyHash, value }) {
+      data.lists = data.lists || {};
+      if (data.lists[id]) return null;
+      data.lists[id] = { id, keyHash, version: 1, value: clone(value), updatedAt: Date.now() };
+      persist();
+      return clone(data.lists[id]);
+    },
+    async getList(id) { return clone((data.lists || {})[id] || null); },
+    // writes only if the list is still at `version` (else someone changed it meanwhile)
+    async updateList(id, version, value) {
+      const l = (data.lists || {})[id];
+      if (!l || l.version !== version) return null;
+      l.version++; l.value = clone(value); l.updatedAt = Date.now();
+      persist();
+      return clone(l);
+    },
     async close() {},
   };
 }
@@ -78,6 +96,17 @@ function makePostgres(url) {
       updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
       PRIMARY KEY (profile_id, game_id)
     );`);
+  // Shared lists live in their OWN table, created separately: nothing changes
+  // for the profile tables above.
+  const readyLists = ready.then(() => pool.query(`
+    CREATE TABLE IF NOT EXISTS gn_lists (
+      id TEXT PRIMARY KEY,
+      key_hash TEXT NOT NULL,
+      version INTEGER NOT NULL DEFAULT 1,
+      data JSONB NOT NULL,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );`));
+  const listRow = (r) => r && { id: r.id, keyHash: r.key_hash, version: r.version, value: r.data, updatedAt: +new Date(r.updated_at) };
   const row = (r) => r && { id: r.id, pseudo: r.pseudo, codeHash: r.code_hash, cosmetics: r.cosmetics, createdAt: +new Date(r.created_at) };
   return {
     async createProfile({ pseudo, codeHash }) {
@@ -111,6 +140,23 @@ function makePostgres(url) {
         ON CONFLICT (profile_id, game_id) DO UPDATE SET data = EXCLUDED.data, updated_at = now()`,
         [profileId, gameId, JSON.stringify(value)]);
     },
+    async createList({ id, keyHash, value }) {
+      await readyLists;
+      const r = await pool.query("INSERT INTO gn_lists (id, key_hash, data) VALUES ($1,$2,$3) ON CONFLICT (id) DO NOTHING RETURNING *",
+        [id, keyHash, JSON.stringify(value)]);
+      return listRow(r.rows[0]) || null;
+    },
+    async getList(id) {
+      await readyLists;
+      const r = await pool.query("SELECT * FROM gn_lists WHERE id = $1", [id]);
+      return listRow(r.rows[0]) || null;
+    },
+    async updateList(id, version, value) {
+      await readyLists;
+      const r = await pool.query("UPDATE gn_lists SET data = $3, version = version + 1, updated_at = now() WHERE id = $1 AND version = $2 RETURNING *",
+        [id, version, JSON.stringify(value)]);
+      return listRow(r.rows[0]) || null;
+    },
     async close() { await pool.end(); },
   };
 }
@@ -138,5 +184,8 @@ module.exports = {
   setCosmetics: (id, c) => need().setCosmetics(id, c),
   getSave: (p, g) => need().getSave(p, g),
   putSave: (p, g, v) => need().putSave(p, g, v),
+  createList: (o) => need().createList(o),
+  getList: (id) => need().getList(id),
+  updateList: (id, version, v) => need().updateList(id, version, v),
   close: () => (backend ? backend.close() : Promise.resolve()),
 };

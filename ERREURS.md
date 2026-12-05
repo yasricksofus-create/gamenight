@@ -133,8 +133,14 @@ Chaque erreur signalée ou trouvée est notée ici : ce qu'on voyait, pourquoi �
 - **Correction** : plus de marge au-dessus du titre (`.s-head .z-title{margin-top:16px}`).
 - **Règle** : un mot surligné dans un gros titre a besoin d'air au-dessus ; vérifier sur la capture.
 
+### 22. Le nouveau nom d'une playlist s'effaçait (Salon, playlists)
+- **Ce qu'on voyait** : en mode « Modifier », taper un nom puis retirer ou déplacer un élément remettait l'ancien nom.
+- **Cause** : la liste est redessinée à chaque changement, et le champ du nom était redessiné avec le nom enregistré.
+- **Correction** : `renderListHead()` reprend ce qui est en train d'être tapé.
+- **Règle** : un champ de texte dans un bloc redessiné doit garder sa valeur (même règle que `kktPatch` dans Kietkoutsa).
+
 ### 21. Test navigateur de Kietkoutsa qui échoue parfois
-- `test-kietkoutsa-browser.js` s'arrête parfois sur `TimeoutError: page.waitForFunction: Timeout 4000ms` juste après « scenario 2 » (déjà avant le Salon, réussit au lancement suivant).
+- `test-kietkoutsa-browser.js` s'arrête parfois sur `TimeoutError: page.waitForFunction: Timeout 4000ms` dans le scénario 3 (mode playlist), à l'attente « Son 2 » après que tout le monde a passé (ligne ~463). Déjà le cas avant le Salon (vérifié sur la version d'origine) ; ça dépend de la vitesse de la machine.
 - **À faire** : trouver l'attente concernée et lui donner plus de temps ou une condition plus sûre.
 
 ---

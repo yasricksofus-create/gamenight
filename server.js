@@ -144,6 +144,9 @@ music.mount(app);
 // Works only if Render has YOUTUBE_API_KEY (the key never leaves the server).
 // Used today by the Salon page (public/salon.html); not tied to any game.
 require("./engine/video").mount(app);
+// ----- Shared playlists (generic): stored in the database, changed by whoever
+// has the link with its secret key. Used today by the Salon page.
+require("./engine/playlists").mount(app, express);
 
 // ----- Android app link (for the Salon installed as an app / APK) -----
 // Android opens the app WITHOUT an address bar only if this site publishes,

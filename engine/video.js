@@ -55,7 +55,52 @@ async function searchYoutube(q) {
   } finally { clearTimeout(t); }
 }
 
+// ---------- title of a video, WITHOUT any key ----------
+// YouTube's public "oEmbed" service (made to show a preview of a link) gives a
+// video's title, channel and thumbnail. Kept 24 h in memory.
+const infoCache = lru(800, 24 * 60 * 60 * 1000);
+async function info(id) {
+  if (!VIDEO_ID.test(id)) return null;
+  const hit = infoCache.get(id);
+  if (hit !== undefined) return hit;
+  if (typeof fetch !== "function") return null;
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), 5000);
+  try {
+    const r = await fetch("https://www.youtube.com/oembed?format=json&url=" + encodeURIComponent("https://www.youtube.com/watch?v=" + id), { signal: ctl.signal });
+    if (r.status === 401 || r.status === 403 || r.status === 404) { // private, removed, or not embeddable
+      const v = { id, title: "Vidéo indisponible", channel: "", thumb: "", missing: true };
+      infoCache.set(id, v); return v;
+    }
+    if (!r.ok) return null;
+    const j = await r.json();
+    const v = { id, title: String(j.title || "Vidéo YouTube").slice(0, 150), channel: String(j.author_name || "").slice(0, 80),
+      thumb: cleanThumb(j.thumbnail_url) || ("https://i.ytimg.com/vi/" + id + "/mqdefault.jpg") };
+    infoCache.set(id, v);
+    return v;
+  } catch (e) { return null; } finally { clearTimeout(t); }
+}
+
 function mount(app) {
+  // GET /api/video/info?ids=yt:ID,yt:ID (or bare ids) -> { results:[{id,title,channel,thumb,missing?}] }
+  // Works without any key. Max 40 ids, 5 asked at a time. A video YouTube cannot
+  // answer for (network) still comes back, with a plain title, so a playlist is
+  // never cut.
+  const infoLimit = rateLimiter(20, 1);
+  app.get("/api/video/info", infoLimit, async (req, res) => {
+    const ids = [];
+    String(req.query.ids || "").slice(0, 1000).split(",").forEach((x) => {
+      const id = x.trim().replace(/^yt:/, "");
+      if (VIDEO_ID.test(id) && !ids.includes(id) && ids.length < 40) ids.push(id);
+    });
+    const out = [];
+    for (let i = 0; i < ids.length; i += 5) {
+      const got = await Promise.all(ids.slice(i, i + 5).map(info));
+      got.forEach((v, k) => out.push(v || { id: ids[i + k], title: "Vidéo YouTube", channel: "", thumb: "https://i.ytimg.com/vi/" + ids[i + k] + "/mqdefault.jpg" }));
+    }
+    res.json({ results: out });
+  });
+
   // GET /api/video/status -> { enabled }  (does the server have a key?)
   app.get("/api/video/status", (req, res) => res.json({ enabled: !!KEY }));
 
@@ -83,4 +128,4 @@ function mount(app) {
   });
 }
 
-module.exports = { mount, VIDEO_ID };
+module.exports = { mount, VIDEO_ID, info };

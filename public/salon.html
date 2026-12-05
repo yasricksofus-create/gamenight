@@ -32,6 +32,8 @@
       <!-- ================= ÉCOUTER ================= -->
       <section id="tab-listen" role="tabpanel" aria-labelledby="tab-btn-listen">
         <article class="s-now z-card" id="s-now" aria-live="polite"></article>
+        <!-- videos of a playlist play here (kept in the page so the player is not rebuilt) -->
+        <div class="s-video s-pv" id="s-pv" hidden><div class="z-frame"><div id="s-pv-slot"></div></div></div>
         <div id="s-full"></div>
 
         <div class="s-sources" id="s-sources"></div>
@@ -40,6 +42,7 @@
           <button class="z-btn z-btn--icon" type="submit" aria-label="Chercher">OK</button>
         </form>
         <p class="z-eyebrow s-list-title" id="s-list-title"></p>
+        <div id="s-listhead"></div>
         <ol class="s-list z-tags" id="s-list"></ol>
       </section>
 
@@ -69,6 +72,9 @@
     </div>
 
     <div class="s-wake" id="s-wake" hidden><b>Le Salon se réveille…</b><span>Le serveur dormait, ça prend jusqu'à une minute. On réessaie tout seul.</span></div>
+    <!-- bottom sheet: "add to a playlist", "share", "new playlist" -->
+    <div class="s-sheet" id="s-sheet" hidden><div class="s-sheet-back" data-sheet-close></div>
+      <div class="s-sheet-box z-card" role="dialog" aria-modal="true" aria-labelledby="s-sheet-title"><div id="s-sheet-body"></div></div></div>
     <div class="z-toast" id="s-toast" role="status"></div>
 
     <script src="/js/salon.js"></script>

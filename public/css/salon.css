@@ -89,6 +89,33 @@ body{padding-bottom:calc(128px + env(safe-area-inset-bottom));}
 .s-wake b{font-family:var(--z-display);font-weight:400;text-transform:uppercase;font-size:1.3rem;letter-spacing:.02em;}
 .s-wake[hidden]{display:none;}
 
+/* playlist header (name + actions) */
+.s-lh{margin:0 0 16px;padding:12px 14px;}
+.s-lh-name{font-family:var(--z-display);text-transform:uppercase;font-size:1.6rem;line-height:1.05;letter-spacing:.02em;margin:0 0 4px;overflow-wrap:anywhere;}
+.s-lh-meta{font-size:.82rem;color:var(--z-mute);margin:0 0 10px;}
+.s-lh-row{display:flex;flex-wrap:wrap;gap:8px;}
+.s-lh .z-input{margin:0 0 10px;}
+.s-tagv{font-family:var(--z-mono);font-weight:600;font-size:.68rem;letter-spacing:.08em;border:2px solid var(--z-ink);padding:0 4px;margin-right:4px;}
+.s-edit{display:flex;gap:6px;flex:0 0 auto;}
+.s-track.s-editing .s-num{display:none;}
+.s-pl{display:flex;align-items:center;gap:10px;padding:10px 12px;}
+.s-pl-new{justify-content:center;font-weight:600;}
+.s-pv{margin:-8px 0 26px;}
+
+/* bottom sheet */
+.s-sheet{position:fixed;inset:0;z-index:120;display:flex;align-items:flex-end;justify-content:center;}
+.s-sheet[hidden]{display:none;}
+.s-sheet-back{position:absolute;inset:0;background:rgba(21,21,21,.45);}
+.s-sheet-box{position:relative;width:100%;max-width:620px;max-height:78vh;overflow:auto;margin:0 8px calc(12px + env(safe-area-inset-bottom));}
+.s-sheet-box h2{margin:0 0 12px;}
+.s-sheet-list{list-style:none;margin:0 0 12px;padding:0;display:flex;flex-direction:column;gap:8px;}
+.s-sheet-list button{width:100%;justify-content:flex-start;text-align:left;text-transform:none;letter-spacing:0;}
+.s-sheet-row{display:flex;gap:10px;}
+.s-sheet-row .z-input{flex:1;min-width:0;}
+.s-share-opt{display:block;width:100%;text-align:left;margin:0 0 12px;}
+.s-share-opt small{display:block;font-weight:400;text-transform:none;letter-spacing:0;margin-top:4px;}
+.s-share-opt.z-btn{flex-direction:column;align-items:flex-start;min-height:64px;}
+
 @media (min-width:700px){
   .s-page{padding-top:32px;}
   .s-now{grid-template-columns:160px 1fr;}

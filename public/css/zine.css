@@ -124,3 +124,6 @@ html.zine,.zine body{
 @media (prefers-reduced-motion: reduce){
   .zine *{transition:none !important;animation:none !important;}
 }
+
+/* the browser's own blue "clear" cross in search fields would be a 3rd colour */
+.zine input[type="search"]::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none;}
