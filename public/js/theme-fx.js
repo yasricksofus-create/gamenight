@@ -34,7 +34,7 @@ window.ThemeFx = (function () {
   const deco = document.createElement("div");
   deco.className = "gn-deco";
   deco.setAttribute("aria-hidden", "true");
-  deco.innerHTML = '<i class="gn-deco-a"></i><i class="gn-deco-b"></i>';
+  deco.innerHTML = '<i class="gn-deco-a"></i><i class="gn-deco-b"></i><i class="gn-deco-c"></i><i class="gn-deco-d"></i><i class="gn-deco-e"></i>';
   function ensureLayers() {
     if (!document.body) return;
     if (!deco.isConnected) document.body.prepend(deco);

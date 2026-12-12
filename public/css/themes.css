@@ -21,10 +21,11 @@
   --z-hl:#f2c14e;                                /* gold */
   --z-sel-bg:#14532d; --z-sel-fg:#fffdf8;        /* holly green */
   --z-good:#14532d; --z-bad:#c8102e;
-  --z-bg-img:radial-gradient(circle, rgba(29,43,34,.13) 1.7px, transparent 2.2px),
+  --z-bg-img:url("/img/themes/noel-tile.svg"),
+             radial-gradient(circle, rgba(29,43,34,.13) 1.7px, transparent 2.2px),
              radial-gradient(circle, rgba(200,16,46,.12) 1.3px, transparent 1.8px);
-  --z-bg-size:28px 28px, 28px 28px;
-  --z-bg-pos:0 0, 14px 14px;
+  --z-bg-size:240px 240px, 28px 28px, 28px 28px;
+  --z-bg-pos:0 0, 0 0, 14px 14px;
   --z-r:12px; --z-r-img:16px;
   --z-shadow-btn:0 4px 0 #14532d; --z-shadow-press:0 1px 0 #14532d; --z-press:translateY(3px);
   --z-shadow-sec:0 3px 0 #14532d;
@@ -42,12 +43,13 @@
   --z-hl:#ffd84d;                                /* yellow balloon */
   --z-sel-bg:#0f766e; --z-sel-fg:#ffffff;        /* teal */
   --z-good:#0f766e; --z-bad:#c0264f;
-  --z-bg-img:radial-gradient(circle, rgba(255,95,162,.45) 2.2px, transparent 2.7px),
+  --z-bg-img:url("/img/themes/anniv-tile.svg"),
+             radial-gradient(circle, rgba(255,95,162,.45) 2.2px, transparent 2.7px),
              radial-gradient(circle, rgba(56,189,248,.45) 2.2px, transparent 2.7px),
              radial-gradient(circle, rgba(255,216,77,.75) 2.6px, transparent 3.1px),
              radial-gradient(circle, rgba(52,211,153,.5) 1.9px, transparent 2.4px);
-  --z-bg-size:44px 44px, 44px 44px, 44px 44px, 44px 44px;
-  --z-bg-pos:0 0, 22px 9px, 9px 27px, 31px 34px;
+  --z-bg-size:240px 240px, 44px 44px, 44px 44px, 44px 44px, 44px 44px;
+  --z-bg-pos:30px 60px, 0 0, 22px 9px, 9px 27px, 31px 34px;
   --z-r:18px; --z-r-img:22px;
   --z-shadow-btn:0 5px 0 #2b1838; --z-shadow-press:0 2px 0 #2b1838; --z-press:translateY(3px);
   --z-shadow-sec:0 4px 0 #2b1838;
@@ -65,10 +67,11 @@
   --z-hl:#c6f6e3;                                /* mint */
   --z-sel-bg:#6d4fd0; --z-sel-fg:#ffffff;        /* violet */
   --z-good:#2f7d5b; --z-bad:#b3264f;
-  --z-bg-img:radial-gradient(circle, rgba(109,79,208,.20) 1.4px, transparent 1.9px),
+  --z-bg-img:url("/img/themes/whimsy-tile.svg"),
+             radial-gradient(circle, rgba(109,79,208,.20) 1.4px, transparent 1.9px),
              radial-gradient(circle, rgba(255,179,199,.55) 2.6px, transparent 3.1px);
-  --z-bg-size:30px 30px, 60px 60px;
-  --z-bg-pos:0 0, 15px 22px;
+  --z-bg-size:240px 240px, 30px 30px, 60px 60px;
+  --z-bg-pos:0 0, 0 0, 15px 22px;
   --z-line-w:2.5px;
   --z-r:20px 7px 18px 9px / 9px 18px 7px 20px;   /* wobbly, hand-drawn corners */
   --z-r-img:26px 10px 24px 12px / 12px 24px 10px 26px;
@@ -93,6 +96,28 @@
 [data-theme="anniv"] .gn-deco-b{right:-30px;bottom:calc(var(--gn-bottom) - 8px);width:170px;height:255px;background-image:url("/img/themes/anniv-balloons.svg");background-size:contain;}
 [data-theme="whimsy"] .gn-deco-a{right:-10px;top:110px;width:260px;height:143px;background-image:url("/img/themes/whimsy-top.svg");background-size:contain;opacity:.9;}
 [data-theme="whimsy"] .gn-deco-b{opacity:.5;left:0;right:0;bottom:var(--gn-bottom);height:260px;background-image:url("/img/themes/whimsy-bottom.svg");background-size:cover;background-position:center bottom;}
+/* more scenery: on the sides and at the bottom (seen in the margins, and on big screens) */
+[data-theme="noel"] .gn-deco-c{left:-14px;bottom:calc(var(--gn-bottom) - 6px);width:min(46vw,250px);height:min(30vw,165px);background-image:url("/img/themes/noel-gifts.svg");background-size:contain;background-position:left bottom;}
+[data-theme="noel"] .gn-deco-d{right:-8px;bottom:calc(var(--gn-bottom) + 4px);width:min(30vw,150px);height:min(46vw,232px);background-image:url("/img/themes/noel-snowman.svg");background-size:contain;background-position:right bottom;}
+[data-theme="noel"] .gn-deco-e{left:-30px;top:38%;width:110px;height:110px;background-image:url("/img/themes/noel-tile.svg");background-size:240px 240px;background-position:-10px -20px;opacity:.9;}
+[data-theme="anniv"] .gn-deco-c{left:-40px;top:32%;width:150px;height:225px;background-image:url("/img/themes/anniv-balloons-left.svg");background-size:contain;}
+[data-theme="anniv"] .gn-deco-d{left:-6px;bottom:calc(var(--gn-bottom) - 6px);width:min(60vw,290px);height:min(34vw,165px);background-image:url("/img/themes/anniv-party.svg");background-size:contain;background-position:left bottom;}
+[data-theme="whimsy"] .gn-deco-c{left:-18px;top:30%;width:120px;height:172px;background-image:url("/img/themes/whimsy-balloon.svg");background-size:contain;}
+[data-theme="whimsy"] .gn-deco-d{right:-20px;bottom:calc(var(--gn-bottom) + 40px);width:min(56vw,280px);height:min(34vw,168px);background-image:url("/img/themes/whimsy-rainbow.svg");background-size:contain;background-position:right bottom;opacity:.85;}
+/* big screens (the host's TV): larger scenery in the wide margins */
+@media (min-width:1000px){
+  [data-theme="noel"] .gn-deco-c{width:360px;height:236px;}
+  [data-theme="noel"] .gn-deco-d{width:210px;height:325px;}
+  [data-theme="anniv"] .gn-deco-c{left:10px;width:220px;height:330px;}
+  [data-theme="anniv"] .gn-deco-b{width:240px;height:360px;right:0;}
+  [data-theme="anniv"] .gn-deco-d{width:420px;height:240px;}
+  [data-theme="whimsy"] .gn-deco-c{left:20px;width:180px;height:260px;}
+  [data-theme="whimsy"] .gn-deco-d{width:420px;height:250px;}
+}
+/* phones: the content covers most of the screen, so the bottom scenery stays faint behind text */
+@media (max-width:699px){
+  [data-theme] .gn-deco-c,[data-theme] .gn-deco-d{opacity:.38;}
+}
 @media (prefers-reduced-motion: reduce){.gn-fx{display:none;}}
 
 /* ---------- birthday animation (ThemeFx.celebrate) ---------- */

@@ -150,3 +150,5 @@ body{padding-bottom:calc(128px + env(safe-area-inset-bottom));}
 .s-music{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px;padding:10px 12px;}
 [data-theme="noel"] .s-page{padding-top:62px;}   /* room for the fairy lights */
 [data-theme="anniv"] .s-page{padding-top:76px;}  /* room for the garland */
+/* small titles that sit on the scenery get a patch of plain paper behind them */
+[data-theme] .s-list-title,[data-theme] .s-head .z-eyebrow{display:inline-block;background:var(--z-paper);padding:2px 6px;margin-left:-6px;border-radius:var(--z-r);}
