@@ -838,6 +838,25 @@ module.exports = {
     const amIn = s.players.includes(me) && !s.left[me];
     payload = payload || {};
 
+    // ----- look of the game (host only, at any moment) -----
+    if (host && type === "setDa") {
+      const v = cleanSetting("da", payload.da);
+      if (v === undefined) return;
+      s.settings.da = v;
+      return broadcast(api, room);
+    }
+    // ----- birthday song (host only, "Anniversaire" look) -----
+    // Everyone sees "Joyeux anniversaire <name>"; the shared screen plays the tune.
+    if (host && type === "birthday") {
+      if (s.settings.da !== "anniv") return toast(api, HOST_SEAT, "Choisis d'abord l'ambiance Anniversaire.");
+      const name = String(payload.name || "").replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 24).trim();
+      if (!name) return toast(api, HOST_SEAT, "Écris le prénom à fêter.");
+      const now = Date.now();
+      if (s.lastBirthday && now - s.lastBirthday < 15000) return toast(api, HOST_SEAT, "Attends que la chanson se termine.");
+      s.lastBirthday = now;
+      return api.toAll("kkt:birthday", { name });
+    }
+
     // ----- pause / resume (host only, during a song or its reveal) -----
     if (host && (type === "pause" || type === "resume") && (s.phase === "playing" || s.phase === "reveal")) {
       if (type === "pause" && !s.paused) {

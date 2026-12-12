@@ -11,7 +11,10 @@
     <link rel="preload" href="/fonts/anton.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/plex-mono-600.woff2" as="font" type="font/woff2" crossorigin />
     <!-- NOT base.css / theme.js: the platform's dark theme must not leak here -->
+    <!-- the chosen theme is applied BEFORE the page is drawn (no flash of the default one) -->
+    <script>try{var t=localStorage.getItem("salon_theme");if(/^(noel|anniv|whimsy)$/.test(t))document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
     <link rel="stylesheet" href="/css/zine.css" />
+    <link rel="stylesheet" href="/css/themes.css" />
     <link rel="stylesheet" href="/css/salon.css" />
   </head>
   <body>
@@ -21,7 +24,10 @@
           <p class="z-eyebrow"><a class="s-back" href="/">Game Night</a> · hors jeu</p>
           <h1 class="z-title">Le <span class="z-word">Salon</span></h1>
         </div>
-        <button id="s-share" class="z-btn z-btn--sec z-btn--sm" type="button" aria-label="Partager la playlist">Partager</button>
+        <div class="s-head-btns">
+          <button id="s-theme" class="z-btn z-btn--sec z-btn--sm" type="button" aria-label="Changer de thème">Thème</button>
+          <button id="s-share" class="z-btn z-btn--sec z-btn--sm" type="button" aria-label="Partager la playlist">Partager</button>
+        </div>
       </header>
 
       <nav class="s-tabs" role="tablist">
@@ -77,6 +83,7 @@
       <div class="s-sheet-box z-card" role="dialog" aria-modal="true" aria-labelledby="s-sheet-title"><div id="s-sheet-body"></div></div></div>
     <div class="z-toast" id="s-toast" role="status"></div>
 
+    <script src="/js/theme-fx.js"></script>
     <script src="/js/salon.js"></script>
   </body>
 </html>

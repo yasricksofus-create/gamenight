@@ -88,6 +88,34 @@ function ownerOfRound(t, part) { return t.s().round.parts[part || 0].owner; }
     assert.strictEqual(t.s().settings.roundSec, 15);
   });
 
+  await test("look (DA): host only, known themes only, any moment", async () => {
+    const t = setup(["A", "B", "C"]);
+    assert.strictEqual(t.s().settings.da, "zine");
+    t.act(t.H, "setSetting", { key: "da", value: "noel" });
+    assert.strictEqual(t.s().settings.da, "noel");
+    t.act(t.H, "setDa", { da: "<script>" });           // unknown look ignored
+    t.act(t.P(0), "setDa", { da: "whimsy" });          // a player cannot
+    assert.strictEqual(t.s().settings.da, "noel");
+    t.act(t.H, "beginSubmit");
+    t.act(t.H, "setDa", { da: "anniv" });              // also during the game
+    assert.strictEqual(t.s().settings.da, "anniv");
+    clearTimers(t);
+  });
+
+  await test("birthday song: Anniversaire look only, host only, name cleaned, not spammable", async () => {
+    const t = setup(["A", "B", "C"]);
+    t.act(t.H, "birthday", { name: "Léa" });
+    assert.ok(!t.last("kkt:birthday"));                // refused: not the Anniversaire look
+    t.act(t.H, "setDa", { da: "anniv" });
+    t.act(t.P(0), "birthday", { name: "Moi" });        // a player cannot
+    assert.ok(!t.last("kkt:birthday"));
+    t.act(t.H, "birthday", { name: "  <b>Léa</b> la plus belle de toute l'île  " });
+    assert.deepStrictEqual(t.last("kkt:birthday"), { name: "bLéa/b la plus belle de" });
+    const n = t.log.all.filter(([e]) => e === "kkt:birthday").length;
+    t.act(t.H, "birthday", { name: "Tom" });           // 15 s cool-down
+    assert.strictEqual(t.log.all.filter(([e]) => e === "kkt:birthday").length, n);
+  });
+
   await test("phone mode vote + apply", async () => {
     const t = setup(["A", "B", "C"]);
     t.act(t.P(0), "voteMode", { mode: "usurp" });

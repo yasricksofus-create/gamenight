@@ -524,3 +524,8 @@ body.kkt-contrast .kkt-sub,body.kkt-contrast .kkt-small,body.kkt-contrast .kkt-e
 .kkt-plshown .a{font-size:.72rem;text-align:center;opacity:.85}
 .kkt-plrow-wrap .kkt-plrow .kkt-plslot.past{opacity:1}
 .pd-cover{width:34px;height:34px;border:2px solid var(--z-ink);background:var(--z-hl);display:flex;align-items:center;justify-content:center;animation:pdPop .4s both;animation-delay:calc(.6s + var(--i) * .6s)}
+
+/* "Anniversaire" look: the host's birthday button + its little window */
+.kkt-bday-btn{position:fixed;top:62px;right:12px;z-index:70;} /* under the engine's Feedback button */
+.kkt-bday{position:fixed;inset:0;z-index:300;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(21,21,21,.45);}
+.kkt-bday-card{width:min(520px,100%);margin:0;}

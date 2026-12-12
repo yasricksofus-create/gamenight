@@ -64,6 +64,12 @@
       prevPhase = s.phase;
       lastVoted = -1;
     }
+    if (s.settings) {
+      kktApplyDa(s.settings.da, true); // the shared screen plays the theme music...
+      // ...but only between rounds: it steps aside while songs play
+      if (window.ThemeFx) ThemeFx.media(!["settings", "submit", "ended"].includes(s.phase));
+      birthdayButton(s.settings.da === "anniv");
+    }
     // host settings are remembered on this computer and reloaded next time
     if (s.phase === "settings") {
       const saved = loadSaved();
@@ -83,6 +89,42 @@
   function loadSaved() { try { return JSON.parse(localStorage.getItem("kkt_host_settings") || "null"); } catch (e) { return null; } }
   socket.on("kkt:you", (d) => { you = d; renderSoon(); });
   socket.on("kkt:toast", ({ msg }) => kktToast(msg));
+  socket.on("kkt:birthday", ({ name }) => kktBirthday(name, true));
+
+  // ---------- "Anniversaire" look: the host launches the birthday song ----------
+  function birthdayButton(on) {
+    let b = document.getElementById("kkt-bday-btn");
+    if (!on) { if (b) b.remove(); closeBirthday(); return; }
+    if (b) return;
+    b = document.createElement("button");
+    b.id = "kkt-bday-btn"; b.className = "kkt-btn kkt-bday-btn"; b.type = "button";
+    b.textContent = "🎂 Anniversaire";
+    b.onclick = openBirthday;
+    document.body.appendChild(b);
+  }
+  function openBirthday() {
+    if (document.getElementById("kkt-bday")) return;
+    const box = document.createElement("div");
+    box.id = "kkt-bday"; box.className = "kkt-bday";
+    box.innerHTML = `<div class="kkt-card kkt-bday-card" role="dialog" aria-labelledby="kkt-bday-t">
+      <h2 class="kkt-h2" id="kkt-bday-t" style="margin-top:0">🎂 Joyeux anniversaire !</h2>
+      <p class="kkt-sub">Le prénom à fêter : il s'affiche sur l'écran et sur tous les téléphones, avec la chanson.</p>
+      <form id="kkt-bday-form" class="kkt-row"><input class="kkt-input" id="kkt-bday-name" maxlength="24" placeholder="Prénom" autocomplete="off" style="flex:1;min-width:0"/>
+      <button class="kkt-btn" type="submit">Lancer 🎉</button></form>
+      <button class="kkt-btn sm ghost" type="button" id="kkt-bday-cancel" style="margin-top:10px">Annuler</button></div>`;
+    document.body.appendChild(box);
+    const inp = document.getElementById("kkt-bday-name");
+    inp.focus();
+    document.getElementById("kkt-bday-cancel").onclick = closeBirthday;
+    document.getElementById("kkt-bday-form").onsubmit = (e) => {
+      e.preventDefault();
+      const name = inp.value.trim();
+      if (!name) return inp.focus();
+      send("birthday", { name });
+      closeBirthday();
+    };
+  }
+  function closeBirthday() { const x = document.getElementById("kkt-bday"); if (x) x.remove(); }
   socket.on("kkt:cheatReveal", ({ name }) => kktToast("👁️ C'est " + name + " qui a mis ce son"));
   socket.on("kkt:spy", ({ name, vote, live }) => kktToast("🕵️ " + (live ? "Nouveau : " : "") + name + (vote ? " a voté pour " + vote : " n'a pas encore voté")));
   socket.on("kkt:guessResult", (g) => kktShowGuess(g));

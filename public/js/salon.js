@@ -214,7 +214,7 @@
     const g = c.getContext("2d");
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, w, h);
-    g.fillStyle = "#151515";
+    g.fillStyle = cssVar("--z-ink") || "#151515"; // ink of the current theme
     const N = 24, gap = 4, bw = (w - gap * (N - 1)) / N;
     const live = analyser && !audio.paused;
     if (live) analyser.getByteFrequencyData(freq);
@@ -272,8 +272,8 @@
   function stopAll() { audio.pause(); if (pv && pv.pauseVideo) { try { pv.pauseVideo(); } catch (e) {} } renderBar(); vizLoop(); }
   function setBlocked(on) { $("s-play").classList.toggle("z-hl", !!on); renderBar(); }
 
-  audio.addEventListener("play", () => { setBlocked(false); pauseOthers("audio"); renderBar(); renderList(); vizLoop(); });
-  audio.addEventListener("pause", () => { renderBar(); vizLoop(); });
+  audio.addEventListener("play", () => { setBlocked(false); pauseOthers("audio"); renderBar(); renderList(); vizLoop(); mediaSync(); });
+  audio.addEventListener("pause", () => { renderBar(); vizLoop(); mediaSync(); });
   audio.addEventListener("timeupdate", renderProgress);
   audio.addEventListener("ended", () => next(false));
   audio.addEventListener("error", async () => {
@@ -334,7 +334,7 @@
             pvState = e.data;
             if (e.data === 1) { setBlocked(false); pauseOthers("pv"); }  // 1 = playing
             if (e.data === 0 && isVideo(current())) next(false);        // 0 = ended
-            renderBar();
+            renderBar(); mediaSync();
           },
           onError: () => { if (isVideo(current())) { toast("Vidéo illisible ici, élément suivant."); next(false); } },
         },
@@ -366,7 +366,12 @@
   }
 
   // ---------- one source at a time ----------
-  let yt = null; // player of the "Regarder" tab
+  let yt = null, ytState = -1; // player of the "Regarder" tab
+  // Tells the theme music whether something plays (it stays silent meanwhile).
+  function mediaSync() {
+    const on = !audio.paused || pvState === 1 || ytState === 1 || !!S.fullFor;
+    if (window.ThemeFx) ThemeFx.media(on);
+  }
   function pauseOthers(who) {
     if (who !== "audio" && !audio.paused) audio.pause();
     if (who !== "video" && yt && yt.pauseVideo) { try { yt.pauseVideo(); } catch (e) {} }
@@ -421,8 +426,9 @@
         ${t.link ? `<a href="${esc(t.link)}" target="_blank" rel="noopener" style="color:inherit;font-weight:600">Ouvrir dans Deezer ↗</a>` : ""}</p>
       <button class="z-btn z-btn--sec z-btn--sm" type="button" id="s-full-close">Fermer le lecteur Deezer</button></div>`;
     $("s-full-close").onclick = closeFull;
+    mediaSync(); // Deezer's player is open: the theme music stays quiet
   }
-  function closeFull() { S.fullFor = null; $("s-full").innerHTML = ""; }
+  function closeFull() { S.fullFor = null; $("s-full").innerHTML = ""; mediaSync(); }
 
   // ---------- rendering: sources, list, bar ----------
   function renderSources() {
@@ -763,6 +769,41 @@
     }
   }
 
+  // ---------- themes (look of the page; chosen per device) ----------
+  // A theme only changes CSS variables (css/themes.css). Keep this list in step
+  // with the little script in the <head> of salon.html.
+  const THEMES = [
+    { id: "zine", name: "Zine" },
+    { id: "noel", name: "Noël" },
+    { id: "anniv", name: "Anniversaire" },
+    { id: "whimsy", name: "Whimsical" },
+  ];
+  const THEME_KEY = "salon_theme";
+  function currentTheme() { return document.documentElement.getAttribute("data-theme") || "zine"; }
+  function setTheme(id) {
+    if (!THEMES.some((t) => t.id === id)) id = "zine";
+    if (id === "zine") document.documentElement.removeAttribute("data-theme");
+    else document.documentElement.setAttribute("data-theme", id);
+    try { localStorage.setItem(THEME_KEY, id); } catch (e) {}
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", cssVar("--z-paper") || "#f2efe6");
+    drawViz();
+    if (window.ThemeFx) ThemeFx.setTheme(id);
+  }
+  function cssVar(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+  function sheetThemes() {
+    const cur = currentTheme();
+    openSheet(`<h2 class="z-subtitle" id="s-sheet-title">Thème</h2>
+      <div class="s-themes">${THEMES.map((t) => `<button class="s-theme-card" type="button" data-theme-pick="${t.id}" data-theme="${t.id}" aria-pressed="${t.id === cur}">
+        <span class="s-theme-name">${esc(t.name)}</span>
+        <span class="s-theme-sw" aria-hidden="true"><i style="background:var(--z-red)"></i><i style="background:var(--z-hl)"></i><i style="background:var(--z-sel-bg)"></i><i style="background:var(--z-card)"></i></span>
+        <span class="s-theme-btn">${t.id === cur ? "Choisi" : "Choisir"}</span></button>`).join("")}</div>
+      ${window.ThemeFx && ThemeFx.hasMusic(cur) ? `<div class="s-music z-tag"><span><b>Musique d'ambiance</b><br><span class="z-mute">Se coupe quand un son ou une vidéo démarre.</span></span>
+        <button class="z-switch" type="button" role="switch" data-music aria-checked="${ThemeFx.musicOn}" aria-label="Musique d'ambiance"></button></div>` : ""}
+      <p class="z-mute" style="margin:0 0 12px">Le thème est gardé sur cet appareil.</p>
+      <button class="z-btn z-btn--sec z-btn--sm" type="button" data-sheet-close>Fermer</button>`);
+  }
+
   // ---------- tabs ----------
   function setTab(tab) {
     S.tab = tab;
@@ -795,7 +836,7 @@
     setTab("watch");
     pauseOthers("video");
     if (yt && yt.destroy) { try { yt.destroy(); } catch (e) {} }
-    yt = null;
+    yt = null; ytState = -1;
     watchVideo = { id: "yt:" + id, vid: id, kind: "video", title: "Vidéo YouTube", artist: "" };
     $("s-video").innerHTML = `<div class="s-video"><div class="z-frame"><div id="s-yt-slot"></div></div>
       <p class="s-note z-mute">Lecteur officiel YouTube. La vidéo s'arrête quand l'écran s'éteint.</p>
@@ -807,11 +848,12 @@
         host: "https://www.youtube-nocookie.com",
         videoId: id,
         playerVars: { playsinline: 1, rel: 0 },
-        events: { onStateChange: (e) => { if (e.data === 1) pauseOthers("video"); } }, // 1 = playing
+        events: { onStateChange: (e) => { ytState = e.data; if (e.data === 1) pauseOthers("video"); mediaSync(); } }, // 1 = playing
       });
     } catch (e) {
       // the API script could not load: plain official iframe (id checked above)
       const slot = $("s-yt-slot");
+      ytState = 1; mediaSync(); // no player events here: count the video as playing
       if (slot) slot.outerHTML = `<iframe id="s-yt-frame" title="Vidéo YouTube" src="https://www.youtube-nocookie.com/embed/${id}?playsinline=1&rel=0&enablejsapi=1"
         allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`;
     }
@@ -876,6 +918,8 @@
       return afterListChange(d.addto);
     }
     if (d.newlist != null) return sheetNewList();
+    if (d.themePick) { setTheme(d.themePick); return sheetThemes(); }
+    if (d.music != null) { ThemeFx.music(!ThemeFx.musicOn); mediaSync(); return sheetThemes(); }
     if (d.open) return openList(d.open);
     if (d.playall != null) { if (S.list.length) { S.queue = S.list; return playIdx(0, true); } return; }
     if (d.sharelist != null) { const l = getList(S.openId); if (l) sheetShare(l); return; }
@@ -914,6 +958,7 @@
   $("tab-btn-listen").onclick = () => setTab("listen");
   $("tab-btn-watch").onclick = () => setTab("watch");
   $("s-share").onclick = share;
+  $("s-theme").onclick = sheetThemes;
   $("s-play").onclick = () => {
     const t = current();
     if (!t) { if (S.list.length && S.source !== "lists") { S.queue = S.list; return playIdx(0, true); } return toast("Choisis d'abord un morceau."); }
@@ -950,6 +995,7 @@
 
   // ---------- start ----------
   async function start() {
+    if (window.ThemeFx) ThemeFx.setTheme(currentTheme());
     renderNow(); renderBar(); renderSources();
     const q = new URLSearchParams(location.search);
     const pid = q.get("p"), pkey = q.get("k");
@@ -965,5 +1011,5 @@
   start();
 
   // exposed for the automated browser test only
-  window.__salon = { S, youtubeId, idsFromUrl, audio, loadLists };
+  window.__salon = { S, youtubeId, idsFromUrl, audio, loadLists, setTheme, THEMES, mediaSync };
 })();

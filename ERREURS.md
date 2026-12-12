@@ -133,6 +133,12 @@ Chaque erreur signalée ou trouvée est notée ici : ce qu'on voyait, pourquoi �
 - **Correction** : plus de marge au-dessus du titre (`.s-head .z-title{margin-top:16px}`).
 - **Règle** : un mot surligné dans un gros titre a besoin d'air au-dessus ; vérifier sur la capture.
 
+### 23. Bouton « ▶ Regarder » illisible dans le thème Noël (Salon, thèmes)
+- **Ce qu'on voyait** : bouton allumé (lecture bloquée) en or avec un texte crème : contraste 1,65.
+- **Cause** : le bouton principal prend la couleur « texte sur rouge » du thème (crème en Noël), mais allumé il passe sur le surligneur (or).
+- **Correction** : `.s-play.z-hl` force le texte en encre.
+- **Règle** : toute couleur de fond qui change avec l'état doit fixer AUSSI la couleur du texte ; le test passe chaque thème au contraste.
+
 ### 22. Le nouveau nom d'une playlist s'effaçait (Salon, playlists)
 - **Ce qu'on voyait** : en mode « Modifier », taper un nom puis retirer ou déplacer un élément remettait l'ancien nom.
 - **Cause** : la liste est redessinée à chaque changement, et le champ du nom était redessiné avec le nom enregistré.

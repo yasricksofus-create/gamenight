@@ -33,6 +33,7 @@
     }
     if (s.phase === "ended" && s.final && !savedEvening) { savedEvening = true; kktEvenings.save(s); }
     if (s.phase !== "ended") savedEvening = false;
+    if (s.settings) kktApplyDa(s.settings.da, false); // look chosen by the host (no theme music on phones)
     state = s; renderSoon();
   }
   // gentle reminders by vibration: 30 s left to choose your songs, 5 s left to vote
@@ -70,6 +71,7 @@
     built = null; render();
   }
   socket.on("kkt:toast", ({ msg }) => kktToast(msg));
+  socket.on("kkt:birthday", ({ name }) => kktBirthday(name, false));
   socket.on("kkt:spy", ({ name, vote, live }) => { kktBuzz(40); kktToast("🕵️ " + (live ? "Nouveau : " : "") + name + (vote ? " a voté pour " + vote : " n'a pas encore voté")); });
   socket.on("kkt:guessResult", (g) => kktShowGuess(g));
   // playlist: the answer to MY last choice (shown in the decision panel)

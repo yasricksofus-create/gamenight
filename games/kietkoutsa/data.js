@@ -92,6 +92,8 @@ const SETTINGS_UI = [
   { group: "opts", key: "earlyEnd", hideIn: ["playlist"], kind: "switch", label: "⏩ Fin anticipée", desc: "Tout le monde a voté → 5 s puis révélation" },
   { group: "opts", key: "autoNext", kind: "switch", label: "🔁 Enchaînement auto", desc: "Pas besoin de cliquer entre les manches" },
   { group: "opts", key: "noExplicit", kind: "switch", label: "🚫 Pas de sons explicites", desc: "" },
+  { group: "host", key: "da", kind: "choice", label: "🎨 Ambiance", desc: "Le décor de l'écran et de tous les téléphones. Anniversaire : le host peut lancer la chanson avec un prénom.",
+    options: [["zine", "Zine"], ["noel", "Noël"], ["anniv", "Anniversaire"], ["whimsy", "Whimsical"]] },
   { group: "host", key: "hostPlays", kind: "switch", label: "🖥️ Le host joue aussi (depuis cet écran)", desc: "Tes choix passent par un panneau secret. Le mieux : joue depuis ton téléphone et laisse cet écran en mode TV." },
 ];
 

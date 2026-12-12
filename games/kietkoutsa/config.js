@@ -39,6 +39,9 @@ const SETTINGS = {
   plRounds:    { def: 10, values: [5, 10, 15, 0] },  // 0 = until no song is left
   plSongSec:   { def: 10, values: [8, 10, 15, 20] }, // one song plays this long...
   plDecideSec: { def: 8, values: [5, 8, 10, 15] },   // ...then everyone picks: try or pass
+  // Look of the game on the screen AND the phones: one of the site's themes
+  // (public/css/themes.css). "zine" = Kietkoutsa's own look.
+  da:          { def: "zine", values: ["zine", "noel", "anniv", "whimsy"] },
 };
 const JOKERS = ["double", "spy", "scramble"];
 

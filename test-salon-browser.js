@@ -105,7 +105,7 @@ async function zineAudit(page) {
 }
 async function audit(label, page) {
   const a = await zineAudit(page);
-  ok(label + ": no rounded corner", !a.rounded.length, a.rounded.slice(0, 3).join(" | "));
+  if (!/ theme$/.test(label)) ok(label + ": no rounded corner", !a.rounded.length, a.rounded.slice(0, 3).join(" | ")); // themes may round corners
   ok(label + ": no blur / glow / gradient", !a.blur.length, a.blur.slice(0, 3).join(" | "));
   ok(label + ": no white text on paper", !a.whiteOnPaper.length, a.whiteOnPaper.join(" | "));
   ok(label + ": contrast >= 4.5", !a.contrast.length, a.contrast.slice(0, 4).join(" | "));
@@ -318,6 +318,21 @@ async function audit(label, page) {
   const migrated = await op.evaluate(() => window.__salon.loadLists());
   ok("old 'Mes soirées' become playlists", migrated.length === 1 && migrated[0].items.join() === "dz:3,dz:4" && migrated[0].name.startsWith("Soirée du"));
   await oldCtx.close();
+
+  // 9. THEMES: pick one, it is kept on the device, every theme stays readable
+  await page.click('[data-src="trends"]');
+  await page.waitForFunction(() => document.querySelectorAll(".s-track").length === 6);
+  for (const th of ["noel", "anniv", "whimsy"]) {
+    await page.click("#s-theme");
+    await page.click(`[data-theme-pick="${th}"]`);
+    await page.click("#s-sheet button[data-sheet-close]");
+    await wait(900);
+    ok(th + ": theme applied + remembered", (await page.evaluate(() => document.documentElement.getAttribute("data-theme"))) === th
+      && (await page.evaluate(() => localStorage.getItem("salon_theme"))) === th);
+    await audit(th + " theme", page);
+  }
+  await page.click("#s-theme"); await page.click('[data-theme-pick="zine"]'); await page.click("#s-sheet button[data-sheet-close]");
+  ok("back to Zine", !(await page.evaluate(() => document.documentElement.getAttribute("data-theme"))));
 
   // 4. empty / broken link
   const p2 = await ctx.newPage();

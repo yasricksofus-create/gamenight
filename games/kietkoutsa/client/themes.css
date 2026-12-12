@@ -1,0 +1,39 @@
+/* themes.css (Kietkoutsa) -- Puts the SITE's themes (public/css/themes.css) on
+   this game's own classes. Loaded only when the host picks a look other than
+   "Zine". Kietkoutsa's zine layer (style.css) already uses colour variables
+   (--z-paper, --z-ink, --z-red…): a theme changes them; this file only adds
+   what style.css fixed by hand (fonts, corners, capitals, background, text on
+   the accent colour). ":root[data-theme]" wins over style.css's own ":root". */
+
+:root[data-theme]{
+  --z-title:var(--z-display);   /* style.css names its fonts --z-title / --z-body */
+  --z-body:var(--z-mono);
+  --z-line:var(--z-line-w, 3px) solid var(--z-ink);
+}
+/* page background: the theme's paper and pattern */
+:root[data-theme] #kkt-bg{background-color:var(--z-paper);background-image:var(--z-bg-img);background-size:var(--z-bg-size);background-position:var(--z-bg-pos);}
+/* theme scenery and effects sit between the background and the game */
+:root[data-theme] .gn-deco,:root[data-theme] .gn-fx{z-index:0;}
+
+/* corners: the zine layer forces square corners everywhere; a theme rounds them */
+:root[data-theme] .kkt-stage *,:root[data-theme] .kkt-drawer,:root[data-theme] .kkt-drawer *,:root[data-theme] .kkt-drawer-btn,
+:root[data-theme] .kkt-toast,:root[data-theme] .kkt-secret *,:root[data-theme] .kkt-modal *,:root[data-theme] .kkt-banners *,
+:root[data-theme] .kkt-qr-corner{border-radius:var(--z-r) !important;}
+:root[data-theme] .kkt-stage .kkt-av{border-radius:50% !important;}
+
+/* titles and buttons: the theme decides capitals and weight */
+:root[data-theme] .kkt-title,:root[data-theme] .kkt-h2,:root[data-theme] .kkt-tname,:root[data-theme] .kkt-theme,
+:root[data-theme] .kkt-slide .big,:root[data-theme] .kkt-owner,:root[data-theme] .kkt-pl .nm,:root[data-theme] .kkt-block h4,
+:root[data-theme] .kkt-count{text-transform:var(--z-case);font-weight:var(--z-title-w);letter-spacing:var(--z-title-ls);}
+:root[data-theme] .kkt-btn{text-transform:var(--z-case);font-weight:var(--z-btn-w);}
+
+/* text ON the accent colour (Noël red needs cream text, not dark ink) */
+:root[data-theme] .kkt-btn:not(.ghost),:root[data-theme] .kkt-pick,:root[data-theme] .kkt-vb .tr,
+:root[data-theme] .pd-load{color:var(--z-on-red);}
+/* selected things use the theme's "selected" colours */
+:root[data-theme] .kkt-toggle button.on,:root[data-theme] .kkt-chip.on,:root[data-theme] .kkt-tabs button.on{background:var(--z-sel-bg);color:var(--z-sel-fg);}
+:root[data-theme] .kkt-mode .tally{background:var(--z-sel-bg);color:var(--z-sel-fg);}
+
+/* the theme scenery leaves room at the top of the game screen */
+:root[data-theme="noel"] .kkt-stage{padding-top:76px;}
+:root[data-theme="anniv"] .kkt-stage{padding-top:86px;}

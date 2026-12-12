@@ -1,0 +1,6 @@
+Polices des thèmes du Salon (libres, hébergées sur le site) :
+- Mountains of Christmas (Tart Workshop) : Apache License 2.0
+- Fredoka (Milena Brandão) : SIL Open Font License 1.1
+- Nunito (Vernon Adams) : SIL Open Font License 1.1
+- Patrick Hand (Patrick Wagesreiter) : SIL Open Font License 1.1
+Fichiers récupérés via Fontsource (https://fontsource.org).

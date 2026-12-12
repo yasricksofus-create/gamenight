@@ -1,0 +1,116 @@
+/* themes.css -- The site's THEMES (generic: the Salon page and games use them).
+   A theme = one block of variables. It is chosen with <html data-theme="…">;
+   no attribute = the page's own default look ("Zine photocopié").
+   ":root[data-theme]" is used so a theme wins over a page's own ":root" colours.
+   Also here: the scenery layer (.gn-deco, added by js/theme-fx.js) and the
+   birthday animation (.gn-party). Page-specific touches stay in the page's css.
+   To add a theme: copy a block, change the values, add its name to THEMES in
+   the page's script. Every component (buttons, cards, lists…) follows by itself.
+   Rule kept in EVERY theme: text contrast >= 4.5:1 (checked by the tests). */
+
+@font-face{font-family:"Mountains of Christmas";src:url("/fonts/themes/christmas-700.woff2") format("woff2");font-weight:700;font-display:swap;}
+@font-face{font-family:"Fredoka";src:url("/fonts/themes/fredoka-600.woff2") format("woff2");font-weight:600;font-display:swap;}
+@font-face{font-family:"Nunito";src:url("/fonts/themes/nunito-400.woff2") format("woff2");font-weight:400 500;font-display:swap;}
+@font-face{font-family:"Nunito";src:url("/fonts/themes/nunito-700.woff2") format("woff2");font-weight:600 800;font-display:swap;}
+@font-face{font-family:"Patrick Hand";src:url("/fonts/themes/patrick-hand-400.woff2") format("woff2");font-weight:400;font-display:swap;}
+
+/* ---------- NOËL : neige, rouge sapin, or ---------- */
+:root[data-theme="noel"],[data-theme="noel"]{
+  --z-paper:#f6f1e7; --z-ink:#1d2b22; --z-card:#fffdf8; --z-mute:#5a5246;
+  --z-red:#c8102e; --z-on-red:#fffdf8;          /* red buttons, cream text */
+  --z-hl:#f2c14e;                                /* gold */
+  --z-sel-bg:#14532d; --z-sel-fg:#fffdf8;        /* holly green */
+  --z-good:#14532d; --z-bad:#c8102e;
+  --z-bg-img:radial-gradient(circle, rgba(29,43,34,.13) 1.7px, transparent 2.2px),
+             radial-gradient(circle, rgba(200,16,46,.12) 1.3px, transparent 1.8px);
+  --z-bg-size:28px 28px, 28px 28px;
+  --z-bg-pos:0 0, 14px 14px;
+  --z-r:12px; --z-r-img:16px;
+  --z-shadow-btn:0 4px 0 #14532d; --z-shadow-press:0 1px 0 #14532d; --z-press:translateY(3px);
+  --z-shadow-sec:0 3px 0 #14532d;
+  --z-shadow-card:0 6px 0 #14532d; --z-shadow-tag:0 3px 0 #14532d; --z-shadow-hl:0 4px 0 #14532d;
+  --z-shadow-img:8px 8px 0 #c8102e; --z-shadow-focus:0 0 0 4px #f2c14e; --z-shadow-toast:0 4px 0 #c8102e;
+  --z-tilt:.4;
+  --z-display:"Mountains of Christmas",Georgia,serif; --z-title-w:700; --z-title-ls:.01em; --z-case:none;
+  --z-mono:"Nunito",system-ui,sans-serif; --z-btn-w:700;
+}
+
+/* ---------- ANNIVERSAIRE : confettis, rose bonbon, ballons ---------- */
+:root[data-theme="anniv"],[data-theme="anniv"]{
+  --z-paper:#fff4f8; --z-ink:#2b1838; --z-card:#ffffff; --z-mute:#6b5470;
+  --z-red:#ff5fa2; --z-on-red:#2b1838;           /* candy pink, plum text */
+  --z-hl:#ffd84d;                                /* yellow balloon */
+  --z-sel-bg:#0f766e; --z-sel-fg:#ffffff;        /* teal */
+  --z-good:#0f766e; --z-bad:#c0264f;
+  --z-bg-img:radial-gradient(circle, rgba(255,95,162,.45) 2.2px, transparent 2.7px),
+             radial-gradient(circle, rgba(56,189,248,.45) 2.2px, transparent 2.7px),
+             radial-gradient(circle, rgba(255,216,77,.75) 2.6px, transparent 3.1px),
+             radial-gradient(circle, rgba(52,211,153,.5) 1.9px, transparent 2.4px);
+  --z-bg-size:44px 44px, 44px 44px, 44px 44px, 44px 44px;
+  --z-bg-pos:0 0, 22px 9px, 9px 27px, 31px 34px;
+  --z-r:18px; --z-r-img:22px;
+  --z-shadow-btn:0 5px 0 #2b1838; --z-shadow-press:0 2px 0 #2b1838; --z-press:translateY(3px);
+  --z-shadow-sec:0 4px 0 #2b1838;
+  --z-shadow-card:6px 6px 0 #ff5fa2; --z-shadow-tag:4px 4px 0 #38bdf8; --z-shadow-hl:4px 4px 0 #2b1838;
+  --z-shadow-img:8px 8px 0 #38bdf8; --z-shadow-focus:0 0 0 4px #38bdf8; --z-shadow-toast:0 4px 0 #ff5fa2;
+  --z-tilt:1.6;
+  --z-display:"Fredoka","Arial Rounded MT Bold",system-ui,sans-serif; --z-title-w:600; --z-title-ls:0; --z-case:none;
+  --z-mono:"Nunito",system-ui,sans-serif; --z-btn-w:700;
+}
+
+/* ---------- WHIMSICAL : pastels, conte, traits à la main ---------- */
+:root[data-theme="whimsy"],[data-theme="whimsy"]{
+  --z-paper:#f5f0ff; --z-ink:#3a2d63; --z-card:#fffaff; --z-mute:#635882;
+  --z-red:#ffb3c7; --z-on-red:#3a2d63;           /* pastel pink, ink text */
+  --z-hl:#c6f6e3;                                /* mint */
+  --z-sel-bg:#6d4fd0; --z-sel-fg:#ffffff;        /* violet */
+  --z-good:#2f7d5b; --z-bad:#b3264f;
+  --z-bg-img:radial-gradient(circle, rgba(109,79,208,.20) 1.4px, transparent 1.9px),
+             radial-gradient(circle, rgba(255,179,199,.55) 2.6px, transparent 3.1px);
+  --z-bg-size:30px 30px, 60px 60px;
+  --z-bg-pos:0 0, 15px 22px;
+  --z-line-w:2.5px;
+  --z-r:20px 7px 18px 9px / 9px 18px 7px 20px;   /* wobbly, hand-drawn corners */
+  --z-r-img:26px 10px 24px 12px / 12px 24px 10px 26px;
+  --z-shadow-btn:3px 5px 0 #d4c6ff; --z-shadow-press:1px 2px 0 #d4c6ff; --z-press:translate(2px,3px);
+  --z-shadow-sec:3px 4px 0 #d4c6ff;
+  --z-shadow-card:5px 7px 0 #d4c6ff; --z-shadow-tag:3px 4px 0 #ffd6e0; --z-shadow-hl:3px 5px 0 #d4c6ff;
+  --z-shadow-img:8px 9px 0 #ffd6e0; --z-shadow-focus:0 0 0 4px #b9a6ff; --z-shadow-toast:3px 5px 0 #ffb3c7;
+  --z-tilt:1.4;
+  --z-display:"Patrick Hand","Comic Sans MS",cursive; --z-title-w:400; --z-title-ls:.01em; --z-case:none;
+  --z-mono:"Nunito",system-ui,sans-serif; --z-btn-w:700;
+}
+
+/* ---------- scenery (behind the content; layer added by js/theme-fx.js) ---------- */
+.gn-deco,.gn-fx{position:fixed;inset:0;pointer-events:none;z-index:0;}
+.gn-fx{width:100%;height:100%;}
+.gn-deco i{position:absolute;display:block;background-repeat:no-repeat;}
+/* pages say how high their own fixed bottom bar is (default: none) */
+:root{--gn-bottom:0px;}
+[data-theme="noel"] .gn-deco-b{left:0;right:0;top:0;height:70px;background-image:url("/img/themes/noel-top.svg");background-size:auto 70px;background-position:center top;background-repeat:repeat-x;}
+[data-theme="noel"] .gn-deco-a{opacity:.55;left:0;right:0;bottom:var(--gn-bottom);height:300px;background-image:url("/img/themes/noel.svg");background-size:cover;background-position:center bottom;}
+[data-theme="anniv"] .gn-deco-a{left:0;right:0;top:0;height:80px;background-image:url("/img/themes/anniv-top.svg");background-size:auto 80px;background-position:center top;background-repeat:repeat-x;}
+[data-theme="anniv"] .gn-deco-b{right:-30px;bottom:calc(var(--gn-bottom) - 8px);width:170px;height:255px;background-image:url("/img/themes/anniv-balloons.svg");background-size:contain;}
+[data-theme="whimsy"] .gn-deco-a{right:-10px;top:110px;width:260px;height:143px;background-image:url("/img/themes/whimsy-top.svg");background-size:contain;opacity:.9;}
+[data-theme="whimsy"] .gn-deco-b{opacity:.5;left:0;right:0;bottom:var(--gn-bottom);height:260px;background-image:url("/img/themes/whimsy-bottom.svg");background-size:cover;background-position:center bottom;}
+@media (prefers-reduced-motion: reduce){.gn-fx{display:none;}}
+
+/* ---------- birthday animation (ThemeFx.celebrate) ---------- */
+.gn-party{position:fixed;inset:0;z-index:400;display:flex;align-items:center;justify-content:center;padding:16px;
+  background:rgba(43,24,56,.55);font-family:"Nunito",system-ui,sans-serif;}
+.gn-party-card{position:relative;width:min(560px,100%);text-align:center;background:#fffdf8;color:#2b1838;
+  border:4px solid #2b1838;border-radius:28px;box-shadow:10px 10px 0 #ff5fa2;padding:22px 20px 18px;
+  animation:gn-pop .6s cubic-bezier(.2,1.6,.4,1);}
+.gn-party-cake{font-size:4.2rem;line-height:1;animation:gn-bob 1.2s ease-in-out infinite alternate;}
+.gn-party-kicker{font-family:"Fredoka","Arial Rounded MT Bold",system-ui,sans-serif;font-weight:600;font-size:1.5rem;margin:8px 0 0;}
+.gn-party-name{font-family:"Fredoka","Arial Rounded MT Bold",system-ui,sans-serif;font-weight:600;font-size:clamp(2.4rem,9vw,4.2rem);line-height:1.05;
+  margin:6px auto 12px;display:inline-block;background:#ffd84d;padding:0 .25em;border-radius:16px;overflow-wrap:anywhere;}
+.gn-party-lines{list-style:none;margin:0 0 14px;padding:0;display:flex;flex-direction:column;gap:6px;font-weight:700;font-size:1.1rem;}
+.gn-party-lines li{color:#6b5470;transition:transform .2s,color .2s;}
+.gn-party-lines li.on{color:#2b1838;transform:scale(1.08);}
+.gn-party-lines li.on::before{content:"♪ ";} .gn-party-lines li.on::after{content:" ♪";}
+.gn-party-close{font:inherit;font-weight:700;min-height:44px;padding:8px 18px;cursor:pointer;background:#ffffff;color:#2b1838;
+  border:3px solid #2b1838;border-radius:18px;box-shadow:0 4px 0 #2b1838;}
+@keyframes gn-pop{0%{transform:scale(.3);opacity:0}100%{transform:scale(1);opacity:1}}
+@keyframes gn-bob{0%{transform:translateY(0) rotate(-4deg)}100%{transform:translateY(-8px) rotate(4deg)}}
+@media (prefers-reduced-motion: reduce){.gn-party-card,.gn-party-cake{animation:none;}}

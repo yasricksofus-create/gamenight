@@ -966,6 +966,46 @@
     return url ? `<a class="kkt-btn ghost" href="${kktEsc(url)}" target="_blank" rel="noopener" style="text-decoration:none;display:inline-block">🛋️ Ouvrir dans le Salon</a>` : "";
   };
 
+  // ---------- look of the game: one of the SITE's themes ----------
+  // The host picks it (setting "da"); every screen applies it. The themes, their
+  // scenery, effects, music and the birthday animation are the platform's
+  // (public/css/themes.css + public/js/theme-fx.js); this game only adds
+  // client/themes.css, which maps them onto its own classes.
+  let daNow = null, daAssets = null;
+  function loadDaAssets() {
+    if (daAssets) return daAssets;
+    const css = (href) => { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = href; document.head.appendChild(l); };
+    css("/css/themes.css");
+    css("/games/kietkoutsa/client/themes.css");
+    daAssets = new Promise((resolve) => {
+      if (window.ThemeFx) return resolve();
+      const sc = document.createElement("script");
+      sc.src = "/js/theme-fx.js"; sc.onload = resolve; sc.onerror = resolve;
+      document.head.appendChild(sc);
+    });
+    return daAssets;
+  }
+  // music: true only on the shared screen (phones never play the theme music)
+  window.kktApplyDa = function (da, music) {
+    da = ["noel", "anniv", "whimsy"].includes(da) ? da : "zine";
+    if (da === daNow) return;
+    daNow = da;
+    if (da === "zine") {
+      document.documentElement.removeAttribute("data-theme");
+      if (window.ThemeFx) ThemeFx.setTheme("zine");
+      return;
+    }
+    loadDaAssets().then(() => {
+      if (daNow !== da) return;
+      document.documentElement.setAttribute("data-theme", da);
+      if (window.ThemeFx) ThemeFx.setTheme(da, { music: !!music });
+    });
+  };
+  // "Joyeux anniversaire <name>": everyone sees it, the shared screen plays the tune
+  window.kktBirthday = function (name, sound) {
+    loadDaAssets().then(() => { if (window.ThemeFx) ThemeFx.celebrate({ name, sound: !!sound }); });
+  };
+
   // Text version of the evening's playlist (to copy / share).
   window.kktPlaylistText = function (tracks) {
     return tracks.map((t, i) => `${i + 1}. ${t.title} — ${t.artist} (mis par ${t.ownerName})${t.link ? " " + t.link : ""}`).join("\n");
